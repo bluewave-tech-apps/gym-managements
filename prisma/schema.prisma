@@ -1,0 +1,25 @@
+// =============================================================================
+// Gym Management — Prisma schema (FOUNDATION PHASE — intentionally empty).
+//
+// Per the foundation-phase scope, NO business models are defined yet.
+// Database modeling (branches, employees, members, subscriptions, payments,
+// attendance, trainers, ...) is a later phase. Do not add models here until
+// that phase is explicitly approved.
+//
+// Prisma ORM v7 notes:
+// - The datasource URL lives in `prisma.config.ts`, NOT in this file.
+// - The `prisma-client` generator requires an explicit `output` path and
+//   generates a TypeScript client into the project tree (rust-free client),
+//   which is wired to PostgreSQL through @prisma/adapter-pg at runtime.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/server/db/generated/prisma"
+}
+
+// Provider only — the connection URL is configured in prisma.config.ts
+// (Prisma ORM v7). No models are defined in this phase.
+datasource db {
+  provider = "postgresql"
+}
