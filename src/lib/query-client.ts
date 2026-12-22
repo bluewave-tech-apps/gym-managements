@@ -25,11 +25,7 @@ export function createQueryClient(): QueryClient {
         gcTime: 5 * 60_000,
         retry: (failureCount, error) => {
           if (error instanceof AppError) {
-            if (
-              error.code === ErrorCodes.VALIDATION ||
-              error.code === ErrorCodes.NOT_FOUND ||
-              error.code === ErrorCodes.CONFLICT
-            ) {
+            if (error.status >= 400 && error.status < 500 && error.code !== ErrorCodes.RATE_LIMITED) {
               return false;
             }
           }

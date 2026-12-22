@@ -7,6 +7,13 @@
  */
 export const ErrorCodes = {
   VALIDATION: "VALIDATION_ERROR",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  SESSION_EXPIRED: "SESSION_EXPIRED",
+  FORBIDDEN: "FORBIDDEN",
+  ACCOUNT_SUSPENDED: "ACCOUNT_SUSPENDED",
+  ORG_SUSPENDED: "ORG_SUSPENDED",
+  EMAIL_MISMATCH: "EMAIL_MISMATCH",
+  MFA_REQUIRED: "MFA_REQUIRED",
   NOT_FOUND: "NOT_FOUND",
   CONFLICT: "CONFLICT",
   RATE_LIMITED: "RATE_LIMITED",
@@ -46,6 +53,40 @@ export class AppError extends Error {
     return new AppError(ErrorCodes.VALIDATION, message, { status: 422, fieldErrors });
   }
 
+  static unauthorized(message = "Authentication is required."): AppError {
+    return new AppError(ErrorCodes.UNAUTHORIZED, message, { status: 401 });
+  }
+
+  static sessionExpired(message = "Your session has expired. Please sign in again."): AppError {
+    return new AppError(ErrorCodes.SESSION_EXPIRED, message, { status: 401 });
+  }
+
+  static forbidden(message = "You do not have permission to perform this action."): AppError {
+    return new AppError(ErrorCodes.FORBIDDEN, message, { status: 403 });
+  }
+
+  static accountSuspended(
+    message = "Your account has been suspended. Please contact your administrator.",
+  ): AppError {
+    return new AppError(ErrorCodes.ACCOUNT_SUSPENDED, message, { status: 403 });
+  }
+
+  static orgSuspended(
+    message = "This organization is currently suspended and cannot perform this action.",
+  ): AppError {
+    return new AppError(ErrorCodes.ORG_SUSPENDED, message, { status: 403 });
+  }
+
+  static emailMismatch(
+    message = "The verified email address does not match this invitation.",
+  ): AppError {
+    return new AppError(ErrorCodes.EMAIL_MISMATCH, message, { status: 403 });
+  }
+
+  static mfaRequired(message = "Multi-factor authentication is required to continue."): AppError {
+    return new AppError(ErrorCodes.MFA_REQUIRED, message, { status: 403 });
+  }
+
   static notFound(resource = "The requested resource"): AppError {
     return new AppError(ErrorCodes.NOT_FOUND, `${resource} was not found.`, { status: 404 });
   }
@@ -67,6 +108,15 @@ function defaultStatusFor(code: ErrorCode): number {
   switch (code) {
     case ErrorCodes.VALIDATION:
       return 422;
+    case ErrorCodes.UNAUTHORIZED:
+    case ErrorCodes.SESSION_EXPIRED:
+      return 401;
+    case ErrorCodes.FORBIDDEN:
+    case ErrorCodes.ACCOUNT_SUSPENDED:
+    case ErrorCodes.ORG_SUSPENDED:
+    case ErrorCodes.EMAIL_MISMATCH:
+    case ErrorCodes.MFA_REQUIRED:
+      return 403;
     case ErrorCodes.NOT_FOUND:
       return 404;
     case ErrorCodes.CONFLICT:

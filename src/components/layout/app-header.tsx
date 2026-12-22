@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { UserMenu } from "@/components/layout/user-menu";
 import { setMobileSidebarOpen } from "@/stores/ui-store";
 
 /** Top application bar: mobile nav trigger, breadcrumbs, search stub, theme toggle. */
@@ -54,6 +55,7 @@ export function AppHeader() {
         </Button>
 
         <ThemeToggle />
+        <UserMenu />
       </div>
     </header>
   );

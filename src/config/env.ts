@@ -8,6 +8,8 @@ import { z } from "zod";
  */
 const clientEnvSchema = z.object({
   VITE_APP_NAME: z.string().min(1).default("Gym Management"),
+  VITE_SUPABASE_URL: z.string().url().optional(),
+  VITE_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;

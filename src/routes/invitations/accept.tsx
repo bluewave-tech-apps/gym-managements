@@ -1,0 +1,168 @@
+import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { z } from "zod";
+import { APP_NAME } from "@/config/app";
+import { AuthLayout } from "@/features/auth/components/auth-layout";
+import { invitationPreviewQueryOptions } from "@/features/auth/queries";
+import { acceptInvitationSchema } from "@/features/auth/schemas";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getErrorMessage } from "@/lib/errors";
+import { acceptInvitationFn } from "@/server/functions/auth";
+
+export const Route = createFileRoute("/invitations/accept")({
+  validateSearch: z.object({
+    token: z.string().default(""),
+  }),
+  head: () => ({
+    meta: [{ title: `Accept invitation · ${APP_NAME}` }],
+  }),
+  component: AcceptInvitationPage,
+});
+
+function AcceptInvitationPage() {
+  const { token } = Route.useSearch();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const preview = useQuery(invitationPreviewQueryOptions(token));
+
+  const [fullName, setFullName] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  const accept = useMutation({
+    mutationFn: acceptInvitationFn,
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      await navigate({ to: res.redirectTo as "/" });
+    },
+    onError: (err) => setErrorMsg(getErrorMessage(err)),
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    const parsed = acceptInvitationSchema.safeParse({
+      token,
+      ...(preview.data?.requiresAccountCreation ? { fullName, password } : {}),
+    });
+    if (!parsed.success) {
+      setErrorMsg(parsed.error.issues[0]?.message ?? "Please complete all required fields.");
+      return;
+    }
+    accept.mutate({ data: parsed.data });
+  };
+
+  if (!token || token.length < 20) {
+    return (
+      <AuthLayout title="Invalid invitation" description="This invitation link is missing a valid token.">
+        <Button asChild className="w-full">
+          <Link to="/login">Go to sign in</Link>
+        </Button>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout
+      title="Accept invitation"
+      description={
+        preview.data
+          ? `Join ${preview.data.organizationName}`
+          : "Validating your invitation…"
+      }
+      footer={
+        <Link to="/login" className="underline underline-offset-4 hover:text-foreground">
+          Already have an account? Sign in
+        </Link>
+      }
+    >
+      {preview.isPending ? (
+        <div className="flex justify-center py-6">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
+        </div>
+      ) : preview.isError ? (
+        <div className="space-y-4">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{getErrorMessage(preview.error)}</span>
+          </div>
+          <Button asChild variant="outline" className="w-full">
+            <Link to="/login">Back to sign in</Link>
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="rounded-md border bg-muted/40 p-3 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">{preview.data.organizationName}</span>
+              <Badge variant="secondary" className="capitalize">
+                {preview.data.invitationType}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">{preview.data.email}</p>
+          </div>
+
+          {errorMsg ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{errorMsg}</span>
+            </div>
+          ) : null}
+
+          {preview.data.requiresAccountCreation ? (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="invite-name">Full name</Label>
+                <Input
+                  id="invite-name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="invite-password">Create password</Label>
+                <Input
+                  id="invite-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </>
+          ) : (
+            <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>You are signed in. Confirm below to link this invitation to your account.</span>
+            </div>
+          )}
+
+          <Button type="submit" className="w-full" disabled={accept.isPending}>
+            {accept.isPending ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                Activating…
+              </>
+            ) : (
+              "Accept invitation"
+            )}
+          </Button>
+        </form>
+      )}
+    </AuthLayout>
+  );
+}

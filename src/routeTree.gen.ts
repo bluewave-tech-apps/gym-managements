@@ -10,10 +10,64 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AccountSuspendedRouteImport } from './routes/account-suspended'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as MfaChallengeRouteImport } from './routes/mfa-challenge'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SessionExpiredRouteImport } from './routes/session-expired'
+import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
+import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
+import { Route as RegisterRequestIndexRouteImport } from './routes/register-request/index'
+import { Route as RegisterRequestStatusRouteImport } from './routes/register-request/status'
+import { Route as AppAccountChangePasswordRouteImport } from './routes/_app/account/change-password'
+import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountSuspendedRoute = AccountSuspendedRouteImport.update({
+  id: '/account-suspended',
+  path: '/account-suspended',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MfaChallengeRoute = MfaChallengeRouteImport.update({
+  id: '/mfa-challenge',
+  path: '/mfa-challenge',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionExpiredRoute = SessionExpiredRouteImport.update({
+  id: '/session-expired',
+  path: '/session-expired',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnauthorizedRoute = UnauthorizedRouteImport.update({
+  id: '/unauthorized',
+  path: '/unauthorized',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyEmailRoute = VerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -21,28 +75,160 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
+  id: '/invitations/accept',
+  path: '/invitations/accept',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRequestIndexRoute = RegisterRequestIndexRouteImport.update({
+  id: '/register-request/',
+  path: '/register-request/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRequestStatusRoute = RegisterRequestStatusRouteImport.update({
+  id: '/register-request/status',
+  path: '/register-request/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAccountChangePasswordRoute =
+  AppAccountChangePasswordRouteImport.update({
+    id: '/account/change-password',
+    path: '/account/change-password',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
+  id: '/account/mfa/setup',
+  path: '/account/mfa/setup',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/account-suspended': typeof AccountSuspendedRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/login': typeof LoginRoute
+  '/mfa-challenge': typeof MfaChallengeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/session-expired': typeof SessionExpiredRoute
+  '/unauthorized': typeof UnauthorizedRoute
+  '/verify-email': typeof VerifyEmailRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/invitations/accept': typeof InvitationsAcceptRoute
+  '/register-request/status': typeof RegisterRequestStatusRoute
+  '/register-request/': typeof RegisterRequestIndexRoute
+  '/account/change-password': typeof AppAccountChangePasswordRoute
+  '/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
 export interface FileRoutesByTo {
+  '/account-suspended': typeof AccountSuspendedRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/login': typeof LoginRoute
+  '/mfa-challenge': typeof MfaChallengeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/session-expired': typeof SessionExpiredRoute
+  '/unauthorized': typeof UnauthorizedRoute
+  '/verify-email': typeof VerifyEmailRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/invitations/accept': typeof InvitationsAcceptRoute
+  '/register-request/status': typeof RegisterRequestStatusRoute
   '/': typeof AppIndexRoute
+  '/register-request': typeof RegisterRequestIndexRoute
+  '/account/change-password': typeof AppAccountChangePasswordRoute
+  '/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/account-suspended': typeof AccountSuspendedRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/login': typeof LoginRoute
+  '/mfa-challenge': typeof MfaChallengeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/session-expired': typeof SessionExpiredRoute
+  '/unauthorized': typeof UnauthorizedRoute
+  '/verify-email': typeof VerifyEmailRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/invitations/accept': typeof InvitationsAcceptRoute
+  '/register-request/status': typeof RegisterRequestStatusRoute
   '/_app/': typeof AppIndexRoute
+  '/register-request/': typeof RegisterRequestIndexRoute
+  '/_app/account/change-password': typeof AppAccountChangePasswordRoute
+  '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/account-suspended'
+    | '/forgot-password'
+    | '/login'
+    | '/mfa-challenge'
+    | '/reset-password'
+    | '/session-expired'
+    | '/unauthorized'
+    | '/verify-email'
+    | '/auth/callback'
+    | '/invitations/accept'
+    | '/register-request/status'
+    | '/register-request/'
+    | '/account/change-password'
+    | '/account/mfa/setup'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/_app' | '/_app/'
+  to:
+    | '/account-suspended'
+    | '/forgot-password'
+    | '/login'
+    | '/mfa-challenge'
+    | '/reset-password'
+    | '/session-expired'
+    | '/unauthorized'
+    | '/verify-email'
+    | '/auth/callback'
+    | '/invitations/accept'
+    | '/register-request/status'
+    | '/'
+    | '/register-request'
+    | '/account/change-password'
+    | '/account/mfa/setup'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/account-suspended'
+    | '/forgot-password'
+    | '/login'
+    | '/mfa-challenge'
+    | '/reset-password'
+    | '/session-expired'
+    | '/unauthorized'
+    | '/verify-email'
+    | '/auth/callback'
+    | '/invitations/accept'
+    | '/register-request/status'
+    | '/_app/'
+    | '/register-request/'
+    | '/_app/account/change-password'
+    | '/_app/account/mfa/setup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  AccountSuspendedRoute: typeof AccountSuspendedRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
+  LoginRoute: typeof LoginRoute
+  MfaChallengeRoute: typeof MfaChallengeRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  SessionExpiredRoute: typeof SessionExpiredRoute
+  UnauthorizedRoute: typeof UnauthorizedRoute
+  VerifyEmailRoute: typeof VerifyEmailRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  InvitationsAcceptRoute: typeof InvitationsAcceptRoute
+  RegisterRequestStatusRoute: typeof RegisterRequestStatusRoute
+  RegisterRequestIndexRoute: typeof RegisterRequestIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -54,6 +240,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account-suspended': {
+      id: '/account-suspended'
+      path: '/account-suspended'
+      fullPath: '/account-suspended'
+      preLoaderRoute: typeof AccountSuspendedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mfa-challenge': {
+      id: '/mfa-challenge'
+      path: '/mfa-challenge'
+      fullPath: '/mfa-challenge'
+      preLoaderRoute: typeof MfaChallengeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/session-expired': {
+      id: '/session-expired'
+      path: '/session-expired'
+      fullPath: '/session-expired'
+      preLoaderRoute: typeof SessionExpiredRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unauthorized': {
+      id: '/unauthorized'
+      path: '/unauthorized'
+      fullPath: '/unauthorized'
+      preLoaderRoute: typeof UnauthorizedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-email': {
+      id: '/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof VerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/': {
       id: '/_app/'
       path: '/'
@@ -61,21 +303,79 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitations/accept': {
+      id: '/invitations/accept'
+      path: '/invitations/accept'
+      fullPath: '/invitations/accept'
+      preLoaderRoute: typeof InvitationsAcceptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register-request/': {
+      id: '/register-request/'
+      path: '/register-request'
+      fullPath: '/register-request/'
+      preLoaderRoute: typeof RegisterRequestIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register-request/status': {
+      id: '/register-request/status'
+      path: '/register-request/status'
+      fullPath: '/register-request/status'
+      preLoaderRoute: typeof RegisterRequestStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/account/change-password': {
+      id: '/_app/account/change-password'
+      path: '/account/change-password'
+      fullPath: '/account/change-password'
+      preLoaderRoute: typeof AppAccountChangePasswordRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/account/mfa/setup': {
+      id: '/_app/account/mfa/setup'
+      path: '/account/mfa/setup'
+      fullPath: '/account/mfa/setup'
+      preLoaderRoute: typeof AppAccountMfaSetupRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
+  AppAccountChangePasswordRoute: typeof AppAccountChangePasswordRoute
+  AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
+  AppAccountChangePasswordRoute: AppAccountChangePasswordRoute,
+  AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  AccountSuspendedRoute: AccountSuspendedRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
+  LoginRoute: LoginRoute,
+  MfaChallengeRoute: MfaChallengeRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  SessionExpiredRoute: SessionExpiredRoute,
+  UnauthorizedRoute: UnauthorizedRoute,
+  VerifyEmailRoute: VerifyEmailRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  InvitationsAcceptRoute: InvitationsAcceptRoute,
+  RegisterRequestStatusRoute: RegisterRequestStatusRoute,
+  RegisterRequestIndexRoute: RegisterRequestIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
