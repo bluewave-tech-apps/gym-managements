@@ -13,7 +13,6 @@ import { APP_NAME } from "@/config/app";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { clientSessionQueryOptions } from "@/features/auth/queries";
 import appCss from "@/styles/globals.css?url";
 
 interface RouterContext {
@@ -38,11 +37,6 @@ const QueryDevtools = import.meta.env.DEV
   : null;
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  // Prefetch the client session during SSR (cached 5 min) so the shell and
-  // login page render identical markup on server and during hydration.
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(clientSessionQueryOptions);
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -76,9 +70,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** App providers + router outlet. Session state is read via TanStack Query
- *  (prefetched in the root loader above) — never mirrored into a mutable
- *  client store, which would race SSR hydration. */
+/** App providers + router outlet. */
 function RootComponent() {
   return (
     <ThemeProvider>

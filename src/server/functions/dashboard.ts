@@ -1,17 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requirePermission } from "@/server/auth/middleware";
 
 /**
- * Dashboard aggregates — MOCK DATA for the foundation shell only.
- * TODO(database phase): replace with Prisma aggregations scoped by the
- * session's data scope (company vs branch) and permission checks.
+ * Dashboard aggregates — MOCK DATA for the initial shell.
+ * TODO: replace with real aggregations once the business models are added.
  */
 
 export interface DashboardStat {
   id: string;
   label: string;
   value: string;
-  /**non-sensitive trend hint rendered next to the value */
+  /** Non-sensitive trend hint rendered next to the value. */
   delta: string;
   deltaTone: "positive" | "negative" | "neutral";
 }
@@ -20,8 +18,6 @@ export interface DashboardSummary {
   stats: DashboardStat[];
   weeklyCheckIns: { day: string; checkIns: number }[];
   recentActivity: { id: string; label: string; detail: string; time: string }[];
-  /** Branch names available for the (mock) branch switcher. */
-  branches: string[];
 }
 
 const MOCK_SUMMARY: DashboardSummary = {
@@ -90,11 +86,8 @@ const MOCK_SUMMARY: DashboardSummary = {
       time: "1 hr ago",
     },
   ],
-  branches: ["Downtown", "Northgate", "Riverside"],
 };
 
-export const getDashboardSummary = createServerFn()
-  .middleware([requirePermission("dashboard.read")])
-  .handler(async (): Promise<DashboardSummary> => {
-    return structuredClone(MOCK_SUMMARY);
-  });
+export const getDashboardSummary = createServerFn().handler(
+  async (): Promise<DashboardSummary> => structuredClone(MOCK_SUMMARY),
+);

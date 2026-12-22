@@ -4,9 +4,8 @@ import type { ClientErrorBody } from "@/lib/errors";
  * Standard envelope for server-function responses.
  *
  * Server functions return their payload directly on success (typed), and
- * throw `AppError` on failure; `toApiResponse`/`toErrorResponse` helpers in
- * `src/server/lib/api-response.ts` build this envelope when a route handler
- * (API route) needs an explicit HTTP-shaped payload.
+ * throw `AppError` on failure; `toClientError` maps failures into
+ * `ApiFailure` when an HTTP-shaped payload is needed.
  */
 export interface ApiSuccess<TData> {
   success: true;

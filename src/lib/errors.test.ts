@@ -3,10 +3,10 @@ import { AppError, ErrorCodes, getErrorMessage, toClientError } from "@/lib/erro
 
 describe("AppError", () => {
   it("carries a stable code, status and safe message", () => {
-    const error = AppError.forbidden();
-    expect(error.code).toBe(ErrorCodes.FORBIDDEN);
-    expect(error.status).toBe(403);
-    expect(error.message).toContain("permission");
+    const error = AppError.conflict("That name is already taken.");
+    expect(error.code).toBe(ErrorCodes.CONFLICT);
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("already taken");
   });
 
   it("validation errors carry field errors", () => {

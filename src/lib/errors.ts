@@ -2,14 +2,11 @@
  * Shared application error taxonomy.
  *
  * Code in `src/lib` must stay importable from both client and server, so this
- * module deliberately contains no server-only imports. Server code wraps
- * unexpected failures with safe, non-sensitive messages (see
- * `src/server/lib/errors.ts`) before anything reaches the browser.
+ * module deliberately contains no server-only imports. Unexpected failures are
+ * collapsed to a generic message before anything reaches the browser.
  */
 export const ErrorCodes = {
   VALIDATION: "VALIDATION_ERROR",
-  UNAUTHORIZED: "UNAUTHORIZED",
-  FORBIDDEN: "FORBIDDEN",
   NOT_FOUND: "NOT_FOUND",
   CONFLICT: "CONFLICT",
   RATE_LIMITED: "RATE_LIMITED",
@@ -49,16 +46,12 @@ export class AppError extends Error {
     return new AppError(ErrorCodes.VALIDATION, message, { status: 422, fieldErrors });
   }
 
-  static unauthorized(message = "You must sign in to continue."): AppError {
-    return new AppError(ErrorCodes.UNAUTHORIZED, message, { status: 401 });
-  }
-
-  static forbidden(message = "You do not have permission to perform this action."): AppError {
-    return new AppError(ErrorCodes.FORBIDDEN, message, { status: 403 });
-  }
-
   static notFound(resource = "The requested resource"): AppError {
     return new AppError(ErrorCodes.NOT_FOUND, `${resource} was not found.`, { status: 404 });
+  }
+
+  static conflict(message = "The resource already exists."): AppError {
+    return new AppError(ErrorCodes.CONFLICT, message, { status: 409 });
   }
 
   static rateLimited(message = "Too many requests. Please try again shortly."): AppError {
@@ -74,10 +67,6 @@ function defaultStatusFor(code: ErrorCode): number {
   switch (code) {
     case ErrorCodes.VALIDATION:
       return 422;
-    case ErrorCodes.UNAUTHORIZED:
-      return 401;
-    case ErrorCodes.FORBIDDEN:
-      return 403;
     case ErrorCodes.NOT_FOUND:
       return 404;
     case ErrorCodes.CONFLICT:

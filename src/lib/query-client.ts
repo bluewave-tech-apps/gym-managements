@@ -27,9 +27,8 @@ export function createQueryClient(): QueryClient {
           if (error instanceof AppError) {
             if (
               error.code === ErrorCodes.VALIDATION ||
-              error.code === ErrorCodes.UNAUTHORIZED ||
-              error.code === ErrorCodes.FORBIDDEN ||
-              error.code === ErrorCodes.NOT_FOUND
+              error.code === ErrorCodes.NOT_FOUND ||
+              error.code === ErrorCodes.CONFLICT
             ) {
               return false;
             }
