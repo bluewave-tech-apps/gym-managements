@@ -34,6 +34,9 @@ import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/emplo
 import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
 import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index'
 import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
+import { Route as AppRbacEffectiveRouteImport } from './routes/_app/rbac/effective'
+import { Route as AppRbacMatrixRouteImport } from './routes/_app/rbac/matrix'
+import { Route as AppRbacOverridesRouteImport } from './routes/_app/rbac/overrides'
 import { Route as AppRbacPermissionsRouteImport } from './routes/_app/rbac/permissions'
 import { Route as AppRbacRolesRouteImport } from './routes/_app/rbac/roles'
 import { Route as AppSecurityEventsRouteImport } from './routes/_app/security/events'
@@ -167,6 +170,21 @@ const AppOrganizationIndexRoute = AppOrganizationIndexRouteImport.update({
   path: '/organization/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRbacEffectiveRoute = AppRbacEffectiveRouteImport.update({
+  id: '/rbac/effective',
+  path: '/rbac/effective',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRbacMatrixRoute = AppRbacMatrixRouteImport.update({
+  id: '/rbac/matrix',
+  path: '/rbac/matrix',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRbacOverridesRoute = AppRbacOverridesRouteImport.update({
+  id: '/rbac/overrides',
+  path: '/rbac/overrides',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRbacPermissionsRoute = AppRbacPermissionsRouteImport.update({
   id: '/rbac/permissions',
   path: '/rbac/permissions',
@@ -222,6 +240,9 @@ export interface FileRoutesByFullPath {
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/rbac/effective': typeof AppRbacEffectiveRoute
+  '/rbac/matrix': typeof AppRbacMatrixRoute
+  '/rbac/overrides': typeof AppRbacOverridesRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
   '/security/events': typeof AppSecurityEventsRoute
@@ -255,6 +276,9 @@ export interface FileRoutesByTo {
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/rbac/effective': typeof AppRbacEffectiveRoute
+  '/rbac/matrix': typeof AppRbacMatrixRoute
+  '/rbac/overrides': typeof AppRbacOverridesRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
   '/security/events': typeof AppSecurityEventsRoute
@@ -290,6 +314,9 @@ export interface FileRoutesById {
   '/_app/audit/permissions': typeof AppAuditPermissionsRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
+  '/_app/rbac/effective': typeof AppRbacEffectiveRoute
+  '/_app/rbac/matrix': typeof AppRbacMatrixRoute
+  '/_app/rbac/overrides': typeof AppRbacOverridesRoute
   '/_app/rbac/permissions': typeof AppRbacPermissionsRoute
   '/_app/rbac/roles': typeof AppRbacRolesRoute
   '/_app/security/events': typeof AppSecurityEventsRoute
@@ -325,6 +352,9 @@ export interface FileRouteTypes {
     | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/rbac/effective'
+    | '/rbac/matrix'
+    | '/rbac/overrides'
     | '/rbac/permissions'
     | '/rbac/roles'
     | '/security/events'
@@ -358,6 +388,9 @@ export interface FileRouteTypes {
     | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/rbac/effective'
+    | '/rbac/matrix'
+    | '/rbac/overrides'
     | '/rbac/permissions'
     | '/rbac/roles'
     | '/security/events'
@@ -392,6 +425,9 @@ export interface FileRouteTypes {
     | '/_app/audit/permissions'
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
+    | '/_app/rbac/effective'
+    | '/_app/rbac/matrix'
+    | '/_app/rbac/overrides'
     | '/_app/rbac/permissions'
     | '/_app/rbac/roles'
     | '/_app/security/events'
@@ -600,6 +636,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOrganizationIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/rbac/effective': {
+      id: '/_app/rbac/effective'
+      path: '/rbac/effective'
+      fullPath: '/rbac/effective'
+      preLoaderRoute: typeof AppRbacEffectiveRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rbac/matrix': {
+      id: '/_app/rbac/matrix'
+      path: '/rbac/matrix'
+      fullPath: '/rbac/matrix'
+      preLoaderRoute: typeof AppRbacMatrixRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rbac/overrides': {
+      id: '/_app/rbac/overrides'
+      path: '/rbac/overrides'
+      fullPath: '/rbac/overrides'
+      preLoaderRoute: typeof AppRbacOverridesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/rbac/permissions': {
       id: '/_app/rbac/permissions'
       path: '/rbac/permissions'
@@ -659,6 +716,9 @@ interface AppRouteChildren {
   AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
+  AppRbacEffectiveRoute: typeof AppRbacEffectiveRoute
+  AppRbacMatrixRoute: typeof AppRbacMatrixRoute
+  AppRbacOverridesRoute: typeof AppRbacOverridesRoute
   AppRbacPermissionsRoute: typeof AppRbacPermissionsRoute
   AppRbacRolesRoute: typeof AppRbacRolesRoute
   AppSecurityEventsRoute: typeof AppSecurityEventsRoute
@@ -681,6 +741,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditPermissionsRoute: AppAuditPermissionsRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
+  AppRbacEffectiveRoute: AppRbacEffectiveRoute,
+  AppRbacMatrixRoute: AppRbacMatrixRoute,
+  AppRbacOverridesRoute: AppRbacOverridesRoute,
   AppRbacPermissionsRoute: AppRbacPermissionsRoute,
   AppRbacRolesRoute: AppRbacRolesRoute,
   AppSecurityEventsRoute: AppSecurityEventsRoute,

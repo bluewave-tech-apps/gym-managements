@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { getMyNavigationFn, type AllowedNavScreen } from "@/server/functions/rbac";
 import { setMobileSidebarOpen, setSidebarCollapsed, useUiState } from "@/stores/ui-store";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
@@ -54,6 +55,9 @@ const IMPLEMENTED_ROUTES = new Set([
   "/trainers",
   "/rbac/roles",
   "/rbac/permissions",
+  "/rbac/matrix",
+  "/rbac/overrides",
+  "/rbac/effective",
   "/approvals",
   "/approvals/policies",
   "/audit",
@@ -167,12 +171,13 @@ function SidebarBody({ collapsed }: { collapsed: boolean }) {
  */
 export function AppSidebar() {
   const { sidebarCollapsed, mobileSidebarOpen } = useUiState();
+  const { dir } = useI18n();
 
   return (
     <>
       <aside
         className={cn(
-          "sticky top-0 hidden h-svh shrink-0 border-r bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:block",
+          "sticky top-0 hidden h-svh shrink-0 border-e bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:block",
           sidebarCollapsed ? "w-16" : "w-64",
         )}
       >
@@ -180,7 +185,10 @@ export function AppSidebar() {
       </aside>
 
       <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-        <SheetContent side="left" className="w-72 bg-sidebar p-0 text-sidebar-foreground">
+        <SheetContent
+          side={dir === "rtl" ? "right" : "left"}
+          className="w-72 bg-sidebar p-0 text-sidebar-foreground"
+        >
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Main navigation for {APP_NAME}</SheetDescription>
           <SidebarBody collapsed={false} />

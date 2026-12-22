@@ -3,7 +3,7 @@ import { Dumbbell } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { APP_NAME } from "@/config/app";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
 export function AuthLayout({
   title,
@@ -32,7 +32,7 @@ export function AuthLayout({
         <div className="w-full max-w-md space-y-4">
           <Card className="shadow-sm">
             <CardHeader className="space-y-1 text-center">
-              <CardTitle className="text-2xl font-bold tracking-tight">{title}</CardTitle>
+              <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
               {description ? <CardDescription>{description}</CardDescription> : null}
             </CardHeader>
             <CardContent className="space-y-4">{children}</CardContent>

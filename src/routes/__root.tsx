@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { APP_NAME } from "@/config/app";
+import { I18nProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -73,22 +74,24 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 /** App providers + router outlet. */
 function RootComponent() {
   return (
-    <ThemeProvider>
-      <TooltipProvider>
-        <Outlet />
-        <Toaster richColors position="top-right" />
-        {RouterDevtools ? (
-          <React.Suspense fallback={null}>
-            <RouterDevtools position="bottom-right" />
-          </React.Suspense>
-        ) : null}
-        {QueryDevtools ? (
-          <React.Suspense fallback={null}>
-            <QueryDevtools initialIsOpen={false} />
-          </React.Suspense>
-        ) : null}
-      </TooltipProvider>
-    </ThemeProvider>
+    <I18nProvider>
+      <ThemeProvider>
+        <TooltipProvider>
+          <Outlet />
+          <Toaster richColors position="top-right" />
+          {RouterDevtools ? (
+            <React.Suspense fallback={null}>
+              <RouterDevtools position="bottom-right" />
+            </React.Suspense>
+          ) : null}
+          {QueryDevtools ? (
+            <React.Suspense fallback={null}>
+              <QueryDevtools initialIsOpen={false} />
+            </React.Suspense>
+          ) : null}
+        </TooltipProvider>
+      </ThemeProvider>
+    </I18nProvider>
   );
 }
 

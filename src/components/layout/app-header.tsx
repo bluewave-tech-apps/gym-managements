@@ -2,6 +2,7 @@ import { Bell, Menu, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { LocaleToggle } from "@/components/layout/locale-toggle";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { setMobileSidebarOpen } from "@/stores/ui-store";
@@ -24,7 +25,7 @@ export function AppHeader() {
         <Breadcrumbs />
       </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ms-auto flex items-center gap-1.5">
         <Button
           variant="outline"
           className="hidden h-9 w-56 justify-start gap-2 font-normal text-muted-foreground md:inline-flex lg:w-72"
@@ -54,6 +55,7 @@ export function AppHeader() {
           <Bell className="size-5" />
         </Button>
 
+        <LocaleToggle />
         <ThemeToggle />
         <UserMenu />
       </div>

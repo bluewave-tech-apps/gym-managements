@@ -1,39 +1,23 @@
-# Security foundations
+# Security Architecture & Controls
 
-Implemented in this foundation phase (OWASP-oriented). The authentication
-provider itself is deferred; the boundaries below are where it plugs in.
+## Implemented Controls
 
-## Implemented
+| Control | Implementation |
+| --- | --- |
+| Multi-tenant DB Isolation | Composite `(organization_id, id)` FKs + RLS enabled on all `25` `public` tables |
+| Non-recursive RLS Helpers | `app_security.*` (`SECURITY DEFINER`, `SET search_path = ''`, revoked from `PUBLIC`/`anon`) |
+| Column-level Self-Update Guards | Triggers block `authenticated` users from mutating `app_users.{email,status,status_reason}` or protected `members` columns |
+| Zero Password Storage in App Schema | Auth credentials & MFA secrets stay strictly in Supabase-managed `auth.*` |
+| Backend 9-Step RBAC Precedence | `src/server/auth/authorization.ts` mirrors `app_security.has_permission_for_user` (deny wins across scopes; grant never bypasses suspension/isolation) |
+| Anti-Privilege-Escalation | `src/server/auth/context.ts` blocks unheld permission delegation, cross-org custom roles, platform role tenant grants, self-elevation, and editing `is_system=true` roles |
+| Secure Invitation Tokens | 256-bit CSPRNG token emailed only; SHA-256 `token_hash` stored; atomic single-use acceptance + verified email match |
+| Maker-Checker Approvals | Backend + DB trigger block self-approval; canonical SHA-256 snapshot check separates `status='approved'` from `execution_status` |
+| Immutable Audit & Security Logs | `BEFORE UPDATE OR DELETE` trigger raises `42501`; centralized recursive secret redaction in `src/server/lib/logger.ts` and `src/server/lib/audit.ts` |
+| HTTP & Session Hardening | HTTP-only/SameSite=Lax/Secure(prod) cookies, CSRF middleware (`src/start.ts`), OWASP headers + `x-request-id`, rate limiting (`src/server/lib/rate-limit.ts`), open-redirect sanitizer |
+| Zero Service-Role Exposure | `src/server/supabase/admin.ts` guarded against browser imports; verified clean in `dist/client/assets` |
 
-| Control                                                                                                                                 | Where                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Strict server-side input validation (Zod, unknown fields rejected)                                                                      | `src/server/functions/*`, schemas in features                             |
-| Authorization middleware per server function (401/403, safe messages)                                                                   | `src/server/auth/middleware.ts`                                           |
-| RBAC catalog: multi-role union, explicit grant/deny (deny wins), `*` wildcard, company/branch/self data scopes                          | `src/server/auth/permissions.ts`                                          |
-| CSRF protection for server-function RPC (same-origin)                                                                                   | `src/start.ts` (`createCsrfMiddleware`)                                   |
-| Security headers on every request: CSP, `nosniff`, frame denial, referrer policy, permissions policy, COOP, HSTS (prod), `x-request-id` | `src/server/middleware/security-headers.ts`, `src/server/lib/security.ts` |
-| Secure session-cookie defaults (httpOnly, SameSite=Lax, Secure in prod)                                                                 | `src/server/lib/security.ts`                                              |
-| Environment validation, fail-fast in production; `AUTH_DEV_MODE` forbidden in prod; secrets never client-exposed                        | `src/server/env.ts`, `src/config/env.ts`                                  |
-| Sanitized errors: unknown failures collapse to a generic message; stacks only in server logs                                            | `src/lib/errors.ts`, `src/server/lib/errors.ts`                           |
-| Structured logging without secrets                                                                                                      | `src/server/lib/logger.ts`                                                |
-| Mass-assignment protection: handlers pick validated fields explicitly; `.strict()` schemas                                              | e.g. `src/server/functions/profile.ts`                                    |
-| Parameterized queries only (Prisma) — no string-built SQL, ever                                                                         | `src/server/db/client.ts` (database phase)                                |
-| Rate-limit interface + in-memory token bucket (swap for Redis multi-instance)                                                           | `src/server/lib/rate-limit.ts`                                            |
+## Automated Security Verification
 
-## Deferred / follow-ups (auth + hardening phases)
-
-1. **Identity provider integration** in `src/server/auth/session.ts` (`verifySessionToken` seam): issue/verify session cookie, load user+roles+overrides+scope, resolve permissions. Enable the `_app` redirect to `/login`.
-2. **Nonce-based CSP** (drop `script-src 'unsafe-inline'`) via a custom server entry once the provider phase touches `src/server.ts`.
-3. **Shared rate limiting** (Redis) + per-route limits (login, mutations) and dirty-IP handling behind a proxy.
-4. **CORS policy** for any future API routes (same-origin by default today; no CORS headers emitted).
-5. **Audit log** of permission denials and sensitive mutations (`audit.read` permission already catalogued).
-6. **Token/password flows** (reset, invitation), email verification — provider-dependent.
-7. **File upload validation** when storage lands (type/size sniffing, signed URLs, AV scan hook).
-
-## Rules for contributors
-
-- Hiding UI is never authorization. Every protected server function lists its required permission via middleware.
-- Never trust client-supplied ids, scopes, roles, or prices — resolve them from the session/DB on the server.
-- Never spread raw input into a record (`{ ...input }` into Prisma writes); pick fields from the validated schema.
-- Never log or return secrets, tokens, connection strings, or stack traces to clients.
-- New env vars: server-only in `src/server/env.ts` (Zod), client-safe only with `VITE_` prefix in `src/config/env.ts`, documented in `.env.example`.
+- **SQL/RLS Suite:** `scripts/verify-security-rls.sql` (tests `SEC-01` through `SEC-08b`, rolled back cleanly).
+- **Schema Assertions:** `supabase/migrations/20261222001500_verify_schema_and_rls.sql`.
+- **Unit Tests:** `src/server/auth/authorization.test.ts`, `src/server/auth/rbac-guards.test.ts`, `src/server/approvals/engine.test.ts`, `src/server/lib/security.test.ts`.
