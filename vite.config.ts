@@ -8,7 +8,7 @@ import { defineConfig } from "vite";
 // Plugin order matters: the React plugin must come after the Start plugin.
 export default defineConfig({
   server: {
-    port: 3000,
+    port: 3205,
   },
   resolve: {
     tsconfigPaths: true,

@@ -1,25 +1,1252 @@
-// =============================================================================
-// Gym Management — Prisma schema (FOUNDATION PHASE — intentionally empty).
-//
-// Per the foundation-phase scope, NO business models are defined yet.
-// Database modeling (branches, employees, members, subscriptions, payments,
-// attendance, trainers, ...) is a later phase. Do not add models here until
-// that phase is explicitly approved.
-//
-// Prisma ORM v7 notes:
-// - The datasource URL lives in `prisma.config.ts`, NOT in this file.
-// - The `prisma-client` generator requires an explicit `output` path and
-//   generates a TypeScript client into the project tree (rust-free client),
-//   which is wired to PostgreSQL through @prisma/adapter-pg at runtime.
-// =============================================================================
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/server/db/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/server/db/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
-// Provider only — the connection URL is configured in prisma.config.ts
-// (Prisma ORM v7). No models are defined in this phase.
 datasource db {
   provider = "postgresql"
+  schemas  = ["auth", "public"]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_log_entries {
+  instance_id String?   @db.Uuid
+  id          String    @id @db.Uuid
+  payload     Json?     @db.Json
+  created_at  DateTime? @db.Timestamptz(6)
+  ip_address  String    @default("") @db.VarChar(64)
+
+  @@index([instance_id], map: "audit_logs_instance_id_idx")
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model custom_oauth_providers {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider_type         String
+  identifier            String    @unique
+  name                  String
+  client_id             String
+  client_secret         String
+  acceptable_client_ids String[]  @default([])
+  scopes                String[]  @default([])
+  pkce_enabled          Boolean   @default(true)
+  attribute_mapping     Json      @default("{}")
+  authorization_params  Json      @default("{}")
+  enabled               Boolean   @default(true)
+  email_optional        Boolean   @default(false)
+  issuer                String?
+  discovery_url         String?
+  skip_nonce_check      Boolean   @default(false)
+  cached_discovery      Json?
+  discovery_cached_at   DateTime? @db.Timestamptz(6)
+  authorization_url     String?
+  token_url             String?
+  userinfo_url          String?
+  jwks_uri              String?
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([created_at])
+  @@index([enabled])
+  @@index([identifier])
+  @@index([provider_type])
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model flow_state {
+  id                     String                 @id @db.Uuid
+  user_id                String?                @db.Uuid
+  auth_code              String?
+  code_challenge_method  code_challenge_method?
+  code_challenge         String?
+  provider_type          String
+  provider_access_token  String?
+  provider_refresh_token String?
+  created_at             DateTime?              @db.Timestamptz(6)
+  updated_at             DateTime?              @db.Timestamptz(6)
+  authentication_method  String
+  auth_code_issued_at    DateTime?              @db.Timestamptz(6)
+  invite_token           String?
+  referrer               String?
+  oauth_client_state_id  String?                @db.Uuid
+  linking_target_id      String?                @db.Uuid
+  email_optional         Boolean                @default(false)
+  saml_relay_states      saml_relay_states[]
+
+  @@index([created_at(sort: Desc)])
+  @@index([auth_code], map: "idx_auth_code")
+  @@index([user_id, authentication_method], map: "idx_user_id_auth_method")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model identities {
+  provider_id     String
+  user_id         String    @db.Uuid
+  identity_data   Json
+  provider        String
+  last_sign_in_at DateTime? @db.Timestamptz(6)
+  created_at      DateTime? @db.Timestamptz(6)
+  updated_at      DateTime? @db.Timestamptz(6)
+  email           String?   @default(dbgenerated("lower((identity_data ->> 'email'::text))"))
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  users           users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([provider_id, provider], map: "identities_provider_id_provider_unique")
+  @@index([email])
+  @@index([user_id])
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model instances {
+  id              String    @id @db.Uuid
+  uuid            String?   @db.Uuid
+  raw_base_config String?
+  created_at      DateTime? @db.Timestamptz(6)
+  updated_at      DateTime? @db.Timestamptz(6)
+
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mfa_amr_claims {
+  session_id            String   @db.Uuid
+  created_at            DateTime @db.Timestamptz(6)
+  updated_at            DateTime @db.Timestamptz(6)
+  authentication_method String
+  id                    String   @id(map: "amr_id_pk") @db.Uuid
+  sessions              sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([session_id, authentication_method], map: "mfa_amr_claims_session_id_authentication_method_pkey")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mfa_challenges {
+  id                     String      @id @db.Uuid
+  factor_id              String      @db.Uuid
+  created_at             DateTime    @db.Timestamptz(6)
+  verified_at            DateTime?   @db.Timestamptz(6)
+  ip_address             String      @db.Inet
+  otp_code               String?
+  web_authn_session_data Json?
+  mfa_factors            mfa_factors @relation(fields: [factor_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "mfa_challenges_auth_factor_id_fkey")
+
+  @@index([created_at(sort: Desc)], map: "mfa_challenge_created_at_idx")
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model mfa_factors {
+  id                           String           @id @db.Uuid
+  user_id                      String           @db.Uuid
+  friendly_name                String?
+  factor_type                  factor_type
+  status                       factor_status
+  created_at                   DateTime         @db.Timestamptz(6)
+  updated_at                   DateTime         @db.Timestamptz(6)
+  secret                       String?
+  phone                        String?
+  last_challenged_at           DateTime?        @unique @db.Timestamptz(6)
+  web_authn_credential         Json?
+  web_authn_aaguid             String?          @db.Uuid
+  last_webauthn_challenge_data Json?
+  mfa_challenges               mfa_challenges[]
+  users                        users            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([friendly_name, user_id], map: "mfa_factors_user_friendly_name_unique", where: raw("(TRIM(BOTH FROM friendly_name) <> ''::text)"))
+  @@unique([user_id, phone], map: "unique_phone_factor_per_user")
+  @@index([user_id, created_at], map: "factor_id_created_at_idx")
+  @@index([user_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model oauth_authorizations {
+  id                    String                     @id @db.Uuid
+  authorization_id      String                     @unique
+  client_id             String                     @db.Uuid
+  user_id               String?                    @db.Uuid
+  redirect_uri          String
+  scope                 String
+  state                 String?
+  resource              String?
+  code_challenge        String?
+  code_challenge_method code_challenge_method?
+  response_type         oauth_response_type        @default(code)
+  status                oauth_authorization_status @default(pending)
+  authorization_code    String?                    @unique
+  created_at            DateTime                   @default(now()) @db.Timestamptz(6)
+  expires_at            DateTime                   @default(dbgenerated("(now() + '00:03:00'::interval)")) @db.Timestamptz(6)
+  approved_at           DateTime?                  @db.Timestamptz(6)
+  nonce                 String?
+  oauth_clients         oauth_clients              @relation(fields: [client_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                 users?                     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires_at], map: "oauth_auth_pending_exp_idx", where: raw("(status = 'pending'::auth.oauth_authorization_status)"))
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model oauth_client_states {
+  id            String   @id @db.Uuid
+  provider_type String
+  code_verifier String?
+  created_at    DateTime @db.Timestamptz(6)
+
+  @@index([created_at], map: "idx_oauth_client_states_created_at")
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model oauth_clients {
+  id                         String                  @id @db.Uuid
+  client_secret_hash         String?
+  registration_type          oauth_registration_type
+  redirect_uris              String
+  grant_types                String
+  client_name                String?
+  client_uri                 String?
+  logo_uri                   String?
+  created_at                 DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                @default(now()) @db.Timestamptz(6)
+  deleted_at                 DateTime?               @db.Timestamptz(6)
+  client_type                oauth_client_type       @default(confidential)
+  token_endpoint_auth_method String
+  oauth_authorizations       oauth_authorizations[]
+  oauth_consents             oauth_consents[]
+  sessions                   sessions[]
+
+  @@index([deleted_at])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model oauth_consents {
+  id            String        @id @db.Uuid
+  user_id       String        @db.Uuid
+  client_id     String        @db.Uuid
+  scopes        String
+  granted_at    DateTime      @default(now()) @db.Timestamptz(6)
+  revoked_at    DateTime?     @db.Timestamptz(6)
+  oauth_clients oauth_clients @relation(fields: [client_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users         users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, client_id], map: "oauth_consents_user_client_unique")
+  @@index([client_id], map: "oauth_consents_active_client_idx", where: raw("(revoked_at IS NULL)"))
+  @@index([user_id, client_id], map: "oauth_consents_active_user_client_idx", where: raw("(revoked_at IS NULL)"))
+  @@index([user_id, granted_at(sort: Desc)], map: "oauth_consents_user_order_idx")
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model one_time_tokens {
+  id         String              @id @db.Uuid
+  user_id    String              @db.Uuid
+  token_type one_time_token_type
+  token_hash String
+  relates_to String
+  created_at DateTime            @default(now()) @db.Timestamp(6)
+  updated_at DateTime            @default(now()) @db.Timestamp(6)
+  users      users               @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, token_type])
+  @@index([relates_to], map: "one_time_tokens_relates_to_hash_idx", type: Hash)
+  @@index([token_hash], map: "one_time_tokens_token_hash_hash_idx", type: Hash)
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model refresh_tokens {
+  instance_id String?   @db.Uuid
+  id          BigInt    @id @default(autoincrement())
+  token       String?   @unique(map: "refresh_tokens_token_unique") @db.VarChar(255)
+  user_id     String?   @db.VarChar(255)
+  revoked     Boolean?
+  created_at  DateTime? @db.Timestamptz(6)
+  updated_at  DateTime? @db.Timestamptz(6)
+  parent      String?   @db.VarChar(255)
+  session_id  String?   @db.Uuid
+  sessions    sessions? @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([instance_id])
+  @@index([instance_id, user_id])
+  @@index([parent])
+  @@index([session_id, revoked])
+  @@index([updated_at(sort: Desc)])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model saml_providers {
+  id                String        @id @db.Uuid
+  sso_provider_id   String        @db.Uuid
+  entity_id         String        @unique
+  metadata_xml      String
+  metadata_url      String?
+  attribute_mapping Json?
+  created_at        DateTime?     @db.Timestamptz(6)
+  updated_at        DateTime?     @db.Timestamptz(6)
+  name_id_format    String?
+  sso_providers     sso_providers @relation(fields: [sso_provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([sso_provider_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model saml_relay_states {
+  id              String        @id @db.Uuid
+  sso_provider_id String        @db.Uuid
+  request_id      String
+  for_email       String?
+  redirect_to     String?
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  flow_state_id   String?       @db.Uuid
+  flow_state      flow_state?   @relation(fields: [flow_state_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sso_providers   sso_providers @relation(fields: [sso_provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)])
+  @@index([for_email])
+  @@index([sso_provider_id])
+  @@schema("auth")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model schema_migrations {
+  version String @id @db.VarChar(255)
+
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sessions {
+  id                     String           @id @db.Uuid
+  user_id                String           @db.Uuid
+  created_at             DateTime?        @db.Timestamptz(6)
+  updated_at             DateTime?        @db.Timestamptz(6)
+  factor_id              String?          @db.Uuid
+  aal                    aal_level?
+  not_after              DateTime?        @db.Timestamptz(6)
+  refreshed_at           DateTime?        @db.Timestamp(6)
+  user_agent             String?
+  ip                     String?          @db.Inet
+  tag                    String?
+  oauth_client_id        String?          @db.Uuid
+  refresh_token_hmac_key String?
+  refresh_token_counter  BigInt?
+  scopes                 String?
+  mfa_amr_claims         mfa_amr_claims[]
+  refresh_tokens         refresh_tokens[]
+  oauth_clients          oauth_clients?   @relation(fields: [oauth_client_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                  users            @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([not_after(sort: Desc)])
+  @@index([oauth_client_id])
+  @@index([user_id])
+  @@index([user_id, created_at], map: "user_id_created_at_idx")
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model sso_domains {
+  id              String        @id @db.Uuid
+  sso_provider_id String        @db.Uuid
+  domain          String
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  sso_providers   sso_providers @relation(fields: [sso_provider_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([sso_provider_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model sso_providers {
+  id                String              @id @db.Uuid
+  resource_id       String?
+  created_at        DateTime?           @db.Timestamptz(6)
+  updated_at        DateTime?           @db.Timestamptz(6)
+  disabled          Boolean?
+  saml_providers    saml_providers[]
+  saml_relay_states saml_relay_states[]
+  sso_domains       sso_domains[]
+
+  @@index([resource_id], map: "sso_providers_resource_id_pattern_idx")
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model users {
+  instance_id                 String?                @db.Uuid
+  id                          String                 @id @db.Uuid
+  aud                         String?                @db.VarChar(255)
+  role                        String?                @db.VarChar(255)
+  email                       String?                @unique(map: "users_email_partial_key", where: raw("(is_sso_user = false)")) @db.VarChar(255)
+  encrypted_password          String?                @db.VarChar(255)
+  email_confirmed_at          DateTime?              @db.Timestamptz(6)
+  invited_at                  DateTime?              @db.Timestamptz(6)
+  confirmation_token          String?                @unique(map: "confirmation_token_idx", where: raw("((confirmation_token)::text !~ '^[0-9 ]*$'::text)")) @db.VarChar(255)
+  confirmation_sent_at        DateTime?              @db.Timestamptz(6)
+  recovery_token              String?                @unique(map: "recovery_token_idx", where: raw("((recovery_token)::text !~ '^[0-9 ]*$'::text)")) @db.VarChar(255)
+  recovery_sent_at            DateTime?              @db.Timestamptz(6)
+  email_change_token_new      String?                @unique(map: "email_change_token_new_idx", where: raw("((email_change_token_new)::text !~ '^[0-9 ]*$'::text)")) @db.VarChar(255)
+  email_change                String?                @db.VarChar(255)
+  email_change_sent_at        DateTime?              @db.Timestamptz(6)
+  last_sign_in_at             DateTime?              @db.Timestamptz(6)
+  raw_app_meta_data           Json?
+  raw_user_meta_data          Json?
+  is_super_admin              Boolean?
+  created_at                  DateTime?              @db.Timestamptz(6)
+  updated_at                  DateTime?              @db.Timestamptz(6)
+  phone                       String?                @unique
+  phone_confirmed_at          DateTime?              @db.Timestamptz(6)
+  phone_change                String?                @default("")
+  phone_change_token          String?                @default("") @db.VarChar(255)
+  phone_change_sent_at        DateTime?              @db.Timestamptz(6)
+  confirmed_at                DateTime?              @default(dbgenerated("LEAST(email_confirmed_at, phone_confirmed_at)")) @db.Timestamptz(6)
+  email_change_token_current  String?                @unique(map: "email_change_token_current_idx", where: raw("((email_change_token_current)::text !~ '^[0-9 ]*$'::text)")) @default("") @db.VarChar(255)
+  email_change_confirm_status Int?                   @default(0) @db.SmallInt
+  banned_until                DateTime?              @db.Timestamptz(6)
+  reauthentication_token      String?                @unique(map: "reauthentication_token_idx", where: raw("((reauthentication_token)::text !~ '^[0-9 ]*$'::text)")) @default("") @db.VarChar(255)
+  reauthentication_sent_at    DateTime?              @db.Timestamptz(6)
+  is_sso_user                 Boolean                @default(false)
+  deleted_at                  DateTime?              @db.Timestamptz(6)
+  is_anonymous                Boolean                @default(false)
+  identities                  identities[]
+  mfa_factors                 mfa_factors[]
+  oauth_authorizations        oauth_authorizations[]
+  oauth_consents              oauth_consents[]
+  one_time_tokens             one_time_tokens[]
+  sessions                    sessions[]
+  webauthn_challenges         webauthn_challenges[]
+  webauthn_credentials        webauthn_credentials[]
+  app_users                   app_users?
+
+  @@index([instance_id])
+  @@index([is_anonymous])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model webauthn_challenges {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String?  @db.Uuid
+  challenge_type String
+  session_data   Json
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  expires_at     DateTime @db.Timestamptz(6)
+  users          users?   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires_at])
+  @@index([user_id])
+  @@schema("auth")
+}
+
+model webauthn_credentials {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String    @db.Uuid
+  credential_id    Bytes     @unique
+  public_key       Bytes
+  attestation_type String    @default("")
+  aaguid           String?   @db.Uuid
+  sign_count       BigInt    @default(0)
+  transports       Json      @default("[]")
+  backup_eligible  Boolean   @default(false)
+  backed_up        Boolean   @default(false)
+  friendly_name    String    @default("")
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+  last_used_at     DateTime? @db.Timestamptz(6)
+  users            users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id])
+  @@schema("auth")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model app_modules {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String        @unique
+  name        String
+  description String?
+  sort_order  Int           @default(0)
+  is_active   Boolean       @default(true)
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  app_screens app_screens[]
+  permissions permissions[]
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model app_screens {
+  id                       String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  module_id                String        @db.Uuid
+  code                     String        @unique
+  name                     String
+  route                    String
+  parent_screen_id         String?       @db.Uuid
+  required_permission_code String?
+  sort_order               Int           @default(0)
+  is_active                Boolean       @default(true)
+  created_at               DateTime      @default(now()) @db.Timestamptz(6)
+  app_modules              app_modules   @relation(fields: [module_id], references: [id], onUpdate: NoAction)
+  app_screens              app_screens?  @relation("app_screensToapp_screens", fields: [parent_screen_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  other_app_screens        app_screens[] @relation("app_screensToapp_screens")
+
+  @@index([module_id, sort_order], map: "idx_app_screens_module")
+  @@index([parent_screen_id], map: "idx_app_screens_parent", where: raw("(parent_screen_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model app_users {
+  id                                                                                         String                           @id @db.Uuid
+  email                                                                                      String                           @db.Citext
+  full_name                                                                                  String
+  display_name                                                                               String?
+  phone                                                                                      String?
+  avatar_url                                                                                 String?
+  preferred_locale                                                                           String                           @default("en")
+  status                                                                                     String                           @default("active")
+  status_reason                                                                              String?
+  last_seen_at                                                                               DateTime?                        @db.Timestamptz(6)
+  created_at                                                                                 DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                 DateTime                         @default(now()) @db.Timestamptz(6)
+  users                                                                                      users                            @relation(fields: [id], references: [id], onUpdate: NoAction)
+  approval_actions                                                                           approval_actions[]
+  approval_requests                                                                          approval_requests[]
+  audit_logs                                                                                 audit_logs[]
+  employee_branch_assignments                                                                employee_branch_assignments[]
+  employee_registration_requests_employee_registration_requests_applicant_user_idToapp_users employee_registration_requests[] @relation("employee_registration_requests_applicant_user_idToapp_users")
+  employee_registration_requests_employee_registration_requests_reviewed_byToapp_users       employee_registration_requests[] @relation("employee_registration_requests_reviewed_byToapp_users")
+  employees                                                                                  employees[]
+  members_members_created_byToapp_users                                                      members[]                        @relation("members_created_byToapp_users")
+  members_members_user_idToapp_users                                                         members[]                        @relation("members_user_idToapp_users")
+  organization_memberships                                                                   organization_memberships[]
+  organization_settings                                                                      organization_settings[]
+  platform_role_assignments_platform_role_assignments_assigned_byToapp_users                 platform_role_assignments[]      @relation("platform_role_assignments_assigned_byToapp_users")
+  platform_role_assignments_platform_role_assignments_revoked_byToapp_users                  platform_role_assignments[]      @relation("platform_role_assignments_revoked_byToapp_users")
+  platform_role_assignments_platform_role_assignments_user_idToapp_users                     platform_role_assignments[]      @relation("platform_role_assignments_user_idToapp_users")
+  security_events_security_events_actor_user_idToapp_users                                   security_events[]                @relation("security_events_actor_user_idToapp_users")
+  security_events_security_events_target_user_idToapp_users                                  security_events[]                @relation("security_events_target_user_idToapp_users")
+  user_invitations_user_invitations_accepted_byToapp_users                                   user_invitations[]               @relation("user_invitations_accepted_byToapp_users")
+  user_invitations_user_invitations_invited_byToapp_users                                    user_invitations[]               @relation("user_invitations_invited_byToapp_users")
+  user_invitations_user_invitations_revoked_byToapp_users                                    user_invitations[]               @relation("user_invitations_revoked_byToapp_users")
+  user_permission_overrides_user_permission_overrides_granted_byToapp_users                  user_permission_overrides[]      @relation("user_permission_overrides_granted_byToapp_users")
+  user_permission_overrides_user_permission_overrides_revoked_byToapp_users                  user_permission_overrides[]      @relation("user_permission_overrides_revoked_byToapp_users")
+  user_permission_overrides_user_permission_overrides_user_idToapp_users                     user_permission_overrides[]      @relation("user_permission_overrides_user_idToapp_users")
+  user_role_assignments_user_role_assignments_assigned_byToapp_users                         user_role_assignments[]          @relation("user_role_assignments_assigned_byToapp_users")
+  user_role_assignments_user_role_assignments_revoked_byToapp_users                          user_role_assignments[]          @relation("user_role_assignments_revoked_byToapp_users")
+  user_role_assignments_user_role_assignments_user_idToapp_users                             user_role_assignments[]          @relation("user_role_assignments_user_idToapp_users")
+
+  @@index([email], map: "idx_app_users_email")
+  @@index([full_name(ops: raw("gin_trgm_ops"))], map: "idx_app_users_full_name_trgm", type: Gin)
+  @@index([status], map: "idx_app_users_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model approval_actions {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  approval_request_id String            @db.Uuid
+  action              String
+  step_level          Int               @default(1)
+  action_by           String            @db.Uuid
+  comments            String?
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  app_users           app_users         @relation(fields: [action_by], references: [id], onUpdate: NoAction)
+  approval_requests   approval_requests @relation(fields: [approval_request_id], references: [id], onUpdate: NoAction)
+
+  @@index([action_by, created_at(sort: Desc)], map: "idx_approval_actions_actor")
+  @@index([approval_request_id, created_at], map: "idx_approval_actions_request")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model approval_policies {
+  id                     String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id        String              @db.Uuid
+  action_code            String
+  required_role_id       String?             @db.Uuid
+  required_permission_id String?             @db.Uuid
+  approval_levels        Int                 @default(1)
+  is_active              Boolean             @default(true)
+  created_at             DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime            @default(now()) @db.Timestamptz(6)
+  organizations          organizations       @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  permissions            permissions?        @relation(fields: [required_permission_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  roles                  roles?              @relation(fields: [required_role_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approval_requests      approval_requests[]
+
+  @@unique([organization_id, action_code], map: "approval_policies_org_action_key")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model approval_requests {
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id        String             @db.Uuid
+  branch_id              String?            @db.Uuid
+  policy_id              String?            @db.Uuid
+  request_type           String
+  entity_type            String
+  entity_id              String?            @db.Uuid
+  requested_by           String             @db.Uuid
+  status                 String             @default("pending")
+  current_level          Int                @default(0)
+  required_levels        Int                @default(1)
+  request_payload        Json
+  original_data_snapshot Json?
+  original_snapshot_hash String?
+  reason                 String
+  execution_status       String             @default("not_executed")
+  executed_at            DateTime?          @db.Timestamptz(6)
+  execution_error        String?
+  idempotency_key        String?
+  created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  completed_at           DateTime?          @db.Timestamptz(6)
+  updated_at             DateTime           @default(now()) @db.Timestamptz(6)
+  approval_actions       approval_actions[]
+  branches               branches?          @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "approval_requests_branch_fk")
+  organizations          organizations      @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  approval_policies      approval_policies? @relation(fields: [policy_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  app_users              app_users          @relation(fields: [requested_by], references: [id], onUpdate: NoAction)
+  audit_logs             audit_logs[]
+
+  @@unique([organization_id, idempotency_key], map: "uq_approval_requests_idempotency", where: raw("(idempotency_key IS NOT NULL)"))
+  @@index([organization_id, status, created_at(sort: Desc)], map: "idx_approval_requests_org_status")
+  @@index([organization_id, branch_id, created_at(sort: Desc)], map: "idx_approval_requests_pending", where: raw("(status = ANY (ARRAY['pending'::text, 'in_review'::text]))"))
+  @@index([requested_by, created_at(sort: Desc)], map: "idx_approval_requests_requester")
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_log_changes {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  audit_log_id String     @db.Uuid
+  field_name   String
+  old_value    Json?
+  new_value    Json?
+  audit_logs   audit_logs @relation(fields: [audit_log_id], references: [id], onUpdate: NoAction)
+
+  @@index([audit_log_id], map: "idx_audit_log_changes_log")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_logs {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String?             @db.Uuid
+  branch_id           String?             @db.Uuid
+  actor_user_id       String?             @db.Uuid
+  action              String
+  entity_type         String
+  entity_id           String?             @db.Uuid
+  source              String              @default("backend")
+  approval_request_id String?             @db.Uuid
+  request_id          String?
+  ip_address          String?             @db.Inet
+  user_agent          String?
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  audit_log_changes   audit_log_changes[]
+  app_users           app_users?          @relation(fields: [actor_user_id], references: [id], onUpdate: NoAction)
+  approval_requests   approval_requests?  @relation(fields: [approval_request_id], references: [id], onUpdate: NoAction)
+  organizations       organizations?      @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([actor_user_id, created_at(sort: Desc)], map: "idx_audit_logs_actor_created", where: raw("(actor_user_id IS NOT NULL)"))
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_audit_logs_org_created")
+  @@index([organization_id, entity_type, entity_id, created_at(sort: Desc)], map: "idx_audit_logs_org_entity")
+  @@index([request_id], map: "idx_audit_logs_request_id", where: raw("(request_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model branches {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                String                           @db.Uuid
+  branch_code                    String
+  name                           String
+  phone                          String?
+  email                          String?                          @db.Citext
+  address                        String?
+  city                           String?
+  country_code                   String?                          @db.Char(2)
+  timezone                       String                           @default("UTC")
+  status                         String                           @default("active")
+  archived_at                    DateTime?                        @db.Timestamptz(6)
+  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  approval_requests              approval_requests[]
+  organizations                  organizations                    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  employee_branch_assignments    employee_branch_assignments[]
+  employee_registration_requests employee_registration_requests[]
+  employees                      employees[]
+  user_permission_overrides      user_permission_overrides[]
+  user_role_assignments          user_role_assignments[]
+
+  @@unique([organization_id, branch_code], map: "branches_org_code_key")
+  @@unique([organization_id, id], map: "branches_org_id_key")
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_branches_org_created")
+  @@index([organization_id, status], map: "idx_branches_org_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model employee_branch_assignments {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  employee_id     String        @unique(map: "uq_emp_branch_active_primary", where: raw("((is_primary = true) AND (status = 'active'::text))")) @db.Uuid
+  branch_id       String        @db.Uuid
+  is_primary      Boolean       @default(false)
+  assigned_from   DateTime      @default(now()) @db.Timestamptz(6)
+  assigned_until  DateTime?     @db.Timestamptz(6)
+  status          String        @default("active")
+  assigned_by     String?       @db.Uuid
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  branches        branches      @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "emp_branch_branch_fk")
+  employees       employees     @relation(fields: [organization_id, employee_id], references: [organization_id, id], onUpdate: NoAction, map: "emp_branch_employee_fk")
+  app_users       app_users?    @relation(fields: [assigned_by], references: [id], onUpdate: NoAction)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([employee_id, branch_id], map: "uq_emp_branch_active_pair", where: raw("(status = 'active'::text)"))
+  @@index([organization_id, employee_id, branch_id], map: "idx_emp_branch_active_lookup", where: raw("(status = 'active'::text)"))
+  @@index([organization_id, branch_id, status], map: "idx_emp_branch_org_branch")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model employee_registration_requests {
+  id                                                                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                       String        @db.Uuid
+  applicant_user_id                                                     String        @db.Uuid
+  requested_branch_id                                                   String?       @db.Uuid
+  requested_job_title                                                   String
+  notes                                                                 String?
+  status                                                                String        @default("pending")
+  reviewed_by                                                           String?       @db.Uuid
+  reviewed_at                                                           DateTime?     @db.Timestamptz(6)
+  rejection_reason                                                      String?
+  created_employee_id                                                   String?       @db.Uuid
+  created_at                                                            DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                                                            DateTime      @default(now()) @db.Timestamptz(6)
+  branches                                                              branches?     @relation(fields: [organization_id, requested_branch_id], references: [organization_id, id], onUpdate: NoAction, map: "emp_reg_req_branch_fk")
+  employees                                                             employees?    @relation(fields: [organization_id, created_employee_id], references: [organization_id, id], onUpdate: NoAction, map: "emp_reg_req_employee_fk")
+  app_users_employee_registration_requests_applicant_user_idToapp_users app_users     @relation("employee_registration_requests_applicant_user_idToapp_users", fields: [applicant_user_id], references: [id], onUpdate: NoAction)
+  organizations                                                         organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_employee_registration_requests_reviewed_byToapp_users       app_users?    @relation("employee_registration_requests_reviewed_byToapp_users", fields: [reviewed_by], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, applicant_user_id], map: "uq_emp_reg_req_pending_applicant", where: raw("(status = 'pending'::text)"))
+  @@index([applicant_user_id, created_at(sort: Desc)], map: "idx_emp_reg_req_applicant")
+  @@index([organization_id, status, created_at(sort: Desc)], map: "idx_emp_reg_req_org_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model employees {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                String                           @db.Uuid
+  user_id                        String?                          @db.Uuid
+  employee_number                String
+  primary_branch_id              String?                          @db.Uuid
+  job_title                      String
+  employment_type                String                           @default("full_time")
+  hire_date                      DateTime?                        @db.Date
+  termination_date               DateTime?                        @db.Date
+  termination_reason             String?
+  status                         String                           @default("pending")
+  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  employee_branch_assignments    employee_branch_assignments[]
+  employee_registration_requests employee_registration_requests[]
+  organizations                  organizations                    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  branches                       branches?                        @relation(fields: [organization_id, primary_branch_id], references: [organization_id, id], onUpdate: NoAction, map: "employees_primary_branch_fk")
+  app_users                      app_users?                       @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  trainers                       trainers?
+  user_invitations               user_invitations[]
+
+  @@unique([organization_id, id], map: "employees_org_id_key")
+  @@unique([organization_id, employee_number], map: "employees_org_number_key")
+  @@unique([organization_id, user_id], map: "uq_employees_org_user_not_null", where: raw("(user_id IS NOT NULL)"))
+  @@index([employee_number(ops: raw("gin_trgm_ops"))], map: "idx_employees_number_trgm", type: Gin)
+  @@index([organization_id, primary_branch_id], map: "idx_employees_org_branch")
+  @@index([organization_id, status], map: "idx_employees_org_status")
+  @@index([user_id], map: "idx_employees_user", where: raw("(user_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model members {
+  id                                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                         String             @db.Uuid
+  user_id                                 String?            @db.Uuid
+  member_number                           String
+  date_of_birth                           DateTime?          @db.Date
+  gender                                  String?
+  emergency_contact_name                  String?
+  emergency_contact_phone                 String?
+  joined_at                               DateTime?          @db.Timestamptz(6)
+  status                                  String             @default("pending")
+  status_reason                           String?
+  created_by                              String?            @db.Uuid
+  created_at                              DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at                              DateTime           @default(now()) @db.Timestamptz(6)
+  app_users_members_created_byToapp_users app_users?         @relation("members_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations                           organizations      @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_members_user_idToapp_users    app_users?         @relation("members_user_idToapp_users", fields: [user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user_invitations                        user_invitations[]
+
+  @@unique([organization_id, id], map: "members_org_id_key")
+  @@unique([organization_id, member_number], map: "members_org_number_key")
+  @@unique([organization_id, user_id], map: "uq_members_org_user_not_null", where: raw("(user_id IS NOT NULL)"))
+  @@index([member_number(ops: raw("gin_trgm_ops"))], map: "idx_members_number_trgm", type: Gin)
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_members_org_created")
+  @@index([organization_id, status], map: "idx_members_org_status")
+  @@index([user_id], map: "idx_members_user", where: raw("(user_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model organization_memberships {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  user_id         String        @db.Uuid
+  membership_type String
+  status          String        @default("pending")
+  status_reason   String?
+  joined_at       DateTime?     @db.Timestamptz(6)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users       app_users     @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, id], map: "org_memberships_org_id_key")
+  @@unique([organization_id, user_id], map: "org_memberships_org_user_key")
+  @@index([organization_id, status], map: "idx_org_memberships_org_status")
+  @@index([user_id, organization_id], map: "idx_org_memberships_user_active", where: raw("(status = 'active'::text)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model organization_settings {
+  organization_id                  String        @id @db.Uuid
+  allow_employee_self_registration Boolean       @default(false)
+  require_mfa_for_privileged       Boolean       @default(true)
+  require_mfa_for_all_staff        Boolean       @default(false)
+  password_min_length              Int           @default(10)
+  password_require_complexity      Boolean       @default(true)
+  invitation_ttl_hours             Int           @default(168)
+  session_idle_timeout_minutes     Int           @default(60)
+  audit_retention_days             Int           @default(2555)
+  default_locale                   String        @default("en")
+  updated_by                       String?       @db.Uuid
+  created_at                       DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime      @default(now()) @db.Timestamptz(6)
+  organizations                    organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users                        app_users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model organizations {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                           String
+  legal_name                     String?
+  slug                           String                           @unique @db.Citext
+  email                          String?                          @db.Citext
+  phone                          String?
+  logo_url                       String?
+  timezone                       String                           @default("UTC")
+  currency_code                  String                           @default("USD") @db.Char(3)
+  status                         String                           @default("pending_setup")
+  status_reason                  String?
+  suspended_at                   DateTime?                        @db.Timestamptz(6)
+  archived_at                    DateTime?                        @db.Timestamptz(6)
+  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  approval_policies              approval_policies[]
+  approval_requests              approval_requests[]
+  audit_logs                     audit_logs[]
+  branches                       branches[]
+  employee_branch_assignments    employee_branch_assignments[]
+  employee_registration_requests employee_registration_requests[]
+  employees                      employees[]
+  members                        members[]
+  organization_memberships       organization_memberships[]
+  organization_settings          organization_settings?
+  roles                          roles[]
+  security_events                security_events[]
+  trainers                       trainers[]
+  user_invitations               user_invitations[]
+  user_permission_overrides      user_permission_overrides[]
+  user_role_assignments          user_role_assignments[]
+
+  @@index([created_at(sort: Desc)], map: "idx_organizations_created_at")
+  @@index([status], map: "idx_organizations_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model permissions {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  module_id                 String                      @db.Uuid
+  code                      String                      @unique
+  action                    String
+  description               String?
+  is_sensitive              Boolean                     @default(false)
+  is_active                 Boolean                     @default(true)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  approval_policies         approval_policies[]
+  app_modules               app_modules                 @relation(fields: [module_id], references: [id], onUpdate: NoAction)
+  role_permissions          role_permissions[]
+  user_permission_overrides user_permission_overrides[]
+
+  @@index([module_id], map: "idx_permissions_module")
+  @@index([is_sensitive], map: "idx_permissions_sensitive", where: raw("(is_sensitive = true)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model platform_role_assignments {
+  id                                                         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                                                    String     @db.Uuid
+  role_id                                                    String     @db.Uuid
+  assigned_by                                                String?    @db.Uuid
+  valid_from                                                 DateTime   @default(now()) @db.Timestamptz(6)
+  valid_until                                                DateTime?  @db.Timestamptz(6)
+  is_active                                                  Boolean    @default(true)
+  revoked_at                                                 DateTime?  @db.Timestamptz(6)
+  revoked_by                                                 String?    @db.Uuid
+  created_at                                                 DateTime   @default(now()) @db.Timestamptz(6)
+  app_users_platform_role_assignments_assigned_byToapp_users app_users? @relation("platform_role_assignments_assigned_byToapp_users", fields: [assigned_by], references: [id], onUpdate: NoAction)
+  app_users_platform_role_assignments_revoked_byToapp_users  app_users? @relation("platform_role_assignments_revoked_byToapp_users", fields: [revoked_by], references: [id], onUpdate: NoAction)
+  roles                                                      roles      @relation(fields: [role_id], references: [id], onUpdate: NoAction)
+  app_users_platform_role_assignments_user_idToapp_users     app_users  @relation("platform_role_assignments_user_idToapp_users", fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@unique([user_id, role_id], map: "uq_platform_role_active", where: raw("(is_active = true)"))
+  @@index([user_id], map: "idx_platform_role_user_active", where: raw("(is_active = true)"))
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model role_permissions {
+  role_id       String      @db.Uuid
+  permission_id String      @db.Uuid
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  permissions   permissions @relation(fields: [permission_id], references: [id], onUpdate: NoAction)
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([role_id, permission_id])
+  @@index([permission_id], map: "idx_role_permissions_permission")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model roles {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id           String?                     @db.Uuid
+  code                      String                      @unique(map: "uq_roles_system_code", where: raw("(organization_id IS NULL)"))
+  name                      String
+  description               String?
+  role_type                 String
+  is_system                 Boolean                     @default(false)
+  is_assignable             Boolean                     @default(true)
+  is_active                 Boolean                     @default(true)
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  approval_policies         approval_policies[]
+  platform_role_assignments platform_role_assignments[]
+  role_permissions          role_permissions[]
+  organizations             organizations?              @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user_role_assignments     user_role_assignments[]
+
+  @@unique([organization_id, code], map: "uq_roles_custom_org_code", where: raw("(organization_id IS NOT NULL)"))
+  @@index([organization_id, is_active], map: "idx_roles_org_active", where: raw("(organization_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model security_events {
+  id                                                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                     String?        @db.Uuid
+  branch_id                                           String?        @db.Uuid
+  actor_user_id                                       String?        @db.Uuid
+  event_type                                          String
+  severity                                            String         @default("info")
+  target_user_id                                      String?        @db.Uuid
+  metadata                                            Json           @default("{}")
+  request_id                                          String?
+  ip_address                                          String?        @db.Inet
+  user_agent                                          String?
+  created_at                                          DateTime       @default(now()) @db.Timestamptz(6)
+  app_users_security_events_actor_user_idToapp_users  app_users?     @relation("security_events_actor_user_idToapp_users", fields: [actor_user_id], references: [id], onUpdate: NoAction)
+  organizations                                       organizations? @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  app_users_security_events_target_user_idToapp_users app_users?     @relation("security_events_target_user_idToapp_users", fields: [target_user_id], references: [id], onUpdate: NoAction)
+
+  @@index([actor_user_id, created_at(sort: Desc)], map: "idx_security_events_actor_created", where: raw("(actor_user_id IS NOT NULL)"))
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_security_events_org_created")
+  @@index([target_user_id, created_at(sort: Desc)], map: "idx_security_events_target_created", where: raw("(target_user_id IS NOT NULL)"))
+  @@index([event_type, severity, created_at(sort: Desc)], map: "idx_security_events_type_severity")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model trainers {
+  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String        @db.Uuid
+  employee_id           String        @db.Uuid
+  specialization        String?
+  certification_details Json          @default("[]")
+  experience_years      Int?
+  bio                   String?
+  status                String        @default("active")
+  created_at            DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime      @default(now()) @db.Timestamptz(6)
+  employees             employees     @relation(fields: [organization_id, employee_id], references: [organization_id, id], onUpdate: NoAction, map: "trainers_employee_fk")
+  organizations         organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, employee_id], map: "trainers_org_employee_key")
+  @@unique([organization_id, id], map: "trainers_org_id_key")
+  @@index([organization_id, status], map: "idx_trainers_org_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model user_invitations {
+  id                                                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                   String        @db.Uuid
+  email                                             String        @db.Citext
+  invitation_type                                   String
+  employee_id                                       String?       @db.Uuid
+  member_id                                         String?       @db.Uuid
+  intended_role_ids                                 String[]      @default([]) @db.Uuid
+  intended_branch_ids                               String[]      @default([]) @db.Uuid
+  invited_by                                        String        @db.Uuid
+  token_hash                                        String        @unique
+  expires_at                                        DateTime      @db.Timestamptz(6)
+  accepted_at                                       DateTime?     @db.Timestamptz(6)
+  accepted_by                                       String?       @db.Uuid
+  revoked_at                                        DateTime?     @db.Timestamptz(6)
+  revoked_by                                        String?       @db.Uuid
+  resend_count                                      Int           @default(0)
+  status                                            String        @default("pending")
+  created_at                                        DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                                        DateTime      @default(now()) @db.Timestamptz(6)
+  app_users_user_invitations_accepted_byToapp_users app_users?    @relation("user_invitations_accepted_byToapp_users", fields: [accepted_by], references: [id], onUpdate: NoAction)
+  employees                                         employees?    @relation(fields: [organization_id, employee_id], references: [organization_id, id], onUpdate: NoAction, map: "user_invitations_employee_fk")
+  app_users_user_invitations_invited_byToapp_users  app_users     @relation("user_invitations_invited_byToapp_users", fields: [invited_by], references: [id], onUpdate: NoAction)
+  members                                           members?      @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "user_invitations_member_fk")
+  organizations                                     organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_user_invitations_revoked_byToapp_users  app_users?    @relation("user_invitations_revoked_byToapp_users", fields: [revoked_by], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, email, invitation_type], map: "uq_invitations_pending_target", where: raw("(status = 'pending'::text)"))
+  @@index([organization_id, status, expires_at], map: "idx_invitations_org_status")
+  @@index([token_hash], map: "idx_invitations_pending_token", where: raw("(status = 'pending'::text)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model user_permission_overrides {
+  id                                                        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                           String        @db.Uuid
+  user_id                                                   String        @db.Uuid
+  permission_id                                             String        @db.Uuid
+  effect                                                    String
+  scope_type                                                String
+  branch_id                                                 String?       @db.Uuid
+  reason                                                    String
+  granted_by                                                String        @db.Uuid
+  expires_at                                                DateTime?     @db.Timestamptz(6)
+  revoked_at                                                DateTime?     @db.Timestamptz(6)
+  revoked_by                                                String?       @db.Uuid
+  created_at                                                DateTime      @default(now()) @db.Timestamptz(6)
+  branches                                                  branches?     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "user_perm_override_branch_fk")
+  app_users_user_permission_overrides_granted_byToapp_users app_users     @relation("user_permission_overrides_granted_byToapp_users", fields: [granted_by], references: [id], onUpdate: NoAction)
+  organizations                                             organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  permissions                                               permissions   @relation(fields: [permission_id], references: [id], onUpdate: NoAction)
+  app_users_user_permission_overrides_revoked_byToapp_users app_users?    @relation("user_permission_overrides_revoked_byToapp_users", fields: [revoked_by], references: [id], onUpdate: NoAction)
+  app_users_user_permission_overrides_user_idToapp_users    app_users     @relation("user_permission_overrides_user_idToapp_users", fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([organization_id, user_id, permission_id, effect, branch_id], map: "idx_user_perm_override_active_lookup", where: raw("(revoked_at IS NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model user_role_assignments {
+  id                                                     String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                        String        @db.Uuid
+  user_id                                                String        @db.Uuid
+  role_id                                                String        @db.Uuid
+  scope_type                                             String
+  branch_id                                              String?       @db.Uuid
+  assigned_by                                            String?       @db.Uuid
+  valid_from                                             DateTime      @default(now()) @db.Timestamptz(6)
+  valid_until                                            DateTime?     @db.Timestamptz(6)
+  is_active                                              Boolean       @default(true)
+  revoked_at                                             DateTime?     @db.Timestamptz(6)
+  revoked_by                                             String?       @db.Uuid
+  created_at                                             DateTime      @default(now()) @db.Timestamptz(6)
+  app_users_user_role_assignments_assigned_byToapp_users app_users?    @relation("user_role_assignments_assigned_byToapp_users", fields: [assigned_by], references: [id], onUpdate: NoAction)
+  organizations                                          organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_user_role_assignments_revoked_byToapp_users  app_users?    @relation("user_role_assignments_revoked_byToapp_users", fields: [revoked_by], references: [id], onUpdate: NoAction)
+  roles                                                  roles         @relation(fields: [role_id], references: [id], onUpdate: NoAction)
+  app_users_user_role_assignments_user_idToapp_users     app_users     @relation("user_role_assignments_user_idToapp_users", fields: [user_id], references: [id], onUpdate: NoAction)
+  branches                                               branches?     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "user_role_branch_fk")
+
+  @@index([organization_id, user_id, scope_type, branch_id], map: "idx_user_role_active_lookup", where: raw("(is_active = true)"))
+  @@index([role_id], map: "idx_user_role_role_id")
+  @@schema("public")
+}
+
+enum aal_level {
+  aal1
+  aal2
+  aal3
+
+  @@schema("auth")
+}
+
+enum code_challenge_method {
+  s256
+  plain
+
+  @@schema("auth")
+}
+
+enum factor_status {
+  unverified
+  verified
+
+  @@schema("auth")
+}
+
+enum factor_type {
+  totp
+  webauthn
+  phone
+
+  @@schema("auth")
+}
+
+enum oauth_authorization_status {
+  pending
+  approved
+  denied
+  expired
+
+  @@schema("auth")
+}
+
+enum oauth_client_type {
+  public
+  confidential
+
+  @@schema("auth")
+}
+
+enum oauth_registration_type {
+  dynamic
+  manual
+
+  @@schema("auth")
+}
+
+enum oauth_response_type {
+  code
+
+  @@schema("auth")
+}
+
+enum one_time_token_type {
+  confirmation_token
+  reauthentication_token
+  recovery_token
+  email_change_token_new
+  email_change_token_current
+  phone_change_token
+
+  @@schema("auth")
 }

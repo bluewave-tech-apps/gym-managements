@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Multi-branch Gym Management System — TanStack Start modular monolith (foundation phase)",
   "type": "module",
+  "packageManager": "pnpm@10.26.1",
   "engines": {
     "node": ">=22.12.0"
   },

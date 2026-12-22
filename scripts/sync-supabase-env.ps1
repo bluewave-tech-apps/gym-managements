@@ -33,23 +33,37 @@ $mapping = @{
 $lines = [System.Collections.Generic.List[string]](Get-Content $appEnv)
 $written = @()
 
+function Set-EnvVar([string]$Key, [string]$Value) {
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match "^\s*$([regex]::Escape($Key))=") {
+      $lines[$i] = "$Key=$Value"
+      return
+    }
+  }
+  $lines.Add("$Key=$Value")
+}
+
 foreach ($src in $mapping.Keys) {
   if (-not $backend.ContainsKey($src) -or [string]::IsNullOrWhiteSpace($backend[$src])) {
     Write-Warning "gym_backend/.env has no usable value for $src - skipped"
     continue
   }
   foreach ($dest in $mapping[$src]) {
-    $found = $false
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-      if ($lines[$i] -match "^\s*$([regex]::Escape($dest))=") {
-        $lines[$i] = "$dest=$($backend[$src])"
-        $found = $true
-        break
-      }
-    }
-    if (-not $found) { $lines.Add("$dest=$($backend[$src])") }
+    Set-EnvVar $dest $backend[$src]
     $written += $dest
   }
+}
+
+# Build DATABASE_URL via Supavisor session pooler (supports prepared statements & Prisma CLI)
+if ($backend.ContainsKey("POSTGRES_PASSWORD") -and $backend.ContainsKey("POSTGRES_DB")) {
+  $pgUser = if ($backend.ContainsKey("POSTGRES_USER") -and $backend["POSTGRES_USER"]) { $backend["POSTGRES_USER"] } else { "postgres" }
+  $tenant = if ($backend.ContainsKey("POOLER_TENANT_ID") -and $backend["POOLER_TENANT_ID"]) { $backend["POOLER_TENANT_ID"] } else { "" }
+  $poolPort = if ($backend.ContainsKey("POOLER_PROXY_PORT_SESSION") -and $backend["POOLER_PROXY_PORT_SESSION"]) { $backend["POOLER_PROXY_PORT_SESSION"] } else { "5455" }
+  $dbUser = if ($tenant) { "$pgUser.$tenant" } else { $pgUser }
+  $encodedPw = [uri]::EscapeDataString($backend["POSTGRES_PASSWORD"])
+  $dbUrl = "postgresql://${dbUser}:${encodedPw}@127.0.0.1:${poolPort}/$($backend['POSTGRES_DB'])?schema=public"
+  Set-EnvVar "DATABASE_URL" $dbUrl
+  $written += "DATABASE_URL"
 }
 
 Set-Content -Path $appEnv -Value $lines -Encoding utf8

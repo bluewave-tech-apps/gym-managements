@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // E2E tests run against the Vite dev server (SSR). In CI, prefer running
-// against a production build (`npm run build` + `npm run start`) by setting
+// against a production build (`pnpm build` + `pnpm start`) by setting
 // PLAYWRIGHT_BASE_URL and disabling the webServer block below.
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3205";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -22,7 +22,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
+    command: "pnpm dev",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
