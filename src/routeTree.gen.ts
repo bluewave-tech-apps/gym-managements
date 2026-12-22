@@ -24,6 +24,10 @@ import { Route as InvitationsAcceptRouteImport } from './routes/invitations/acce
 import { Route as RegisterRequestIndexRouteImport } from './routes/register-request/index'
 import { Route as RegisterRequestStatusRouteImport } from './routes/register-request/status'
 import { Route as AppAccountChangePasswordRouteImport } from './routes/_app/account/change-password'
+import { Route as AppApprovalsIndexRouteImport } from './routes/_app/approvals/index'
+import { Route as AppApprovalsPoliciesRouteImport } from './routes/_app/approvals/policies'
+import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
+import { Route as AppAuditPermissionsRouteImport } from './routes/_app/audit/permissions'
 import { Route as AppBranchesIndexRouteImport } from './routes/_app/branches/index'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees/index'
 import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/employees/invitations'
@@ -32,6 +36,9 @@ import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index
 import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
 import { Route as AppRbacPermissionsRouteImport } from './routes/_app/rbac/permissions'
 import { Route as AppRbacRolesRouteImport } from './routes/_app/rbac/roles'
+import { Route as AppSecurityEventsRouteImport } from './routes/_app/security/events'
+import { Route as AppSecuritySuspiciousRouteImport } from './routes/_app/security/suspicious'
+import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 
@@ -110,6 +117,26 @@ const AppAccountChangePasswordRoute =
     path: '/account/change-password',
     getParentRoute: () => AppRoute,
   } as any)
+const AppApprovalsIndexRoute = AppApprovalsIndexRouteImport.update({
+  id: '/approvals/',
+  path: '/approvals/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApprovalsPoliciesRoute = AppApprovalsPoliciesRouteImport.update({
+  id: '/approvals/policies',
+  path: '/approvals/policies',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
+  id: '/audit/',
+  path: '/audit/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAuditPermissionsRoute = AppAuditPermissionsRouteImport.update({
+  id: '/audit/permissions',
+  path: '/audit/permissions',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppBranchesIndexRoute = AppBranchesIndexRouteImport.update({
   id: '/branches/',
   path: '/branches/',
@@ -150,6 +177,21 @@ const AppRbacRolesRoute = AppRbacRolesRouteImport.update({
   path: '/rbac/roles',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSecurityEventsRoute = AppSecurityEventsRouteImport.update({
+  id: '/security/events',
+  path: '/security/events',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSecuritySuspiciousRoute = AppSecuritySuspiciousRouteImport.update({
+  id: '/security/suspicious',
+  path: '/security/suspicious',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
+  id: '/settings/organization',
+  path: '/settings/organization',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTrainersIndexRoute = AppTrainersIndexRouteImport.update({
   id: '/trainers/',
   path: '/trainers/',
@@ -176,10 +218,17 @@ export interface FileRoutesByFullPath {
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/register-request/': typeof RegisterRequestIndexRoute
   '/account/change-password': typeof AppAccountChangePasswordRoute
+  '/approvals/policies': typeof AppApprovalsPoliciesRoute
+  '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
+  '/security/events': typeof AppSecurityEventsRoute
+  '/security/suspicious': typeof AppSecuritySuspiciousRoute
+  '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/approvals/': typeof AppApprovalsIndexRoute
+  '/audit/': typeof AppAuditIndexRoute
   '/branches/': typeof AppBranchesIndexRoute
   '/employees/': typeof AppEmployeesIndexRoute
   '/members/': typeof AppMembersIndexRoute
@@ -202,10 +251,17 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/register-request': typeof RegisterRequestIndexRoute
   '/account/change-password': typeof AppAccountChangePasswordRoute
+  '/approvals/policies': typeof AppApprovalsPoliciesRoute
+  '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
+  '/security/events': typeof AppSecurityEventsRoute
+  '/security/suspicious': typeof AppSecuritySuspiciousRoute
+  '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/approvals': typeof AppApprovalsIndexRoute
+  '/audit': typeof AppAuditIndexRoute
   '/branches': typeof AppBranchesIndexRoute
   '/employees': typeof AppEmployeesIndexRoute
   '/members': typeof AppMembersIndexRoute
@@ -230,10 +286,17 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/register-request/': typeof RegisterRequestIndexRoute
   '/_app/account/change-password': typeof AppAccountChangePasswordRoute
+  '/_app/approvals/policies': typeof AppApprovalsPoliciesRoute
+  '/_app/audit/permissions': typeof AppAuditPermissionsRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
   '/_app/rbac/permissions': typeof AppRbacPermissionsRoute
   '/_app/rbac/roles': typeof AppRbacRolesRoute
+  '/_app/security/events': typeof AppSecurityEventsRoute
+  '/_app/security/suspicious': typeof AppSecuritySuspiciousRoute
+  '/_app/settings/organization': typeof AppSettingsOrganizationRoute
+  '/_app/approvals/': typeof AppApprovalsIndexRoute
+  '/_app/audit/': typeof AppAuditIndexRoute
   '/_app/branches/': typeof AppBranchesIndexRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
   '/_app/members/': typeof AppMembersIndexRoute
@@ -258,10 +321,17 @@ export interface FileRouteTypes {
     | '/register-request/status'
     | '/register-request/'
     | '/account/change-password'
+    | '/approvals/policies'
+    | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
     | '/rbac/permissions'
     | '/rbac/roles'
+    | '/security/events'
+    | '/security/suspicious'
+    | '/settings/organization'
+    | '/approvals/'
+    | '/audit/'
     | '/branches/'
     | '/employees/'
     | '/members/'
@@ -284,10 +354,17 @@ export interface FileRouteTypes {
     | '/'
     | '/register-request'
     | '/account/change-password'
+    | '/approvals/policies'
+    | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
     | '/rbac/permissions'
     | '/rbac/roles'
+    | '/security/events'
+    | '/security/suspicious'
+    | '/settings/organization'
+    | '/approvals'
+    | '/audit'
     | '/branches'
     | '/employees'
     | '/members'
@@ -311,10 +388,17 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/register-request/'
     | '/_app/account/change-password'
+    | '/_app/approvals/policies'
+    | '/_app/audit/permissions'
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
     | '/_app/rbac/permissions'
     | '/_app/rbac/roles'
+    | '/_app/security/events'
+    | '/_app/security/suspicious'
+    | '/_app/settings/organization'
+    | '/_app/approvals/'
+    | '/_app/audit/'
     | '/_app/branches/'
     | '/_app/employees/'
     | '/_app/members/'
@@ -446,6 +530,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountChangePasswordRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/approvals/': {
+      id: '/_app/approvals/'
+      path: '/approvals'
+      fullPath: '/approvals/'
+      preLoaderRoute: typeof AppApprovalsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/approvals/policies': {
+      id: '/_app/approvals/policies'
+      path: '/approvals/policies'
+      fullPath: '/approvals/policies'
+      preLoaderRoute: typeof AppApprovalsPoliciesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/audit/': {
+      id: '/_app/audit/'
+      path: '/audit'
+      fullPath: '/audit/'
+      preLoaderRoute: typeof AppAuditIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/audit/permissions': {
+      id: '/_app/audit/permissions'
+      path: '/audit/permissions'
+      fullPath: '/audit/permissions'
+      preLoaderRoute: typeof AppAuditPermissionsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/branches/': {
       id: '/_app/branches/'
       path: '/branches'
@@ -502,6 +614,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRbacRolesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/security/events': {
+      id: '/_app/security/events'
+      path: '/security/events'
+      fullPath: '/security/events'
+      preLoaderRoute: typeof AppSecurityEventsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/security/suspicious': {
+      id: '/_app/security/suspicious'
+      path: '/security/suspicious'
+      fullPath: '/security/suspicious'
+      preLoaderRoute: typeof AppSecuritySuspiciousRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/organization': {
+      id: '/_app/settings/organization'
+      path: '/settings/organization'
+      fullPath: '/settings/organization'
+      preLoaderRoute: typeof AppSettingsOrganizationRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/trainers/': {
       id: '/_app/trainers/'
       path: '/trainers'
@@ -522,10 +655,17 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppAccountChangePasswordRoute: typeof AppAccountChangePasswordRoute
+  AppApprovalsPoliciesRoute: typeof AppApprovalsPoliciesRoute
+  AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
   AppRbacPermissionsRoute: typeof AppRbacPermissionsRoute
   AppRbacRolesRoute: typeof AppRbacRolesRoute
+  AppSecurityEventsRoute: typeof AppSecurityEventsRoute
+  AppSecuritySuspiciousRoute: typeof AppSecuritySuspiciousRoute
+  AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
+  AppApprovalsIndexRoute: typeof AppApprovalsIndexRoute
+  AppAuditIndexRoute: typeof AppAuditIndexRoute
   AppBranchesIndexRoute: typeof AppBranchesIndexRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
   AppMembersIndexRoute: typeof AppMembersIndexRoute
@@ -537,10 +677,17 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppAccountChangePasswordRoute: AppAccountChangePasswordRoute,
+  AppApprovalsPoliciesRoute: AppApprovalsPoliciesRoute,
+  AppAuditPermissionsRoute: AppAuditPermissionsRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
   AppRbacPermissionsRoute: AppRbacPermissionsRoute,
   AppRbacRolesRoute: AppRbacRolesRoute,
+  AppSecurityEventsRoute: AppSecurityEventsRoute,
+  AppSecuritySuspiciousRoute: AppSecuritySuspiciousRoute,
+  AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
+  AppApprovalsIndexRoute: AppApprovalsIndexRoute,
+  AppAuditIndexRoute: AppAuditIndexRoute,
   AppBranchesIndexRoute: AppBranchesIndexRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
   AppMembersIndexRoute: AppMembersIndexRoute,

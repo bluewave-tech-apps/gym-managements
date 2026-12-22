@@ -54,6 +54,13 @@ const IMPLEMENTED_ROUTES = new Set([
   "/trainers",
   "/rbac/roles",
   "/rbac/permissions",
+  "/approvals",
+  "/approvals/policies",
+  "/audit",
+  "/audit/permissions",
+  "/security/events",
+  "/security/suspicious",
+  "/settings/organization",
 ]);
 
 function groupScreens(screens: AllowedNavScreen[]): Array<{ label: string; items: NavItem[] }> {
