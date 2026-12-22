@@ -27,6 +27,7 @@
     "db:format": "prisma format",
     "db:studio": "prisma studio",
     "supabase:check": "node --env-file=.env scripts/check-supabase.mjs",
+    "supabase:bootstrap-admin": "node --env-file=.env scripts/bootstrap-super-admin.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
