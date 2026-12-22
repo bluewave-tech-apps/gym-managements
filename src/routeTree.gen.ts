@@ -24,6 +24,15 @@ import { Route as InvitationsAcceptRouteImport } from './routes/invitations/acce
 import { Route as RegisterRequestIndexRouteImport } from './routes/register-request/index'
 import { Route as RegisterRequestStatusRouteImport } from './routes/register-request/status'
 import { Route as AppAccountChangePasswordRouteImport } from './routes/_app/account/change-password'
+import { Route as AppBranchesIndexRouteImport } from './routes/_app/branches/index'
+import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees/index'
+import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/employees/invitations'
+import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
+import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index'
+import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
+import { Route as AppRbacPermissionsRouteImport } from './routes/_app/rbac/permissions'
+import { Route as AppRbacRolesRouteImport } from './routes/_app/rbac/roles'
+import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 
 const AppRoute = AppRouteImport.update({
@@ -101,6 +110,51 @@ const AppAccountChangePasswordRoute =
     path: '/account/change-password',
     getParentRoute: () => AppRoute,
   } as any)
+const AppBranchesIndexRoute = AppBranchesIndexRouteImport.update({
+  id: '/branches/',
+  path: '/branches/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
+  id: '/employees/',
+  path: '/employees/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEmployeesInvitationsRoute = AppEmployeesInvitationsRouteImport.update({
+  id: '/employees/invitations',
+  path: '/employees/invitations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEmployeesRequestsRoute = AppEmployeesRequestsRouteImport.update({
+  id: '/employees/requests',
+  path: '/employees/requests',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersIndexRoute = AppMembersIndexRouteImport.update({
+  id: '/members/',
+  path: '/members/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrganizationIndexRoute = AppOrganizationIndexRouteImport.update({
+  id: '/organization/',
+  path: '/organization/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRbacPermissionsRoute = AppRbacPermissionsRouteImport.update({
+  id: '/rbac/permissions',
+  path: '/rbac/permissions',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRbacRolesRoute = AppRbacRolesRouteImport.update({
+  id: '/rbac/roles',
+  path: '/rbac/roles',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTrainersIndexRoute = AppTrainersIndexRouteImport.update({
+  id: '/trainers/',
+  path: '/trainers/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
   id: '/account/mfa/setup',
   path: '/account/mfa/setup',
@@ -122,6 +176,15 @@ export interface FileRoutesByFullPath {
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/register-request/': typeof RegisterRequestIndexRoute
   '/account/change-password': typeof AppAccountChangePasswordRoute
+  '/employees/invitations': typeof AppEmployeesInvitationsRoute
+  '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/rbac/permissions': typeof AppRbacPermissionsRoute
+  '/rbac/roles': typeof AppRbacRolesRoute
+  '/branches/': typeof AppBranchesIndexRoute
+  '/employees/': typeof AppEmployeesIndexRoute
+  '/members/': typeof AppMembersIndexRoute
+  '/organization/': typeof AppOrganizationIndexRoute
+  '/trainers/': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
 export interface FileRoutesByTo {
@@ -139,6 +202,15 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/register-request': typeof RegisterRequestIndexRoute
   '/account/change-password': typeof AppAccountChangePasswordRoute
+  '/employees/invitations': typeof AppEmployeesInvitationsRoute
+  '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/rbac/permissions': typeof AppRbacPermissionsRoute
+  '/rbac/roles': typeof AppRbacRolesRoute
+  '/branches': typeof AppBranchesIndexRoute
+  '/employees': typeof AppEmployeesIndexRoute
+  '/members': typeof AppMembersIndexRoute
+  '/organization': typeof AppOrganizationIndexRoute
+  '/trainers': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
 export interface FileRoutesById {
@@ -158,6 +230,15 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/register-request/': typeof RegisterRequestIndexRoute
   '/_app/account/change-password': typeof AppAccountChangePasswordRoute
+  '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
+  '/_app/employees/requests': typeof AppEmployeesRequestsRoute
+  '/_app/rbac/permissions': typeof AppRbacPermissionsRoute
+  '/_app/rbac/roles': typeof AppRbacRolesRoute
+  '/_app/branches/': typeof AppBranchesIndexRoute
+  '/_app/employees/': typeof AppEmployeesIndexRoute
+  '/_app/members/': typeof AppMembersIndexRoute
+  '/_app/organization/': typeof AppOrganizationIndexRoute
+  '/_app/trainers/': typeof AppTrainersIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
 export interface FileRouteTypes {
@@ -177,6 +258,15 @@ export interface FileRouteTypes {
     | '/register-request/status'
     | '/register-request/'
     | '/account/change-password'
+    | '/employees/invitations'
+    | '/employees/requests'
+    | '/rbac/permissions'
+    | '/rbac/roles'
+    | '/branches/'
+    | '/employees/'
+    | '/members/'
+    | '/organization/'
+    | '/trainers/'
     | '/account/mfa/setup'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -194,6 +284,15 @@ export interface FileRouteTypes {
     | '/'
     | '/register-request'
     | '/account/change-password'
+    | '/employees/invitations'
+    | '/employees/requests'
+    | '/rbac/permissions'
+    | '/rbac/roles'
+    | '/branches'
+    | '/employees'
+    | '/members'
+    | '/organization'
+    | '/trainers'
     | '/account/mfa/setup'
   id:
     | '__root__'
@@ -212,6 +311,15 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/register-request/'
     | '/_app/account/change-password'
+    | '/_app/employees/invitations'
+    | '/_app/employees/requests'
+    | '/_app/rbac/permissions'
+    | '/_app/rbac/roles'
+    | '/_app/branches/'
+    | '/_app/employees/'
+    | '/_app/members/'
+    | '/_app/organization/'
+    | '/_app/trainers/'
     | '/_app/account/mfa/setup'
   fileRoutesById: FileRoutesById
 }
@@ -338,6 +446,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountChangePasswordRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/branches/': {
+      id: '/_app/branches/'
+      path: '/branches'
+      fullPath: '/branches/'
+      preLoaderRoute: typeof AppBranchesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/employees/': {
+      id: '/_app/employees/'
+      path: '/employees'
+      fullPath: '/employees/'
+      preLoaderRoute: typeof AppEmployeesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/employees/invitations': {
+      id: '/_app/employees/invitations'
+      path: '/employees/invitations'
+      fullPath: '/employees/invitations'
+      preLoaderRoute: typeof AppEmployeesInvitationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/employees/requests': {
+      id: '/_app/employees/requests'
+      path: '/employees/requests'
+      fullPath: '/employees/requests'
+      preLoaderRoute: typeof AppEmployeesRequestsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/': {
+      id: '/_app/members/'
+      path: '/members'
+      fullPath: '/members/'
+      preLoaderRoute: typeof AppMembersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/organization/': {
+      id: '/_app/organization/'
+      path: '/organization'
+      fullPath: '/organization/'
+      preLoaderRoute: typeof AppOrganizationIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rbac/permissions': {
+      id: '/_app/rbac/permissions'
+      path: '/rbac/permissions'
+      fullPath: '/rbac/permissions'
+      preLoaderRoute: typeof AppRbacPermissionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rbac/roles': {
+      id: '/_app/rbac/roles'
+      path: '/rbac/roles'
+      fullPath: '/rbac/roles'
+      preLoaderRoute: typeof AppRbacRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/trainers/': {
+      id: '/_app/trainers/'
+      path: '/trainers'
+      fullPath: '/trainers/'
+      preLoaderRoute: typeof AppTrainersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/account/mfa/setup': {
       id: '/_app/account/mfa/setup'
       path: '/account/mfa/setup'
@@ -351,12 +522,30 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppAccountChangePasswordRoute: typeof AppAccountChangePasswordRoute
+  AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
+  AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
+  AppRbacPermissionsRoute: typeof AppRbacPermissionsRoute
+  AppRbacRolesRoute: typeof AppRbacRolesRoute
+  AppBranchesIndexRoute: typeof AppBranchesIndexRoute
+  AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
+  AppMembersIndexRoute: typeof AppMembersIndexRoute
+  AppOrganizationIndexRoute: typeof AppOrganizationIndexRoute
+  AppTrainersIndexRoute: typeof AppTrainersIndexRoute
   AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppAccountChangePasswordRoute: AppAccountChangePasswordRoute,
+  AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
+  AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
+  AppRbacPermissionsRoute: AppRbacPermissionsRoute,
+  AppRbacRolesRoute: AppRbacRolesRoute,
+  AppBranchesIndexRoute: AppBranchesIndexRoute,
+  AppEmployeesIndexRoute: AppEmployeesIndexRoute,
+  AppMembersIndexRoute: AppMembersIndexRoute,
+  AppOrganizationIndexRoute: AppOrganizationIndexRoute,
+  AppTrainersIndexRoute: AppTrainersIndexRoute,
   AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
 }
 
