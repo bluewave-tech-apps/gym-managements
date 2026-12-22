@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
+import { PermissionGuard, ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -88,21 +89,23 @@ function BranchesPage() {
       id: "actions",
       header: "Actions",
       cell: ({ row }) => (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={toggleMutation.isPending}
-          onClick={() =>
-            toggleMutation.mutate({
-              data: {
-                branchId: row.original.id,
-                status: row.original.status === "active" ? "inactive" : "active",
-              },
-            })
-          }
-        >
-          {row.original.status === "active" ? "Deactivate" : "Activate"}
-        </Button>
+        <PermissionGuard permission="branches.manage">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={toggleMutation.isPending}
+            onClick={() =>
+              toggleMutation.mutate({
+                data: {
+                  branchId: row.original.id,
+                  status: row.original.status === "active" ? "inactive" : "active",
+                },
+              })
+            }
+          >
+            {row.original.status === "active" ? "Deactivate" : "Activate"}
+          </Button>
+        </PermissionGuard>
       ),
     },
   ];
@@ -125,11 +128,13 @@ function BranchesPage() {
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   return (
+    <ProtectedRoute permission="branches.view" screenCode="SCR-BR-01">
     <div className="space-y-6">
       <PageHeader
         title="Branches"
         description="Manage physical gym locations in your organization."
         actions={
+          <PermissionGuard permission="branches.create">
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button size="sm">
@@ -168,6 +173,7 @@ function BranchesPage() {
               </form>
             </DialogContent>
           </Dialog>
+          </PermissionGuard>
         }
       />
       <DataTable
@@ -177,5 +183,6 @@ function BranchesPage() {
         emptyMessage="No branches found."
       />
     </div>
+    </ProtectedRoute>
   );
 }

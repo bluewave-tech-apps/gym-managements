@@ -30,3 +30,11 @@ PostgreSQL 17.6 (supabase/migrations/)   public (25 RLS tables) + app_security (
 3. **Composite Tenant FKs:** Tenant parents expose `UNIQUE (organization_id, id)` so cross-org references are rejected by PostgreSQL itself.
 4. **No PostgreSQL Enums:** `text` + `CHECK` constraints (and lookup tables) avoid transactional enum migration friction.
 5. **Private `app_security` Schema:** Not exposed via PostgREST (`PGRST_DB_SCHEMAS=public,graphql_public`); prevents recursive RLS and untrusted RPC invocation.
+
+## Membership Lifecycle Engine (Feature `001-membership-lifecycle`)
+
+- **Database (`supabase/migrations/20261222001600`–`20261222002500`):** 17 additive tables (42 total `public` tables, all RLS-enabled): `membership_settings`, `member_credentials`, `membership_benefit_types`, `membership_plans`, `membership_plan_benefits`, `membership_plan_branches`, `membership_subscriptions`, `subscription_benefit_snapshots`, `membership_freezes`, `subscription_status_history`, `payment_methods`, `payments`, `payment_refunds`, `membership_access_attempts`, `attendance_records`, `notification_definitions`, `notifications`.
+- **Automation (`pg_cron`):** `membership-lifecycle-tick` runs every 15 minutes calling `app_security.run_membership_lifecycle_tick()` for idempotent `scheduled → active`, `frozen → active`, `active → expired`, and deduplicated `notifications` queueing (`UNIQUE (organization_id, dedupe_key)`).
+- **Pure Domain Engines (`src/server/memberships/`):** `dates.ts`, `codes.ts`, `pricing.ts`, `lifecycle.ts`, `freeze.ts`, `access-engine.ts`.
+- **Batched RBAC Startup:** `getMyAuthorizationContextFn` resolves effective permissions, screens, and accessible branches once in `_app.tsx` (`ProtectedRoute`, `PermissionGuard`, `useAuthorization`).
+- **RBAC Additions:** 6 modules, 26 permissions, 12 screens, and 2 system roles (`accountant`, `attendance_staff`) seeded idempotently in `0024`.

@@ -23,9 +23,11 @@ import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
 import { Route as RegisterRequestIndexRouteImport } from './routes/register-request/index'
 import { Route as RegisterRequestStatusRouteImport } from './routes/register-request/status'
+import { Route as AppAccessIndexRouteImport } from './routes/_app/access/index'
 import { Route as AppAccountChangePasswordRouteImport } from './routes/_app/account/change-password'
 import { Route as AppApprovalsIndexRouteImport } from './routes/_app/approvals/index'
 import { Route as AppApprovalsPoliciesRouteImport } from './routes/_app/approvals/policies'
+import { Route as AppAttendanceIndexRouteImport } from './routes/_app/attendance/index'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppAuditPermissionsRouteImport } from './routes/_app/audit/permissions'
 import { Route as AppBranchesIndexRouteImport } from './routes/_app/branches/index'
@@ -33,15 +35,26 @@ import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees/i
 import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/employees/invitations'
 import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
 import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index'
+import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members/$memberId'
+import { Route as AppMembersNewRouteImport } from './routes/_app/members/new'
+import { Route as AppMembershipPlansIndexRouteImport } from './routes/_app/membership-plans/index'
+import { Route as AppMembershipPlansPlanIdRouteImport } from './routes/_app/membership-plans/$planId'
+import { Route as AppMembershipPlansNewRouteImport } from './routes/_app/membership-plans/new'
 import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
+import { Route as AppPaymentsIndexRouteImport } from './routes/_app/payments/index'
+import { Route as AppPaymentsPaymentIdRouteImport } from './routes/_app/payments/$paymentId'
 import { Route as AppRbacEffectiveRouteImport } from './routes/_app/rbac/effective'
 import { Route as AppRbacMatrixRouteImport } from './routes/_app/rbac/matrix'
 import { Route as AppRbacOverridesRouteImport } from './routes/_app/rbac/overrides'
 import { Route as AppRbacPermissionsRouteImport } from './routes/_app/rbac/permissions'
 import { Route as AppRbacRolesRouteImport } from './routes/_app/rbac/roles'
+import { Route as AppReportsMembershipsRouteImport } from './routes/_app/reports/memberships'
 import { Route as AppSecurityEventsRouteImport } from './routes/_app/security/events'
 import { Route as AppSecuritySuspiciousRouteImport } from './routes/_app/security/suspicious'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
+import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
+import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_app/subscriptions/$subscriptionId'
+import { Route as AppSubscriptionsNewRouteImport } from './routes/_app/subscriptions/new'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 
@@ -114,6 +127,11 @@ const RegisterRequestStatusRoute = RegisterRequestStatusRouteImport.update({
   path: '/register-request/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAccessIndexRoute = AppAccessIndexRouteImport.update({
+  id: '/access/',
+  path: '/access/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAccountChangePasswordRoute =
   AppAccountChangePasswordRouteImport.update({
     id: '/account/change-password',
@@ -128,6 +146,11 @@ const AppApprovalsIndexRoute = AppApprovalsIndexRouteImport.update({
 const AppApprovalsPoliciesRoute = AppApprovalsPoliciesRouteImport.update({
   id: '/approvals/policies',
   path: '/approvals/policies',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAttendanceIndexRoute = AppAttendanceIndexRouteImport.update({
+  id: '/attendance/',
+  path: '/attendance/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
@@ -165,9 +188,45 @@ const AppMembersIndexRoute = AppMembersIndexRouteImport.update({
   path: '/members/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMembersMemberIdRoute = AppMembersMemberIdRouteImport.update({
+  id: '/members/$memberId',
+  path: '/members/$memberId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersNewRoute = AppMembersNewRouteImport.update({
+  id: '/members/new',
+  path: '/members/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembershipPlansIndexRoute = AppMembershipPlansIndexRouteImport.update({
+  id: '/membership-plans/',
+  path: '/membership-plans/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembershipPlansPlanIdRoute =
+  AppMembershipPlansPlanIdRouteImport.update({
+    id: '/membership-plans/$planId',
+    path: '/membership-plans/$planId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppMembershipPlansNewRoute = AppMembershipPlansNewRouteImport.update({
+  id: '/membership-plans/new',
+  path: '/membership-plans/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOrganizationIndexRoute = AppOrganizationIndexRouteImport.update({
   id: '/organization/',
   path: '/organization/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPaymentsIndexRoute = AppPaymentsIndexRouteImport.update({
+  id: '/payments/',
+  path: '/payments/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPaymentsPaymentIdRoute = AppPaymentsPaymentIdRouteImport.update({
+  id: '/payments/$paymentId',
+  path: '/payments/$paymentId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRbacEffectiveRoute = AppRbacEffectiveRouteImport.update({
@@ -195,6 +254,11 @@ const AppRbacRolesRoute = AppRbacRolesRouteImport.update({
   path: '/rbac/roles',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsMembershipsRoute = AppReportsMembershipsRouteImport.update({
+  id: '/reports/memberships',
+  path: '/reports/memberships',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSecurityEventsRoute = AppSecurityEventsRouteImport.update({
   id: '/security/events',
   path: '/security/events',
@@ -208,6 +272,22 @@ const AppSecuritySuspiciousRoute = AppSecuritySuspiciousRouteImport.update({
 const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
   id: '/settings/organization',
   path: '/settings/organization',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSubscriptionsIndexRoute = AppSubscriptionsIndexRouteImport.update({
+  id: '/subscriptions/',
+  path: '/subscriptions/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSubscriptionsSubscriptionIdRoute =
+  AppSubscriptionsSubscriptionIdRouteImport.update({
+    id: '/subscriptions/$subscriptionId',
+    path: '/subscriptions/$subscriptionId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSubscriptionsNewRoute = AppSubscriptionsNewRouteImport.update({
+  id: '/subscriptions/new',
+  path: '/subscriptions/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTrainersIndexRoute = AppTrainersIndexRouteImport.update({
@@ -240,20 +320,33 @@ export interface FileRoutesByFullPath {
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/members/$memberId': typeof AppMembersMemberIdRoute
+  '/members/new': typeof AppMembersNewRoute
+  '/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
+  '/membership-plans/new': typeof AppMembershipPlansNewRoute
+  '/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
   '/rbac/effective': typeof AppRbacEffectiveRoute
   '/rbac/matrix': typeof AppRbacMatrixRoute
   '/rbac/overrides': typeof AppRbacOverridesRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
+  '/reports/memberships': typeof AppReportsMembershipsRoute
   '/security/events': typeof AppSecurityEventsRoute
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
+  '/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/access/': typeof AppAccessIndexRoute
   '/approvals/': typeof AppApprovalsIndexRoute
+  '/attendance/': typeof AppAttendanceIndexRoute
   '/audit/': typeof AppAuditIndexRoute
   '/branches/': typeof AppBranchesIndexRoute
   '/employees/': typeof AppEmployeesIndexRoute
   '/members/': typeof AppMembersIndexRoute
+  '/membership-plans/': typeof AppMembershipPlansIndexRoute
   '/organization/': typeof AppOrganizationIndexRoute
+  '/payments/': typeof AppPaymentsIndexRoute
+  '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/trainers/': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
@@ -276,20 +369,33 @@ export interface FileRoutesByTo {
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/members/$memberId': typeof AppMembersMemberIdRoute
+  '/members/new': typeof AppMembersNewRoute
+  '/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
+  '/membership-plans/new': typeof AppMembershipPlansNewRoute
+  '/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
   '/rbac/effective': typeof AppRbacEffectiveRoute
   '/rbac/matrix': typeof AppRbacMatrixRoute
   '/rbac/overrides': typeof AppRbacOverridesRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
+  '/reports/memberships': typeof AppReportsMembershipsRoute
   '/security/events': typeof AppSecurityEventsRoute
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
+  '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
+  '/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/access': typeof AppAccessIndexRoute
   '/approvals': typeof AppApprovalsIndexRoute
+  '/attendance': typeof AppAttendanceIndexRoute
   '/audit': typeof AppAuditIndexRoute
   '/branches': typeof AppBranchesIndexRoute
   '/employees': typeof AppEmployeesIndexRoute
   '/members': typeof AppMembersIndexRoute
+  '/membership-plans': typeof AppMembershipPlansIndexRoute
   '/organization': typeof AppOrganizationIndexRoute
+  '/payments': typeof AppPaymentsIndexRoute
+  '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/trainers': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
@@ -314,20 +420,33 @@ export interface FileRoutesById {
   '/_app/audit/permissions': typeof AppAuditPermissionsRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
+  '/_app/members/$memberId': typeof AppMembersMemberIdRoute
+  '/_app/members/new': typeof AppMembersNewRoute
+  '/_app/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
+  '/_app/membership-plans/new': typeof AppMembershipPlansNewRoute
+  '/_app/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
   '/_app/rbac/effective': typeof AppRbacEffectiveRoute
   '/_app/rbac/matrix': typeof AppRbacMatrixRoute
   '/_app/rbac/overrides': typeof AppRbacOverridesRoute
   '/_app/rbac/permissions': typeof AppRbacPermissionsRoute
   '/_app/rbac/roles': typeof AppRbacRolesRoute
+  '/_app/reports/memberships': typeof AppReportsMembershipsRoute
   '/_app/security/events': typeof AppSecurityEventsRoute
   '/_app/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
+  '/_app/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
+  '/_app/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/_app/access/': typeof AppAccessIndexRoute
   '/_app/approvals/': typeof AppApprovalsIndexRoute
+  '/_app/attendance/': typeof AppAttendanceIndexRoute
   '/_app/audit/': typeof AppAuditIndexRoute
   '/_app/branches/': typeof AppBranchesIndexRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
   '/_app/members/': typeof AppMembersIndexRoute
+  '/_app/membership-plans/': typeof AppMembershipPlansIndexRoute
   '/_app/organization/': typeof AppOrganizationIndexRoute
+  '/_app/payments/': typeof AppPaymentsIndexRoute
+  '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/trainers/': typeof AppTrainersIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
 }
@@ -352,20 +471,33 @@ export interface FileRouteTypes {
     | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/members/$memberId'
+    | '/members/new'
+    | '/membership-plans/$planId'
+    | '/membership-plans/new'
+    | '/payments/$paymentId'
     | '/rbac/effective'
     | '/rbac/matrix'
     | '/rbac/overrides'
     | '/rbac/permissions'
     | '/rbac/roles'
+    | '/reports/memberships'
     | '/security/events'
     | '/security/suspicious'
     | '/settings/organization'
+    | '/subscriptions/$subscriptionId'
+    | '/subscriptions/new'
+    | '/access/'
     | '/approvals/'
+    | '/attendance/'
     | '/audit/'
     | '/branches/'
     | '/employees/'
     | '/members/'
+    | '/membership-plans/'
     | '/organization/'
+    | '/payments/'
+    | '/subscriptions/'
     | '/trainers/'
     | '/account/mfa/setup'
   fileRoutesByTo: FileRoutesByTo
@@ -388,20 +520,33 @@ export interface FileRouteTypes {
     | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/members/$memberId'
+    | '/members/new'
+    | '/membership-plans/$planId'
+    | '/membership-plans/new'
+    | '/payments/$paymentId'
     | '/rbac/effective'
     | '/rbac/matrix'
     | '/rbac/overrides'
     | '/rbac/permissions'
     | '/rbac/roles'
+    | '/reports/memberships'
     | '/security/events'
     | '/security/suspicious'
     | '/settings/organization'
+    | '/subscriptions/$subscriptionId'
+    | '/subscriptions/new'
+    | '/access'
     | '/approvals'
+    | '/attendance'
     | '/audit'
     | '/branches'
     | '/employees'
     | '/members'
+    | '/membership-plans'
     | '/organization'
+    | '/payments'
+    | '/subscriptions'
     | '/trainers'
     | '/account/mfa/setup'
   id:
@@ -425,20 +570,33 @@ export interface FileRouteTypes {
     | '/_app/audit/permissions'
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
+    | '/_app/members/$memberId'
+    | '/_app/members/new'
+    | '/_app/membership-plans/$planId'
+    | '/_app/membership-plans/new'
+    | '/_app/payments/$paymentId'
     | '/_app/rbac/effective'
     | '/_app/rbac/matrix'
     | '/_app/rbac/overrides'
     | '/_app/rbac/permissions'
     | '/_app/rbac/roles'
+    | '/_app/reports/memberships'
     | '/_app/security/events'
     | '/_app/security/suspicious'
     | '/_app/settings/organization'
+    | '/_app/subscriptions/$subscriptionId'
+    | '/_app/subscriptions/new'
+    | '/_app/access/'
     | '/_app/approvals/'
+    | '/_app/attendance/'
     | '/_app/audit/'
     | '/_app/branches/'
     | '/_app/employees/'
     | '/_app/members/'
+    | '/_app/membership-plans/'
     | '/_app/organization/'
+    | '/_app/payments/'
+    | '/_app/subscriptions/'
     | '/_app/trainers/'
     | '/_app/account/mfa/setup'
   fileRoutesById: FileRoutesById
@@ -559,6 +717,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterRequestStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/access/': {
+      id: '/_app/access/'
+      path: '/access'
+      fullPath: '/access/'
+      preLoaderRoute: typeof AppAccessIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/account/change-password': {
       id: '/_app/account/change-password'
       path: '/account/change-password'
@@ -578,6 +743,13 @@ declare module '@tanstack/react-router' {
       path: '/approvals/policies'
       fullPath: '/approvals/policies'
       preLoaderRoute: typeof AppApprovalsPoliciesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/attendance/': {
+      id: '/_app/attendance/'
+      path: '/attendance'
+      fullPath: '/attendance/'
+      preLoaderRoute: typeof AppAttendanceIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/audit/': {
@@ -629,11 +801,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMembersIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/members/$memberId': {
+      id: '/_app/members/$memberId'
+      path: '/members/$memberId'
+      fullPath: '/members/$memberId'
+      preLoaderRoute: typeof AppMembersMemberIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/new': {
+      id: '/_app/members/new'
+      path: '/members/new'
+      fullPath: '/members/new'
+      preLoaderRoute: typeof AppMembersNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/membership-plans/': {
+      id: '/_app/membership-plans/'
+      path: '/membership-plans'
+      fullPath: '/membership-plans/'
+      preLoaderRoute: typeof AppMembershipPlansIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/membership-plans/$planId': {
+      id: '/_app/membership-plans/$planId'
+      path: '/membership-plans/$planId'
+      fullPath: '/membership-plans/$planId'
+      preLoaderRoute: typeof AppMembershipPlansPlanIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/membership-plans/new': {
+      id: '/_app/membership-plans/new'
+      path: '/membership-plans/new'
+      fullPath: '/membership-plans/new'
+      preLoaderRoute: typeof AppMembershipPlansNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/organization/': {
       id: '/_app/organization/'
       path: '/organization'
       fullPath: '/organization/'
       preLoaderRoute: typeof AppOrganizationIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payments/': {
+      id: '/_app/payments/'
+      path: '/payments'
+      fullPath: '/payments/'
+      preLoaderRoute: typeof AppPaymentsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payments/$paymentId': {
+      id: '/_app/payments/$paymentId'
+      path: '/payments/$paymentId'
+      fullPath: '/payments/$paymentId'
+      preLoaderRoute: typeof AppPaymentsPaymentIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/rbac/effective': {
@@ -671,6 +892,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRbacRolesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports/memberships': {
+      id: '/_app/reports/memberships'
+      path: '/reports/memberships'
+      fullPath: '/reports/memberships'
+      preLoaderRoute: typeof AppReportsMembershipsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/security/events': {
       id: '/_app/security/events'
       path: '/security/events'
@@ -690,6 +918,27 @@ declare module '@tanstack/react-router' {
       path: '/settings/organization'
       fullPath: '/settings/organization'
       preLoaderRoute: typeof AppSettingsOrganizationRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/': {
+      id: '/_app/subscriptions/'
+      path: '/subscriptions'
+      fullPath: '/subscriptions/'
+      preLoaderRoute: typeof AppSubscriptionsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/$subscriptionId': {
+      id: '/_app/subscriptions/$subscriptionId'
+      path: '/subscriptions/$subscriptionId'
+      fullPath: '/subscriptions/$subscriptionId'
+      preLoaderRoute: typeof AppSubscriptionsSubscriptionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/new': {
+      id: '/_app/subscriptions/new'
+      path: '/subscriptions/new'
+      fullPath: '/subscriptions/new'
+      preLoaderRoute: typeof AppSubscriptionsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/trainers/': {
@@ -716,20 +965,33 @@ interface AppRouteChildren {
   AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
+  AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
+  AppMembersNewRoute: typeof AppMembersNewRoute
+  AppMembershipPlansPlanIdRoute: typeof AppMembershipPlansPlanIdRoute
+  AppMembershipPlansNewRoute: typeof AppMembershipPlansNewRoute
+  AppPaymentsPaymentIdRoute: typeof AppPaymentsPaymentIdRoute
   AppRbacEffectiveRoute: typeof AppRbacEffectiveRoute
   AppRbacMatrixRoute: typeof AppRbacMatrixRoute
   AppRbacOverridesRoute: typeof AppRbacOverridesRoute
   AppRbacPermissionsRoute: typeof AppRbacPermissionsRoute
   AppRbacRolesRoute: typeof AppRbacRolesRoute
+  AppReportsMembershipsRoute: typeof AppReportsMembershipsRoute
   AppSecurityEventsRoute: typeof AppSecurityEventsRoute
   AppSecuritySuspiciousRoute: typeof AppSecuritySuspiciousRoute
   AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
+  AppSubscriptionsSubscriptionIdRoute: typeof AppSubscriptionsSubscriptionIdRoute
+  AppSubscriptionsNewRoute: typeof AppSubscriptionsNewRoute
+  AppAccessIndexRoute: typeof AppAccessIndexRoute
   AppApprovalsIndexRoute: typeof AppApprovalsIndexRoute
+  AppAttendanceIndexRoute: typeof AppAttendanceIndexRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
   AppBranchesIndexRoute: typeof AppBranchesIndexRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
   AppMembersIndexRoute: typeof AppMembersIndexRoute
+  AppMembershipPlansIndexRoute: typeof AppMembershipPlansIndexRoute
   AppOrganizationIndexRoute: typeof AppOrganizationIndexRoute
+  AppPaymentsIndexRoute: typeof AppPaymentsIndexRoute
+  AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppTrainersIndexRoute: typeof AppTrainersIndexRoute
   AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
 }
@@ -741,20 +1003,33 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditPermissionsRoute: AppAuditPermissionsRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
+  AppMembersMemberIdRoute: AppMembersMemberIdRoute,
+  AppMembersNewRoute: AppMembersNewRoute,
+  AppMembershipPlansPlanIdRoute: AppMembershipPlansPlanIdRoute,
+  AppMembershipPlansNewRoute: AppMembershipPlansNewRoute,
+  AppPaymentsPaymentIdRoute: AppPaymentsPaymentIdRoute,
   AppRbacEffectiveRoute: AppRbacEffectiveRoute,
   AppRbacMatrixRoute: AppRbacMatrixRoute,
   AppRbacOverridesRoute: AppRbacOverridesRoute,
   AppRbacPermissionsRoute: AppRbacPermissionsRoute,
   AppRbacRolesRoute: AppRbacRolesRoute,
+  AppReportsMembershipsRoute: AppReportsMembershipsRoute,
   AppSecurityEventsRoute: AppSecurityEventsRoute,
   AppSecuritySuspiciousRoute: AppSecuritySuspiciousRoute,
   AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
+  AppSubscriptionsSubscriptionIdRoute: AppSubscriptionsSubscriptionIdRoute,
+  AppSubscriptionsNewRoute: AppSubscriptionsNewRoute,
+  AppAccessIndexRoute: AppAccessIndexRoute,
   AppApprovalsIndexRoute: AppApprovalsIndexRoute,
+  AppAttendanceIndexRoute: AppAttendanceIndexRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
   AppBranchesIndexRoute: AppBranchesIndexRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
   AppMembersIndexRoute: AppMembersIndexRoute,
+  AppMembershipPlansIndexRoute: AppMembershipPlansIndexRoute,
   AppOrganizationIndexRoute: AppOrganizationIndexRoute,
+  AppPaymentsIndexRoute: AppPaymentsIndexRoute,
+  AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppTrainersIndexRoute: AppTrainersIndexRoute,
   AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
 }

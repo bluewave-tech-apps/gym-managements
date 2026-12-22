@@ -167,4 +167,134 @@ BEGIN
   END;
 END $$;
 
+-- =============================================================================
+-- Membership Lifecycle Security, Financial & Idempotency Assertions (SEC-09..14)
+-- =============================================================================
+SELECT app_security.bootstrap_org_membership_defaults('20000000-0000-4000-8000-000000000001');
+SELECT app_security.bootstrap_org_membership_defaults('20000000-0000-4000-8000-000000000002');
+
+-- Walk-in member without auth account (Q1: A)
+INSERT INTO public.members (id, organization_id, registration_branch_id, member_number, first_name, last_name, primary_phone, status) VALUES
+  ('50000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'WALK-A1', 'Walkin', 'Member', '+201001112233', 'active'),
+  ('50000000-0000-4000-8000-000000000020', '20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', 'WALK-B1', 'Other', 'Tenant', '+201009998877', 'active');
+
+INSERT INTO public.membership_plans (id, organization_id, plan_code, name, base_price, min_allowed_price, duration_value, duration_unit) VALUES
+  ('90000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'TEST-1M', 'Test Month', 1000.00, 800.00, 1, 'months'),
+  ('90000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'TEST-1M', 'Org B Month', 1000.00, 800.00, 1, 'months');
+
+INSERT INTO public.membership_subscriptions (
+  id, organization_id, subscription_number, member_id, plan_id, branch_id,
+  start_date, original_end_date, end_date, duration_snapshot, plan_snapshot,
+  original_price, discount_amount, tax_amount, final_price, currency_code,
+  payment_status, status
+) VALUES
+  ('91000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'SUB-A1',
+   '50000000-0000-4000-8000-000000000010', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
+   CURRENT_DATE, CURRENT_DATE + 29, CURRENT_DATE + 29, '{}'::jsonb, '{}'::jsonb,
+   1000.00, 0.00, 0.00, 1000.00, 'EGP', 'pending', 'pending_payment'),
+  ('91000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'SUB-B1',
+   '50000000-0000-4000-8000-000000000020', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003',
+   CURRENT_DATE, CURRENT_DATE + 29, CURRENT_DATE + 29, '{}'::jsonb, '{}'::jsonb,
+   1000.00, 0.00, 0.00, 1000.00, 'EGP', 'pending', 'pending_payment');
+
+-- SEC-09: Partial payment blocked & payment-gate blocks unpaid activation
+DO $$
+DECLARE
+  v_method_id uuid;
+BEGIN
+  SELECT id INTO v_method_id FROM public.payment_methods WHERE organization_id = '20000000-0000-4000-8000-000000000001' AND code = 'cash';
+
+  BEGIN
+    INSERT INTO public.payments (
+      organization_id, payment_number, member_id, subscription_id, branch_id, payment_method_id,
+      amount, currency_code, status, received_by, idempotency_key
+    ) VALUES (
+      '20000000-0000-4000-8000-000000000001', 'PAY-PARTIAL', '50000000-0000-4000-8000-000000000010',
+      '91000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', v_method_id,
+      500.00, 'EGP', 'pending', '10000000-0000-4000-8000-000000000001', 'idem-partial-1'
+    );
+    RAISE EXCEPTION 'SEC-09 FAIL: partial payment succeeded';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'PASS SEC-09a: Partial payment rejected by trigger';
+  END;
+
+  BEGIN
+    UPDATE public.membership_subscriptions SET status = 'active' WHERE id = '91000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'SEC-09 FAIL: unpaid subscription activated';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'PASS SEC-09b: Unpaid activation rejected by payment-gate trigger';
+  END;
+END $$;
+
+-- SEC-10: Full payment atomic activation + immutability
+DO $$
+DECLARE
+  v_method_id uuid;
+  v_pay_id uuid := '92000000-0000-4000-8000-000000000001';
+  v_sub_status text;
+BEGIN
+  SELECT id INTO v_method_id FROM public.payment_methods WHERE organization_id = '20000000-0000-4000-8000-000000000001' AND code = 'instapay';
+  INSERT INTO public.payments (
+    id, organization_id, payment_number, member_id, subscription_id, branch_id, payment_method_id,
+    amount, currency_code, status, received_by, idempotency_key
+  ) VALUES (
+    v_pay_id, '20000000-0000-4000-8000-000000000001', 'PAY-FULL-1', '50000000-0000-4000-8000-000000000010',
+    '91000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', v_method_id,
+    1000.00, 'EGP', 'pending', '10000000-0000-4000-8000-000000000001', 'idem-full-1'
+  );
+
+  SELECT subscription_status INTO v_sub_status
+  FROM app_security.complete_payment_and_activate(
+    '20000000-0000-4000-8000-000000000001', v_pay_id, '10000000-0000-4000-8000-000000000001'
+  );
+  IF v_sub_status <> 'active' THEN
+    RAISE EXCEPTION 'SEC-10 FAIL: expected active after payment, got %', v_sub_status;
+  END IF;
+
+  BEGIN
+    DELETE FROM public.payments WHERE id = v_pay_id;
+    RAISE EXCEPTION 'SEC-10 FAIL: completed payment deleted';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-10a: Completed payment delete blocked';
+  END;
+
+  BEGIN
+    UPDATE public.payments SET notes = 'tampered' WHERE id = v_pay_id;
+    RAISE EXCEPTION 'SEC-10 FAIL: completed payment mutated';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-10b: Completed payment update blocked';
+  END;
+END $$;
+
+-- SEC-11: Cross-tenant isolation on new membership tables
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM public.membership_subscriptions) <> 1 THEN
+    RAISE EXCEPTION 'SEC-11 FAIL: subscription tenant leak';
+  END IF;
+  IF (SELECT count(*) FROM public.payments) <> 1 THEN
+    RAISE EXCEPTION 'SEC-11 FAIL: payment tenant leak';
+  END IF;
+  RAISE NOTICE 'PASS SEC-11: Org A isolated from Org B across subscriptions and payments';
+END $$;
+
+-- SEC-12: Lifecycle tick idempotency (zero duplicate notifications)
+RESET ROLE;
+DO $$
+DECLARE
+  v_before int;
+  v_after int;
+BEGIN
+  PERFORM app_security.run_membership_lifecycle_tick();
+  SELECT count(*) INTO v_before FROM public.notifications WHERE organization_id = '20000000-0000-4000-8000-000000000001';
+  PERFORM app_security.run_membership_lifecycle_tick();
+  SELECT count(*) INTO v_after FROM public.notifications WHERE organization_id = '20000000-0000-4000-8000-000000000001';
+  IF v_before <> v_after THEN
+    RAISE EXCEPTION 'SEC-12 FAIL: duplicate notifications generated (% -> %)', v_before, v_after;
+  END IF;
+  RAISE NOTICE 'PASS SEC-12: Lifecycle tick idempotent (zero duplicate notifications)';
+END $$;
+
 ROLLBACK;

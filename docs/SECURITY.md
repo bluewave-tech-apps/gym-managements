@@ -21,3 +21,15 @@
 - **SQL/RLS Suite:** `scripts/verify-security-rls.sql` (tests `SEC-01` through `SEC-08b`, rolled back cleanly).
 - **Schema Assertions:** `supabase/migrations/20261222001500_verify_schema_and_rls.sql`.
 - **Unit Tests:** `src/server/auth/authorization.test.ts`, `src/server/auth/rbac-guards.test.ts`, `src/server/approvals/engine.test.ts`, `src/server/lib/security.test.ts`.
+
+## Membership Lifecycle Security Controls
+
+| Control | Implementation |
+| --- | --- |
+| Opaque Zero-PII QR Credentials | CSPRNG `gml_<base64url>` token returned once; only SHA-256 `token_hash` stored in `member_credentials`. Immediate revocation & `forged_qr_attempt` security events. |
+| Full-Payment-Only & Immutability | DB triggers `trg_payments_full_amount`, `trg_subs_payment_gate`, `trg_payments_immutable`, `trg_payment_refunds_amount_guard`, and `trg_payment_refunds_immutable`. |
+| Append-Only Operational Trails | `BEFORE UPDATE OR DELETE` immutability triggers on `subscription_benefit_snapshots`, `subscription_status_history`, `membership_access_attempts`; delete blocked on `attendance_records`. |
+| Duplicate Session Prevention | Partial unique index `uq_attendance_open_session` prevents multiple open check-ins for the same member. |
+| Camera Policy | `permissions-policy` narrowed to `camera=(self)` for QR scanner support only. |
+| Rate Limiting | Token-bucket limits added for `qrValidate`, `paymentRecord`, and `memberSearch`. |
+| SQL Verification Suite | Extended `scripts/verify-security-rls.sql` with `SEC-09`–`SEC-12` (partial payment block, unpaid activation block, payment immutability, tenant isolation, cron idempotency). |

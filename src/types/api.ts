@@ -48,3 +48,8 @@ export interface ListParams {
   sortBy?: string;
   sortDir?: SortDirection;
 }
+
+/** JSON-serializable types compatible with TanStack Start server functions. */
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
+export type JsonObject = { [key: string]: JsonValue };

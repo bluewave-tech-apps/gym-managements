@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Dumbbell, LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { APP_NAME, MODULE_ICONS, type NavItem } from "@/config/app";
@@ -6,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { getMyNavigationFn, type AllowedNavScreen } from "@/server/functions/rbac";
+import { useAuthorization } from "@/hooks/use-permission";
+import type { AllowedNavScreen } from "@/server/functions/rbac";
 import { setMobileSidebarOpen, setSidebarCollapsed, useUiState } from "@/stores/ui-store";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,15 @@ const IMPLEMENTED_ROUTES = new Set([
   "/employees/invitations",
   "/employees/requests",
   "/members",
+  "/members/new",
+  "/membership-plans",
+  "/membership-plans/new",
+  "/subscriptions",
+  "/subscriptions/new",
+  "/payments",
+  "/access",
+  "/attendance",
+  "/reports/memberships",
   "/trainers",
   "/rbac/roles",
   "/rbac/permissions",
@@ -84,15 +93,11 @@ function groupScreens(screens: AllowedNavScreen[]): Array<{ label: string; items
 }
 
 function SidebarBody({ collapsed }: { collapsed: boolean }) {
-  const navQuery = useQuery({
-    queryKey: ["navigation"],
-    queryFn: () => getMyNavigationFn(),
-    staleTime: 60_000,
-  });
+  const auth = useAuthorization();
 
   const sections = [
     { label: "Overview", items: [{ label: "Dashboard", to: "/", icon: LayoutDashboard }] },
-    ...groupScreens(navQuery.data ?? []),
+    ...groupScreens(auth.screens),
   ];
 
   return (

@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
+import { PermissionGuard, ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -99,11 +100,13 @@ function RolesPage() {
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   return (
+    <ProtectedRoute permission="roles.view" screenCode="SCR-RBAC-01">
     <div className="space-y-6">
       <PageHeader
         title="Roles"
         description="Platform system roles (immutable) and organization-specific custom roles."
         actions={
+          <PermissionGuard permission="roles.manage">
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button size="sm">
@@ -138,9 +141,11 @@ function RolesPage() {
               </form>
             </DialogContent>
           </Dialog>
+          </PermissionGuard>
         }
       />
       <DataTable columns={columns} data={query.data ?? []} isLoading={query.isPending} emptyMessage="No roles found." />
     </div>
+    </ProtectedRoute>
   );
 }

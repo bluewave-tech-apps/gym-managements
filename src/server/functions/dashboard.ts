@@ -1,15 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-
-/**
- * Dashboard aggregates — MOCK DATA for the initial shell.
- * TODO: replace with real aggregations once the business models are added.
- */
+import { getPrisma } from "@/server/db/client";
+import { checkUserPermission, requireActiveSession } from "@/server/auth/authorization";
+import { addDays, isoDateToUtcDate, todayInTimezone } from "@/server/memberships/dates";
 
 export interface DashboardStat {
   id: string;
   label: string;
   value: string;
-  /** Non-sensitive trend hint rendered next to the value. */
   delta: string;
   deltaTone: "positive" | "negative" | "neutral";
 }
@@ -20,74 +17,146 @@ export interface DashboardSummary {
   recentActivity: { id: string; label: string; detail: string; time: string }[];
 }
 
-const MOCK_SUMMARY: DashboardSummary = {
-  stats: [
-    {
-      id: "active-members",
-      label: "Active members",
-      value: "1,284",
-      delta: "+4.2%",
-      deltaTone: "positive",
-    },
-    {
-      id: "checkins-today",
-      label: "Check-ins today",
-      value: "312",
-      delta: "+18",
-      deltaTone: "positive",
-    },
-    {
-      id: "revenue-month",
-      label: "Revenue (month)",
-      value: "$48,210",
-      delta: "+2.8%",
-      deltaTone: "positive",
-    },
-    {
-      id: "expiring",
-      label: "Expiring in 7 days",
-      value: "47",
-      delta: "Needs follow-up",
-      deltaTone: "neutral",
-    },
-  ],
-  weeklyCheckIns: [
-    { day: "Mon", checkIns: 286 },
-    { day: "Tue", checkIns: 301 },
-    { day: "Wed", checkIns: 274 },
-    { day: "Thu", checkIns: 318 },
-    { day: "Fri", checkIns: 342 },
-    { day: "Sat", checkIns: 258 },
-    { day: "Sun", checkIns: 196 },
-  ],
-  recentActivity: [
-    {
-      id: "a1",
-      label: "New membership activated",
-      detail: "Annual plan · Downtown branch",
-      time: "5 min ago",
-    },
-    {
-      id: "a2",
-      label: "Payment received",
-      detail: "Invoice #INV-2041 · $59.00",
-      time: "22 min ago",
-    },
-    {
-      id: "a3",
-      label: "Trainer session booked",
-      detail: "Strength block · Coach Sara",
-      time: "48 min ago",
-    },
-    {
-      id: "a4",
-      label: "Membership expiring soon",
-      detail: "47 members expire this week",
-      time: "1 hr ago",
-    },
-  ],
-};
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export const getDashboardSummary = createServerFn().handler(
-  async (): Promise<DashboardSummary> => structuredClone(MOCK_SUMMARY),
+export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
+  async (): Promise<DashboardSummary> => {
+    const session = await requireActiveSession();
+    const orgId = session.activeOrganizationId;
+
+    if (!orgId) {
+      return { stats: [], weeklyCheckIns: [], recentActivity: [] };
+    }
+
+    const prisma = getPrisma();
+    const [canViewMembers, canViewAttendance, canViewPayments, canViewSubs] = await Promise.all([
+      session.isPlatformAdmin ||
+        checkUserPermission(session.userId, orgId, "members.view", null).then((r) => r.allowed),
+      session.isPlatformAdmin ||
+        checkUserPermission(session.userId, orgId, "attendance.view", null).then((r) => r.allowed),
+      session.isPlatformAdmin ||
+        checkUserPermission(session.userId, orgId, "payments.view", null).then((r) => r.allowed),
+      session.isPlatformAdmin ||
+        checkUserPermission(session.userId, orgId, "subscriptions.view", null).then((r) => r.allowed),
+    ]);
+
+    const today = todayInTimezone("UTC");
+    const todayStart = new Date(`${today}T00:00:00.000Z`);
+    const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00.000Z`);
+    const sevenDaysAgo = new Date(todayStart.getTime() - 6 * 86_400_000);
+
+    const [
+      activeMembersCount,
+      checkInsTodayCount,
+      revenueMonthAgg,
+      expiringCount,
+      recentAttendanceRows,
+      recentAuditRows,
+    ] = await Promise.all([
+      canViewMembers
+        ? prisma.members.count({ where: { organization_id: orgId, status: "active" } })
+        : Promise.resolve(null),
+      canViewAttendance
+        ? prisma.attendance_records.count({
+            where: { organization_id: orgId, check_in_at: { gte: todayStart } },
+          })
+        : Promise.resolve(null),
+      canViewPayments
+        ? prisma.payments.aggregate({
+            where: {
+              organization_id: orgId,
+              status: "completed",
+              payment_date: { gte: monthStart },
+            },
+            _sum: { amount: true },
+          })
+        : Promise.resolve(null),
+      canViewSubs
+        ? prisma.membership_subscriptions.count({
+            where: {
+              organization_id: orgId,
+              status: "active",
+              end_date: { lte: isoDateToUtcDate(addDays(today, 7)) },
+            },
+          })
+        : Promise.resolve(null),
+      canViewAttendance
+        ? prisma.attendance_records.findMany({
+            where: { organization_id: orgId, check_in_at: { gte: sevenDaysAgo } },
+            select: { check_in_at: true },
+          })
+        : Promise.resolve([]),
+      prisma.audit_logs.findMany({
+        where: { organization_id: orgId },
+        orderBy: { created_at: "desc" },
+        take: 6,
+      }),
+    ]);
+
+    const stats: DashboardStat[] = [];
+    if (activeMembersCount !== null) {
+      stats.push({
+        id: "active-members",
+        label: "Active members",
+        value: activeMembersCount.toLocaleString(),
+        delta: "Live",
+        deltaTone: "neutral",
+      });
+    }
+    if (checkInsTodayCount !== null) {
+      stats.push({
+        id: "checkins-today",
+        label: "Check-ins today",
+        value: checkInsTodayCount.toLocaleString(),
+        delta: "Live",
+        deltaTone: "positive",
+      });
+    }
+    if (revenueMonthAgg !== null) {
+      stats.push({
+        id: "revenue-month",
+        label: "Revenue (month)",
+        value: Number(revenueMonthAgg._sum.amount ?? 0).toLocaleString(undefined, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        delta: "Completed",
+        deltaTone: "positive",
+      });
+    }
+    if (expiringCount !== null) {
+      stats.push({
+        id: "expiring",
+        label: "Expiring in 7 days",
+        value: expiringCount.toLocaleString(),
+        delta: expiringCount > 0 ? "Needs follow-up" : "All clear",
+        deltaTone: expiringCount > 0 ? "neutral" : "positive",
+      });
+    }
+
+    // Aggregate last 7 days check-ins by day
+    const dayCounts = new Map<string, number>();
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(today, -i);
+      dayCounts.set(d, 0);
+    }
+    for (const row of recentAttendanceRows) {
+      const d = row.check_in_at.toISOString().slice(0, 10);
+      if (dayCounts.has(d)) dayCounts.set(d, (dayCounts.get(d) ?? 0) + 1);
+    }
+
+    const weeklyCheckIns = Array.from(dayCounts.entries()).map(([iso, checkIns]) => ({
+      day: DAY_LABELS[new Date(`${iso}T00:00:00Z`).getUTCDay()] ?? iso.slice(5),
+      checkIns,
+    }));
+
+    const recentActivity = recentAuditRows.map((a) => ({
+      id: a.id,
+      label: a.action.replace(/[._]/g, " "),
+      detail: a.entity_type.replace(/_/g, " "),
+      time: a.created_at.toLocaleTimeString(),
+    }));
+
+    return { stats, weeklyCheckIns, recentActivity };
+  },
 );

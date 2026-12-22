@@ -29,56 +29,221 @@ export interface AllowedNavScreen {
   route: string;
   moduleCode: string;
   moduleName: string;
+  requiredPermissionCode: string | null;
 }
 
-export const getMyNavigationFn = createServerFn({ method: "GET" }).handler(
-  async (): Promise<AllowedNavScreen[]> => {
+export interface AuthorizationBranch {
+  id: string;
+  branchCode: string;
+  name: string;
+  timezone: string;
+}
+
+export interface AuthorizationRole {
+  roleCode: string;
+  roleName: string;
+  scopeType: "organization" | "branch";
+  branchId: string | null;
+}
+
+export interface AuthorizationContext {
+  organizationId: string | null;
+  branchId: string | null;
+  isPlatformAdmin: boolean;
+  permissions: string[];
+  screens: AllowedNavScreen[];
+  accessibleBranches: AuthorizationBranch[];
+  roles: AuthorizationRole[];
+}
+
+/**
+ * Single batched startup authorization context (zero N+1 queries).
+ * Uses `app_security.has_permission_for_user` in a single SQL round-trip.
+ */
+export const getMyAuthorizationContextFn = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        branchId: z.string().uuid().nullable().optional(),
+      })
+      .strict()
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data }): Promise<AuthorizationContext> => {
     const session = await requireActiveSession({ allowPendingMfa: true });
     const orgId = session.activeOrganizationId;
+    const requestedBranchId = data.branchId ?? null;
+    const isAdmin = session.isPlatformAdmin || session.isPlatformSuperAdmin;
     const prisma = getPrisma();
 
-    const screens = await prisma.app_screens.findMany({
+    const screensRows = await prisma.app_screens.findMany({
       where: { is_active: true, app_modules: { is_active: true } },
       include: { app_modules: { select: { code: true, name: true, sort_order: true } } },
       orderBy: [{ app_modules: { sort_order: "asc" } }, { sort_order: "asc" }],
     });
 
-    if (session.isPlatformAdmin || session.isPlatformSuperAdmin) {
-      return screens.map((s) => ({
+    if (isAdmin) {
+      const [allPerms, allBranches] = await Promise.all([
+        prisma.permissions.findMany({
+          where: { is_active: true },
+          select: { code: true },
+          orderBy: { code: "asc" },
+        }),
+        orgId
+          ? prisma.branches.findMany({
+              where: { organization_id: orgId, status: "active" },
+              select: { id: true, branch_code: true, name: true, timezone: true },
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      return {
+        organizationId: orgId,
+        branchId: requestedBranchId,
+        isPlatformAdmin: true,
+        permissions: allPerms.map((p) => p.code),
+        screens: screensRows.map((s) => ({
+          code: s.code,
+          name: s.name,
+          route: s.route,
+          moduleCode: s.app_modules.code,
+          moduleName: s.app_modules.name,
+          requiredPermissionCode: s.required_permission_code,
+        })),
+        accessibleBranches: allBranches.map((b) => ({
+          id: b.id,
+          branchCode: b.branch_code,
+          name: b.name,
+          timezone: b.timezone,
+        })),
+        roles: [
+          {
+            roleCode: session.isPlatformSuperAdmin ? "platform_super_admin" : "platform_admin",
+            roleName: session.isPlatformSuperAdmin ? "Platform Super Admin" : "Platform Admin",
+            scopeType: "organization",
+            branchId: null,
+          },
+        ],
+      };
+    }
+
+    if (!orgId) {
+      return {
+        organizationId: null,
+        branchId: null,
+        isPlatformAdmin: false,
+        permissions: [],
+        screens: [],
+        accessibleBranches: [],
+        roles: [],
+      };
+    }
+
+    const now = new Date();
+    const [permRows, roleRows, allOrgBranches, assignedBranchRows] = await Promise.all([
+      prisma.$queryRaw<Array<{ permission_code: string }>>`
+        SELECT p.code AS permission_code
+        FROM public.permissions p
+        WHERE p.is_active = true
+          AND (
+            app_security.has_permission_for_user(${session.userId}::uuid, ${orgId}::uuid, p.code, ${requestedBranchId}::uuid)
+            OR (${requestedBranchId}::uuid IS NULL AND EXISTS (
+              SELECT 1
+              FROM public.employee_branch_assignments eba
+              JOIN public.employees e
+                ON e.organization_id = eba.organization_id AND e.id = eba.employee_id
+              WHERE eba.organization_id = ${orgId}::uuid
+                AND e.user_id = ${session.userId}::uuid
+                AND e.status = 'active'
+                AND eba.status = 'active'
+                AND eba.assigned_from <= now()
+                AND (eba.assigned_until IS NULL OR eba.assigned_until > now())
+                AND app_security.has_permission_for_user(${session.userId}::uuid, ${orgId}::uuid, p.code, eba.branch_id)
+            ))
+          )
+        ORDER BY p.code
+      `,
+      prisma.user_role_assignments.findMany({
+        where: {
+          organization_id: orgId,
+          user_id: session.userId,
+          is_active: true,
+          valid_from: { lte: now },
+          OR: [{ valid_until: null }, { valid_until: { gt: now } }],
+        },
+        include: { roles: { select: { code: true, name: true, is_active: true } } },
+      }),
+      prisma.branches.findMany({
+        where: { organization_id: orgId, status: "active" },
+        select: { id: true, branch_code: true, name: true, timezone: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.employee_branch_assignments.findMany({
+        where: {
+          organization_id: orgId,
+          status: "active",
+          assigned_from: { lte: now },
+          OR: [{ assigned_until: null }, { assigned_until: { gt: now } }],
+          employees: { user_id: session.userId, status: "active" },
+        },
+        include: { branches: { select: { id: true, branch_code: true, name: true, timezone: true, status: true } } },
+      }),
+    ]);
+
+    const activeRoles = roleRows.filter((r) => r.roles.is_active);
+    const hasOrgScopeRole = activeRoles.some((r) => r.scope_type === "organization");
+    const assignedBranchIds = new Set(assignedBranchRows.map((a) => a.branches.id));
+    const roleBranchIds = new Set(
+      activeRoles.filter((r) => r.scope_type === "branch" && r.branch_id).map((r) => r.branch_id!),
+    );
+
+    const accessibleBranches = (
+      hasOrgScopeRole
+        ? allOrgBranches
+        : allOrgBranches.filter((b) => assignedBranchIds.has(b.id) || roleBranchIds.has(b.id))
+    ).map((b) => ({
+      id: b.id,
+      branchCode: b.branch_code,
+      name: b.name,
+      timezone: b.timezone,
+    }));
+
+    const permissions = permRows.map((r) => r.permission_code);
+    const permSet = new Set(permissions);
+
+    const screens: AllowedNavScreen[] = screensRows
+      .filter((s) => !s.required_permission_code || permSet.has(s.required_permission_code))
+      .map((s) => ({
         code: s.code,
         name: s.name,
         route: s.route,
         moduleCode: s.app_modules.code,
         moduleName: s.app_modules.name,
+        requiredPermissionCode: s.required_permission_code,
       }));
-    }
 
-    if (!orgId) return [];
+    return {
+      organizationId: orgId,
+      branchId: requestedBranchId,
+      isPlatformAdmin: false,
+      permissions,
+      screens,
+      accessibleBranches,
+      roles: activeRoles.map((r) => ({
+        roleCode: r.roles.code,
+        roleName: r.roles.name,
+        scopeType: r.scope_type as "organization" | "branch",
+        branchId: r.branch_id,
+      })),
+    };
+  });
 
-    const allowed: AllowedNavScreen[] = [];
-    for (const s of screens) {
-      if (!s.required_permission_code) {
-        allowed.push({
-          code: s.code,
-          name: s.name,
-          route: s.route,
-          moduleCode: s.app_modules.code,
-          moduleName: s.app_modules.name,
-        });
-        continue;
-      }
-      const decision = await checkUserPermission(session.userId, orgId, s.required_permission_code, null);
-      if (decision.allowed) {
-        allowed.push({
-          code: s.code,
-          name: s.name,
-          route: s.route,
-          moduleCode: s.app_modules.code,
-          moduleName: s.app_modules.name,
-        });
-      }
-    }
-    return allowed;
+/** @deprecated Use `getMyAuthorizationContextFn` to avoid N+1 permission lookups. */
+export const getMyNavigationFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AllowedNavScreen[]> => {
+    const ctx = await getMyAuthorizationContextFn({ data: {} });
+    return ctx.screens;
   },
 );
 

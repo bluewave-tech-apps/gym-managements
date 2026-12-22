@@ -27,7 +27,13 @@ export type SecurityEventType =
   | "mfa_challenge_failed"
   | "password_changed"
   | "password_reset"
-  | "admin_security_op";
+  | "admin_security_op"
+  | "qr_credential_revoked"
+  | "qr_credential_issued"
+  | "forged_qr_attempt"
+  | "access_override_used"
+  | "payment_tamper_attempt"
+  | "discount_threshold_exceeded";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 
