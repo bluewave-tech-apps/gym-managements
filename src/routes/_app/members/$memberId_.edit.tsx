@@ -1,0 +1,108 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
+import { APP_NAME } from "@/config/app";
+import { ProtectedRoute } from "@/components/auth/permission-guard";
+import { ErrorState } from "@/components/shared/error-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MemberForm, type MemberFormValues } from "@/features/members/components/member-form";
+import { memberProfileQueryOptions } from "@/features/members/queries";
+import { useAuthorization } from "@/hooks/use-permission";
+import { getErrorMessage } from "@/lib/errors";
+import { membershipKeys } from "@/lib/query-keys";
+import { updateMemberFn } from "@/server/functions/members";
+
+export const Route = createFileRoute("/_app/members/$memberId_/edit")({
+  head: () => ({ meta: [{ title: `Edit Member · ${APP_NAME}` }] }),
+  component: EditMemberPage,
+});
+
+function EditMemberPage() {
+  const { memberId } = Route.useParams();
+  const auth = useAuthorization();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const profileQ = useQuery(memberProfileQueryOptions(memberId));
+
+  const updateMutation = useMutation({
+    mutationFn: updateMemberFn,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
+      toast.success("Member profile updated");
+      await navigate({ to: "/members/$memberId", params: { memberId } });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  if (profileQ.isLoading) return <Skeleton className="h-96 w-full" />;
+  if (profileQ.error || !profileQ.data) {
+    return <ErrorState error={profileQ.error ?? new Error("Member not found")} onRetry={() => void profileQ.refetch()} />;
+  }
+
+  const m = profileQ.data.member;
+
+  const handleSubmit = (values: MemberFormValues, confirmDuplicateOverride: boolean) => {
+    updateMutation.mutate({
+      data: {
+        memberId,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        primaryPhone: values.primaryPhone || null,
+        alternativePhone: values.alternativePhone || null,
+        email: values.email || null,
+        nationalId: values.nationalId || null,
+        address: values.address || null,
+        dateOfBirth: values.dateOfBirth || null,
+        gender: values.gender || null,
+        emergencyContactName: values.emergencyContactName || null,
+        emergencyContactPhone: values.emergencyContactPhone || null,
+        notes: values.notes || null,
+        confirmDuplicateOverride,
+      },
+    });
+  };
+
+  return (
+    <ProtectedRoute permission="members.update" screenCode="SCR-MEM-04">
+      <div className="space-y-6">
+        <PageHeader
+          title={`Edit ${m.fullName}`}
+          description={m.memberNumber}
+          actions={
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/members/$memberId" params={{ memberId }}>
+                <ArrowLeft className="size-4 rtl:rotate-180" />
+                Back to Profile
+              </Link>
+            </Button>
+          }
+        />
+        <MemberForm
+          mode="edit"
+          branches={auth.accessibleBranches}
+          isPending={updateMutation.isPending}
+          initialValues={{
+            registrationBranchId: m.registrationBranchId ?? auth.accessibleBranches[0]?.id ?? "",
+            firstName: m.firstName,
+            lastName: m.lastName,
+            primaryPhone: m.primaryPhone ?? "",
+            alternativePhone: m.alternativePhone ?? "",
+            email: m.email ?? "",
+            nationalId: m.nationalId ?? "",
+            address: m.address ?? "",
+            dateOfBirth: m.dateOfBirth ?? "",
+            gender: (m.gender as MemberFormValues["gender"]) ?? "",
+            emergencyContactName: m.emergencyContactName ?? "",
+            emergencyContactPhone: m.emergencyContactPhone ?? "",
+            notes: m.notes ?? "",
+          }}
+          onSubmit={handleSubmit}
+          onCancel={() => void navigate({ to: "/members/$memberId", params: { memberId } })}
+        />
+      </div>
+    </ProtectedRoute>
+  );
+}

@@ -10,18 +10,37 @@ import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { generateInvitationToken, hashInvitationToken } from "@/server/lib/security";
 import {
   generateQrCredential,
-  generateReferenceCode,
   normalizeNationalId,
   normalizePhone,
 } from "@/server/memberships/codes";
+import { allocateNextMemberCode } from "@/server/members/code-generator";
+import { evaluateDuplicates } from "@/server/members/duplicates";
+import { maskEmail, maskPhone } from "@/server/members/masking";
+import {
+  assertCanAccessMember,
+  buildMemberScopeWhere,
+  hasAnyOrgPermission,
+  resolveMemberBranchScope,
+} from "@/server/members/scope";
+import {
+  assertValidStatusTransition,
+  type MemberStatus,
+} from "@/server/members/status";
+import {
+  createPrivateSignedUrl,
+  MEMBER_AVATAR_BUCKET,
+} from "@/server/supabase/storage";
+import type { Prisma } from "@/server/db/generated/prisma/client";
+import {
+  extendedMemberSearchSchema,
+  extendedMembershipSettingsSchema,
+} from "@/features/members/schemas-extended";
 import { isoDateToUtcDate, toIsoDateString } from "@/server/memberships/dates";
 import { listParamsSchema } from "@/features/organization/schemas";
 import {
   createTrainerSchema,
   memberProfileQuerySchema,
   memberQrActionSchema,
-  memberSearchSchema,
-  membershipSettingsSchema,
   memberStatusSchema,
   registerMemberSchema,
   updateMemberSchema,
@@ -43,6 +62,9 @@ export interface MemberRow {
   registrationBranchName: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  currentSubscriptionStatus: string | null;
+  tags: Array<{ id: string; code: string; nameEn: string; nameAr: string; color: string }>;
+  profileImagePath: string | null;
   joinedAt: string | null;
   createdAt: string;
 }
@@ -103,11 +125,28 @@ export const getMembershipSettingsFn = createServerFn({ method: "GET" })
       subscriptionCodePrefix: s.subscription_code_prefix,
       paymentCodePrefix: s.payment_code_prefix,
       refundCodePrefix: s.refund_code_prefix,
+      autoGenerateMemberCode: s.auto_generate_member_code,
+      memberCodeFormat: s.member_code_format,
+      requireDateOfBirth: s.require_date_of_birth,
+      requireProfilePhoto: s.require_profile_photo,
+      duplicateDetectionEnabled: s.duplicate_detection_enabled,
+      allowSharedPhones: s.allow_shared_phones,
+      guardianRequiredForMinors: s.guardian_required_for_minors,
+      minorAgeThreshold: s.minor_age_threshold,
+      medicalProfileEnabled: s.medical_profile_enabled,
+      memberAgreementRequired: s.member_agreement_required,
+      privacyConsentRequired: s.privacy_consent_required,
+      enableMemberTags: s.enable_member_tags,
+      enableMemberNotes: s.enable_member_notes,
+      enableImport: s.enable_import,
+      enableExport: s.enable_export,
+      enableMemberMerge: s.enable_member_merge,
+      defaultCountryCode: s.default_country_code,
     };
   });
 
 export const updateMembershipSettingsFn = createServerFn({ method: "POST" })
-  .validator((input: unknown) => membershipSettingsSchema.parse(input))
+  .validator((input: unknown) => extendedMembershipSettingsSchema.parse(input))
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
@@ -116,41 +155,43 @@ export const updateMembershipSettingsFn = createServerFn({ method: "POST" })
     const meta = getRequestMeta();
 
     return prisma.$transaction(async (tx) => {
+      const payload = {
+        require_national_id: data.requireNationalId,
+        require_verified_account_for_active_member: data.requireVerifiedAccountForActiveMember,
+        duplicate_phone_policy: data.duplicatePhonePolicy,
+        duplicate_national_id_policy: data.duplicateNationalIdPolicy,
+        multi_branch_access_mode: data.multiBranchAccessMode,
+        default_tax_rate_percent: data.defaultTaxRatePercent,
+        max_auto_discount_percent: data.maxAutoDiscountPercent,
+        expiring_soon_days: data.expiringSoonDays,
+        qr_auto_issue_on_member_create: data.qrAutoIssueOnMemberCreate,
+        member_code_prefix: data.memberCodePrefix,
+        subscription_code_prefix: data.subscriptionCodePrefix,
+        payment_code_prefix: data.paymentCodePrefix,
+        refund_code_prefix: data.refundCodePrefix,
+        auto_generate_member_code: data.autoGenerateMemberCode,
+        member_code_format: data.memberCodeFormat,
+        require_date_of_birth: data.requireDateOfBirth,
+        require_profile_photo: data.requireProfilePhoto,
+        duplicate_detection_enabled: data.duplicateDetectionEnabled,
+        allow_shared_phones: data.allowSharedPhones,
+        guardian_required_for_minors: data.guardianRequiredForMinors,
+        minor_age_threshold: data.minorAgeThreshold,
+        medical_profile_enabled: data.medicalProfileEnabled,
+        member_agreement_required: data.memberAgreementRequired,
+        privacy_consent_required: data.privacyConsentRequired,
+        enable_member_tags: data.enableMemberTags,
+        enable_member_notes: data.enableMemberNotes,
+        enable_import: data.enableImport,
+        enable_export: data.enableExport,
+        enable_member_merge: data.enableMemberMerge,
+        default_country_code: data.defaultCountryCode,
+        updated_by: session.userId,
+      };
       const updated = await tx.membership_settings.upsert({
         where: { organization_id: orgId },
-        create: {
-          organization_id: orgId,
-          require_national_id: data.requireNationalId,
-          require_verified_account_for_active_member: data.requireVerifiedAccountForActiveMember,
-          duplicate_phone_policy: data.duplicatePhonePolicy,
-          duplicate_national_id_policy: data.duplicateNationalIdPolicy,
-          multi_branch_access_mode: data.multiBranchAccessMode,
-          default_tax_rate_percent: data.defaultTaxRatePercent,
-          max_auto_discount_percent: data.maxAutoDiscountPercent,
-          expiring_soon_days: data.expiringSoonDays,
-          qr_auto_issue_on_member_create: data.qrAutoIssueOnMemberCreate,
-          member_code_prefix: data.memberCodePrefix,
-          subscription_code_prefix: data.subscriptionCodePrefix,
-          payment_code_prefix: data.paymentCodePrefix,
-          refund_code_prefix: data.refundCodePrefix,
-          updated_by: session.userId,
-        },
-        update: {
-          require_national_id: data.requireNationalId,
-          require_verified_account_for_active_member: data.requireVerifiedAccountForActiveMember,
-          duplicate_phone_policy: data.duplicatePhonePolicy,
-          duplicate_national_id_policy: data.duplicateNationalIdPolicy,
-          multi_branch_access_mode: data.multiBranchAccessMode,
-          default_tax_rate_percent: data.defaultTaxRatePercent,
-          max_auto_discount_percent: data.maxAutoDiscountPercent,
-          expiring_soon_days: data.expiringSoonDays,
-          qr_auto_issue_on_member_create: data.qrAutoIssueOnMemberCreate,
-          member_code_prefix: data.memberCodePrefix,
-          subscription_code_prefix: data.subscriptionCodePrefix,
-          payment_code_prefix: data.paymentCodePrefix,
-          refund_code_prefix: data.refundCodePrefix,
-          updated_by: session.userId,
-        },
+        create: { organization_id: orgId, ...payload },
+        update: payload,
       });
 
       await logAuditEvent(
@@ -170,38 +211,77 @@ export const updateMembershipSettingsFn = createServerFn({ method: "POST" })
   });
 
 export const listMembersFn = createServerFn({ method: "GET" })
-  .validator((input: unknown) => memberSearchSchema.parse(input ?? {}))
+  .validator((input: unknown) => extendedMemberSearchSchema.parse(input ?? {}))
   .handler(async ({ data }): Promise<PaginatedResult<MemberRow>> => {
     const session = await requireActiveSession();
     enforceRateLimit(`member_search:${session.userId}`, RATE_LIMITS.memberSearch);
     const orgId = resolveActiveOrgId(session, data.organizationId);
-    await requirePermission(session, orgId, "members.view", data.branchId ?? null);
+    const scope = await resolveMemberBranchScope(session, orgId, data.branchId ?? null);
 
-    const canViewSensitive =
+    const [canViewSensitive, canViewSubs] = await Promise.all([
       session.isPlatformAdmin ||
-      (await checkUserPermission(session.userId, orgId, "members.view_sensitive", data.branchId ?? null))
-        .allowed;
+        hasAnyOrgPermission(session, orgId, "members.view_sensitive"),
+      session.isPlatformAdmin ||
+        hasAnyOrgPermission(session, orgId, "subscriptions.view"),
+    ]);
 
     const prisma = getPrisma();
     const q = data.query?.trim();
-    const where = {
-      organization_id: orgId,
-      ...(data.branchId ? { registration_branch_id: data.branchId } : {}),
-      ...(data.status ? { status: data.status } : {}),
-      ...(q
-        ? {
-            OR: [
-              { member_number: { contains: q, mode: "insensitive" as const } },
-              { first_name: { contains: q, mode: "insensitive" as const } },
-              { last_name: { contains: q, mode: "insensitive" as const } },
-              { primary_phone: { contains: q, mode: "insensitive" as const } },
-              { email: { contains: q, mode: "insensitive" as const } },
-              { national_id: { contains: q, mode: "insensitive" as const } },
-              { app_users_members_user_idToapp_users: { full_name: { contains: q, mode: "insensitive" as const } } },
-            ],
-          }
-        : {}),
-    };
+    const andFilters: Prisma.membersWhereInput[] = [buildMemberScopeWhere(orgId, scope)];
+    if (data.status) andFilters.push({ status: data.status });
+    if (data.gender) andFilters.push({ gender: data.gender });
+    if (data.tagIds && data.tagIds.length > 0) {
+      andFilters.push({
+        member_tag_assignments: { some: { organization_id: orgId, tag_id: { in: data.tagIds } } },
+      });
+    }
+    if (data.registeredFrom || data.registeredTo) {
+      andFilters.push({
+        created_at: {
+          ...(data.registeredFrom ? { gte: new Date(`${data.registeredFrom}T00:00:00Z`) } : {}),
+          ...(data.registeredTo ? { lte: new Date(`${data.registeredTo}T23:59:59Z`) } : {}),
+        },
+      });
+    }
+    if (data.dobFrom || data.dobTo) {
+      andFilters.push({
+        date_of_birth: {
+          ...(data.dobFrom ? { gte: isoDateToUtcDate(data.dobFrom) } : {}),
+          ...(data.dobTo ? { lte: isoDateToUtcDate(data.dobTo) } : {}),
+        },
+      });
+    }
+    if (canViewSubs && data.subscriptionStatus && data.subscriptionStatus !== "any") {
+      if (data.subscriptionStatus === "none") {
+        andFilters.push({ membership_subscriptions: { none: { organization_id: orgId } } });
+      } else {
+        andFilters.push({
+          membership_subscriptions: {
+            some: { organization_id: orgId, status: data.subscriptionStatus },
+          },
+        });
+      }
+    }
+    if (q) {
+      // Prevent sensitive-field inference leaks: only search email/national_id when authorized
+      const searchOr: Prisma.membersWhereInput[] = [
+        { member_number: { contains: q, mode: "insensitive" } },
+        { first_name: { contains: q, mode: "insensitive" } },
+        { last_name: { contains: q, mode: "insensitive" } },
+        { app_users_members_user_idToapp_users: { full_name: { contains: q, mode: "insensitive" } } },
+      ];
+      if (canViewSensitive) {
+        searchOr.push(
+          { primary_phone: { contains: q, mode: "insensitive" } },
+          { email: { contains: q, mode: "insensitive" } },
+          { national_id: { contains: q, mode: "insensitive" } },
+        );
+      }
+      andFilters.push({ OR: searchOr });
+    }
+
+    const where: Prisma.membersWhereInput = { AND: andFilters };
+    const orderBy: Prisma.membersOrderByWithRelationInput = { [data.sortBy]: data.sortDir };
 
     const [totalItems, rows] = await Promise.all([
       prisma.members.count({ where }),
@@ -210,8 +290,23 @@ export const listMembersFn = createServerFn({ method: "GET" })
         include: {
           branches: { select: { id: true, name: true } },
           app_users_members_user_idToapp_users: { select: { full_name: true, email: true } },
+          member_tag_assignments: {
+            include: {
+              member_tags: { select: { id: true, code: true, name_en: true, name_ar: true, color: true } },
+            },
+          },
+          ...(canViewSubs
+            ? {
+                membership_subscriptions: {
+                  where: { organization_id: orgId },
+                  select: { status: true },
+                  orderBy: { created_at: "desc" as const },
+                  take: 1,
+                },
+              }
+            : {}),
         },
-        orderBy: { created_at: "desc" },
+        orderBy,
         skip: (data.page - 1) * data.pageSize,
         take: data.pageSize,
       }),
@@ -219,28 +314,45 @@ export const listMembersFn = createServerFn({ method: "GET" })
 
     const totalPages = Math.max(1, Math.ceil(totalItems / data.pageSize));
     return {
-      items: rows.map((m) => ({
-        id: m.id,
-        memberNumber: m.member_number,
-        firstName: m.first_name,
-        lastName: m.last_name,
-        fullName: buildDisplayName(
-          m.first_name,
-          m.last_name,
-          m.app_users_members_user_idToapp_users?.full_name,
-          m.member_number,
-        ),
-        primaryPhone: m.primary_phone,
-        email: canViewSensitive ? (m.email ?? m.app_users_members_user_idToapp_users?.email ?? null) : null,
-        status: m.status,
-        hasAuthAccount: Boolean(m.user_id),
-        registrationBranchId: m.registration_branch_id,
-        registrationBranchName: m.branches?.name ?? null,
-        emergencyContactName: canViewSensitive ? m.emergency_contact_name : null,
-        emergencyContactPhone: canViewSensitive ? m.emergency_contact_phone : null,
-        joinedAt: m.joined_at?.toISOString() ?? null,
-        createdAt: m.created_at.toISOString(),
-      })),
+      items: rows.map((m) => {
+        const regBranch = m.branches;
+        const latestSub =
+          "membership_subscriptions" in m && Array.isArray(m.membership_subscriptions)
+            ? (m.membership_subscriptions[0] as { status: string } | undefined)
+            : undefined;
+        const rawEmail = m.email ?? m.app_users_members_user_idToapp_users?.email ?? null;
+        return {
+          id: m.id,
+          memberNumber: m.member_number,
+          firstName: m.first_name,
+          lastName: m.last_name,
+          fullName: buildDisplayName(
+            m.first_name,
+            m.last_name,
+            m.app_users_members_user_idToapp_users?.full_name,
+            m.member_number,
+          ),
+          primaryPhone: canViewSensitive ? m.primary_phone : maskPhone(m.primary_phone),
+          email: canViewSensitive ? rawEmail : maskEmail(rawEmail),
+          status: m.status,
+          hasAuthAccount: Boolean(m.user_id),
+          registrationBranchId: m.registration_branch_id,
+          registrationBranchName: regBranch?.name ?? null,
+          emergencyContactName: canViewSensitive ? m.emergency_contact_name : null,
+          emergencyContactPhone: canViewSensitive ? m.emergency_contact_phone : null,
+          currentSubscriptionStatus: canViewSubs ? (latestSub?.status ?? "none") : null,
+          tags: m.member_tag_assignments.map((a) => ({
+            id: a.member_tags.id,
+            code: a.member_tags.code,
+            nameEn: a.member_tags.name_en,
+            nameAr: a.member_tags.name_ar,
+            color: a.member_tags.color,
+          })),
+          profileImagePath: m.profile_image_path,
+          joinedAt: m.joined_at?.toISOString() ?? null,
+          createdAt: m.created_at.toISOString(),
+        };
+      }),
       pagination: {
         page: data.page,
         pageSize: data.pageSize,
@@ -257,13 +369,23 @@ export const getMemberProfileFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
+    await assertCanAccessMember(session, orgId, data.memberId);
     const prisma = getPrisma();
 
     const member = await prisma.members.findFirst({
       where: { id: data.memberId, organization_id: orgId },
       include: {
         branches: { select: { id: true, name: true, timezone: true } },
+        branches_members_organization_id_preferred_branch_idTobranches: {
+          select: { id: true, name: true },
+        },
+        geo_countries: { select: { id: true, iso_code: true, name_en: true, name_ar: true } },
         app_users_members_user_idToapp_users: { select: { id: true, full_name: true, email: true } },
+        member_tag_assignments: {
+          include: {
+            member_tags: { select: { id: true, code: true, name_en: true, name_ar: true, color: true } },
+          },
+        },
         member_credentials: {
           where: { status: "active", credential_type: "qr" },
           select: { id: true, credential_prefix: true, issued_at: true, status: true },
@@ -273,28 +395,46 @@ export const getMemberProfileFn = createServerFn({ method: "GET" })
     });
     if (!member) throw AppError.notFound("Member");
 
-    await requirePermission(session, orgId, "members.view", member.registration_branch_id ?? null);
+    const regBranch = member.branches;
+    const prefBranch = member.branches_members_organization_id_preferred_branch_idTobranches;
 
-    const [canViewSensitive, canViewPayments, canViewAttendance, canViewSubs] = await Promise.all([
+    const [
+      canViewSensitive,
+      canViewPayments,
+      canViewAttendance,
+      canViewSubs,
+      canViewMedical,
+      canUpdateMedical,
+      canViewDocuments,
+      canUploadDocuments,
+      canViewNotes,
+      canManageNotes,
+      canManageTags,
+      canViewHistory,
+      canManageContacts,
+      canManageGuardians,
+    ] = await Promise.all([
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.view_sensitive"),
+      session.isPlatformAdmin || checkUserPermission(session.userId, orgId, "payments.view", member.registration_branch_id).then((r) => r.allowed),
+      session.isPlatformAdmin || checkUserPermission(session.userId, orgId, "attendance.view", member.registration_branch_id).then((r) => r.allowed),
+      session.isPlatformAdmin || checkUserPermission(session.userId, orgId, "subscriptions.view", member.registration_branch_id).then((r) => r.allowed),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.view_medical"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.update_medical"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.view_documents"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.upload_documents"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.view_notes"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.manage_notes"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.manage_tags"),
       session.isPlatformAdmin ||
-        checkUserPermission(session.userId, orgId, "members.view_sensitive", member.registration_branch_id).then(
-          (r) => r.allowed,
-        ),
-      session.isPlatformAdmin ||
-        checkUserPermission(session.userId, orgId, "payments.view", member.registration_branch_id).then(
-          (r) => r.allowed,
-        ),
-      session.isPlatformAdmin ||
-        checkUserPermission(session.userId, orgId, "attendance.view", member.registration_branch_id).then(
-          (r) => r.allowed,
-        ),
-      session.isPlatformAdmin ||
-        checkUserPermission(session.userId, orgId, "subscriptions.view", member.registration_branch_id).then(
-          (r) => r.allowed,
-        ),
+        Promise.all([
+          hasAnyOrgPermission(session, orgId, "members.view_history"),
+          checkUserPermission(session.userId, orgId, "audit.view").then((r) => r.allowed),
+        ]).then(([a, b]) => a || b),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.manage_contacts"),
+      session.isPlatformAdmin || hasAnyOrgPermission(session, orgId, "members.manage_guardians"),
     ]);
 
-    const [subscriptions, payments, attendance, auditLogs] = await Promise.all([
+    const [subscriptions, payments, attendance, auditLogs, signedAvatarUrl] = await Promise.all([
       canViewSubs
         ? prisma.membership_subscriptions.findMany({
             where: { organization_id: orgId, member_id: member.id },
@@ -324,24 +464,29 @@ export const getMemberProfileFn = createServerFn({ method: "GET" })
             take: 50,
           })
         : Promise.resolve([]),
-      prisma.audit_logs.findMany({
-        where: { organization_id: orgId, entity_type: "member", entity_id: member.id },
-        include: { app_users: { select: { full_name: true } } },
-        orderBy: { created_at: "desc" },
-        take: 30,
-      }),
+      canViewHistory
+        ? prisma.audit_logs.findMany({
+            where: { organization_id: orgId, entity_type: "member", entity_id: member.id },
+            include: { app_users: { select: { full_name: true } } },
+            orderBy: { created_at: "desc" },
+            take: 30,
+          })
+        : Promise.resolve([]),
+      createPrivateSignedUrl(MEMBER_AVATAR_BUCKET, member.profile_image_path, 600),
     ]);
 
     const activeSubscription =
       subscriptions.find((s) => s.status === "active" || s.status === "frozen") ??
       subscriptions.find((s) => s.status === "scheduled") ??
       null;
+    const rawEmail = member.email ?? member.app_users_members_user_idToapp_users?.email ?? null;
 
     return {
       member: {
         id: member.id,
         memberNumber: member.member_number,
         firstName: member.first_name,
+        middleName: member.middle_name,
         lastName: member.last_name,
         fullName: buildDisplayName(
           member.first_name,
@@ -349,27 +494,40 @@ export const getMemberProfileFn = createServerFn({ method: "GET" })
           member.app_users_members_user_idToapp_users?.full_name,
           member.member_number,
         ),
-        primaryPhone: member.primary_phone,
+        primaryPhone: canViewSensitive ? member.primary_phone : maskPhone(member.primary_phone),
         alternativePhone: canViewSensitive ? member.alternative_phone : null,
-        email: canViewSensitive
-          ? (member.email ?? member.app_users_members_user_idToapp_users?.email ?? null)
-          : null,
+        email: canViewSensitive ? rawEmail : maskEmail(rawEmail),
         nationalId: canViewSensitive ? member.national_id : null,
+        nationalityCountryId: member.nationality_country_id,
+        nationalityNameEn: member.geo_countries?.name_en ?? null,
+        nationalityNameAr: member.geo_countries?.name_ar ?? null,
         address: canViewSensitive ? member.address : null,
         dateOfBirth: member.date_of_birth ? toIsoDateString(member.date_of_birth) : null,
         gender: member.gender,
+        preferredContactMethod: member.preferred_contact_method,
         emergencyContactName: canViewSensitive ? member.emergency_contact_name : null,
         emergencyContactPhone: canViewSensitive ? member.emergency_contact_phone : null,
-        notes: member.notes,
+        notes: canViewNotes ? member.notes : null,
         profileImagePath: member.profile_image_path,
+        signedAvatarUrl,
         status: member.status,
         statusReason: member.status_reason,
+        mergedIntoMemberId: member.merged_into_member_id,
         hasAuthAccount: Boolean(member.user_id),
         registrationBranchId: member.registration_branch_id,
-        registrationBranchName: member.branches?.name ?? null,
+        registrationBranchName: regBranch?.name ?? null,
+        preferredBranchId: member.preferred_branch_id,
+        preferredBranchName: prefBranch?.name ?? null,
         joinedAt: member.joined_at?.toISOString() ?? null,
         archivedAt: member.archived_at?.toISOString() ?? null,
         createdAt: member.created_at.toISOString(),
+        tags: member.member_tag_assignments.map((a) => ({
+          id: a.member_tags.id,
+          code: a.member_tags.code,
+          nameEn: a.member_tags.name_en,
+          nameAr: a.member_tags.name_ar,
+          color: a.member_tags.color,
+        })),
         activeQrCredential: member.member_credentials[0]
           ? {
               id: member.member_credentials[0].id,
@@ -384,6 +542,16 @@ export const getMemberProfileFn = createServerFn({ method: "GET" })
         canViewSubscriptions: canViewSubs,
         canViewPayments,
         canViewAttendance,
+        canViewMedical,
+        canUpdateMedical,
+        canViewDocuments,
+        canUploadDocuments,
+        canViewNotes,
+        canManageNotes,
+        canManageTags,
+        canViewHistory,
+        canManageContacts,
+        canManageGuardians,
       },
       currentSubscription: activeSubscription
         ? {
@@ -532,14 +700,15 @@ export const registerMemberFn = createServerFn({ method: "POST" })
       };
     }
 
-    const memberNumber =
-      data.memberNumber?.trim() || generateReferenceCode(settings.member_code_prefix);
+    const manualMemberNumber = data.memberNumber?.trim() || null;
 
-    const dupNum = await prisma.members.findUnique({
-      where: { organization_id_member_number: { organization_id: orgId, member_number: memberNumber } },
-      select: { id: true },
-    });
-    if (dupNum) throw AppError.conflict(`Member code '${memberNumber}' already exists.`);
+    if (manualMemberNumber) {
+      const dupNum = await prisma.members.findUnique({
+        where: { organization_id_member_number: { organization_id: orgId, member_number: manualMemberNumber } },
+        select: { id: true },
+      });
+      if (dupNum) throw AppError.conflict(`Member code '${manualMemberNumber}' already exists.`);
+    }
 
     const shouldIssueQr = data.issueQrCredential ?? settings.qr_auto_issue_on_member_create;
     const qr = shouldIssueQr ? generateQrCredential() : null;
@@ -555,10 +724,12 @@ export const registerMemberFn = createServerFn({ method: "POST" })
     const initialStatus = settings.require_verified_account_for_active_member ? "pending" : "active";
 
     return prisma.$transaction(async (tx) => {
+      const memberNumber = manualMemberNumber ?? (await allocateNextMemberCode(tx, orgId));
       const member = await tx.members.create({
         data: {
           organization_id: orgId,
           registration_branch_id: data.registrationBranchId,
+          preferred_branch_id: data.registrationBranchId,
           member_number: memberNumber,
           first_name: data.firstName,
           last_name: data.lastName,
@@ -577,6 +748,17 @@ export const registerMemberFn = createServerFn({ method: "POST" })
           status: initialStatus,
           created_by: session.userId,
           updated_by: session.userId,
+        },
+      });
+
+      await tx.member_status_history.create({
+        data: {
+          organization_id: orgId,
+          member_id: member.id,
+          old_status: null,
+          new_status: initialStatus,
+          reason: "Initial member registration",
+          changed_by: session.userId,
         },
       });
 
@@ -666,6 +848,78 @@ export const updateMemberFn = createServerFn({ method: "POST" })
       data.alternativePhone !== undefined ? normalizePhone(data.alternativePhone) : existing.alternative_phone;
     const nextNationalId =
       data.nationalId !== undefined ? normalizeNationalId(data.nationalId) : existing.national_id;
+    const nextEmail = data.email !== undefined ? data.email : existing.email;
+
+    const settings = await getOrgMembershipSettings(orgId);
+    if (settings.require_national_id && !nextNationalId) {
+      throw AppError.validation("National ID is required by organization policy.");
+    }
+
+    // Duplicate detection on update (previously missing!)
+    if (nextPhone || nextNationalId || nextEmail) {
+      const candidates = await prisma.members.findMany({
+        where: {
+          organization_id: orgId,
+          id: { not: existing.id },
+          status: { not: "archived" },
+          OR: [
+            ...(nextNationalId ? [{ national_id: nextNationalId }] : []),
+            ...(nextPhone ? [{ primary_phone: nextPhone }] : []),
+            ...(nextEmail ? [{ email: { equals: nextEmail, mode: "insensitive" as const } }] : []),
+          ],
+        },
+        select: {
+          id: true,
+          member_number: true,
+          first_name: true,
+          last_name: true,
+          primary_phone: true,
+          email: true,
+          national_id: true,
+          date_of_birth: true,
+          status: true,
+        },
+        take: 10,
+      });
+      const dupEval = evaluateDuplicates(
+        {
+          excludeMemberId: existing.id,
+          firstName: data.firstName ?? existing.first_name,
+          lastName: data.lastName ?? existing.last_name,
+          primaryPhone: nextPhone,
+          email: nextEmail,
+          nationalId: nextNationalId,
+        },
+        candidates.map((c) => ({
+          id: c.id,
+          memberNumber: c.member_number,
+          firstName: c.first_name,
+          lastName: c.last_name,
+          primaryPhone: c.primary_phone,
+          email: c.email,
+          nationalId: c.national_id,
+          dateOfBirth: c.date_of_birth ? toIsoDateString(c.date_of_birth) : null,
+          status: c.status,
+        })),
+        {
+          duplicateDetectionEnabled: settings.duplicate_detection_enabled,
+          allowSharedPhones: settings.allow_shared_phones,
+          duplicatePhonePolicy: settings.duplicate_phone_policy as "allow" | "warn" | "block",
+          duplicateNationalIdPolicy: settings.duplicate_national_id_policy as "allow" | "warn" | "block",
+        },
+      );
+      if (dupEval.hasBlockingMatch && !data.confirmDuplicateOverride) {
+        throw AppError.conflict(dupEval.matches[0]?.message ?? "Duplicate member detected.");
+      }
+      if (dupEval.hasBlockingMatch && data.confirmDuplicateOverride) {
+        if (
+          !session.isPlatformAdmin &&
+          !(await hasAnyOrgPermission(session, orgId, "members.override_duplicate"))
+        ) {
+          throw AppError.forbidden("Overriding a duplicate match requires members.override_duplicate permission.");
+        }
+      }
+    }
 
     return prisma.$transaction(async (tx) => {
       const updated = await tx.members.update({
@@ -675,7 +929,7 @@ export const updateMemberFn = createServerFn({ method: "POST" })
           last_name: data.lastName ?? existing.last_name,
           primary_phone: nextPhone,
           alternative_phone: nextAltPhone,
-          email: data.email !== undefined ? data.email : existing.email,
+          email: nextEmail,
           national_id: nextNationalId,
           address: data.address !== undefined ? data.address : existing.address,
           date_of_birth:
@@ -700,22 +954,24 @@ export const updateMemberFn = createServerFn({ method: "POST" })
         },
       });
 
-      const changes: Array<{ fieldName: string; oldValue: unknown; newValue: unknown }> = [];
-      if (updated.first_name !== existing.first_name) {
-        changes.push({ fieldName: "first_name", oldValue: existing.first_name, newValue: updated.first_name });
-      }
-      if (updated.last_name !== existing.last_name) {
-        changes.push({ fieldName: "last_name", oldValue: existing.last_name, newValue: updated.last_name });
-      }
-      if (updated.primary_phone !== existing.primary_phone) {
-        changes.push({ fieldName: "primary_phone", oldValue: existing.primary_phone, newValue: updated.primary_phone });
-      }
-      if (updated.email !== existing.email) {
-        changes.push({ fieldName: "email", oldValue: existing.email, newValue: updated.email });
-      }
-      if (updated.national_id !== existing.national_id) {
-        changes.push({ fieldName: "national_id", oldValue: existing.national_id, newValue: updated.national_id });
-      }
+      const trackedPairs: Array<[string, unknown, unknown]> = [
+        ["first_name", existing.first_name, updated.first_name],
+        ["last_name", existing.last_name, updated.last_name],
+        ["primary_phone", existing.primary_phone, updated.primary_phone],
+        ["alternative_phone", existing.alternative_phone, updated.alternative_phone],
+        ["email", existing.email, updated.email],
+        ["national_id", existing.national_id, updated.national_id],
+        ["address", existing.address, updated.address],
+        ["gender", existing.gender, updated.gender],
+        ["date_of_birth", existing.date_of_birth?.toISOString() ?? null, updated.date_of_birth?.toISOString() ?? null],
+        ["emergency_contact_name", existing.emergency_contact_name, updated.emergency_contact_name],
+        ["emergency_contact_phone", existing.emergency_contact_phone, updated.emergency_contact_phone],
+        ["notes", existing.notes, updated.notes],
+        ["profile_image_path", existing.profile_image_path, updated.profile_image_path],
+      ];
+      const changes = trackedPairs
+        .filter(([, oldVal, newVal]) => oldVal !== newVal)
+        .map(([fieldName, oldValue, newValue]) => ({ fieldName, oldValue, newValue }));
 
       await logAuditEvent(
         {
@@ -748,13 +1004,22 @@ export const setMemberStatusFn = createServerFn({ method: "POST" })
     const existing = await prisma.members.findFirst({ where: { id: data.memberId, organization_id: orgId } });
     if (!existing) throw AppError.notFound("Member");
 
-    const requiredPerm =
-      data.status === "blocked"
-        ? "members.block"
-        : data.status === "archived"
-          ? "members.archive"
-          : "members.suspend";
-    await requirePermission(session, orgId, requiredPerm, existing.registration_branch_id ?? null);
+    // Enforce explicit member status transition state machine
+    const rule = assertValidStatusTransition(
+      existing.status as MemberStatus,
+      data.status as MemberStatus,
+      data.reason,
+    );
+
+    const hasPerm =
+      session.isPlatformAdmin ||
+      (await checkUserPermission(session.userId, orgId, rule.permission, existing.registration_branch_id ?? null)).allowed ||
+      (rule.fallbackPermission
+        ? (await checkUserPermission(session.userId, orgId, rule.fallbackPermission, existing.registration_branch_id ?? null)).allowed
+        : false);
+    if (!hasPerm) {
+      throw AppError.forbidden(`Missing required permission: ${rule.permission}`);
+    }
 
     if (data.status === "active") {
       const settings = await getOrgMembershipSettings(orgId);
@@ -771,6 +1036,16 @@ export const setMemberStatusFn = createServerFn({ method: "POST" })
           status_reason: data.reason,
           archived_at: data.status === "archived" ? new Date() : existing.archived_at,
           updated_by: session.userId,
+        },
+      });
+      await tx.member_status_history.create({
+        data: {
+          organization_id: orgId,
+          member_id: existing.id,
+          old_status: existing.status,
+          new_status: data.status,
+          reason: data.reason,
+          changed_by: session.userId,
         },
       });
       await logAuditEvent(

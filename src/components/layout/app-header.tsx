@@ -36,7 +36,7 @@ export function AppHeader() {
           }
         >
           <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 text-left">Search…</span>
+          <span className="flex-1 text-start">Search…</span>
           <kbd className="pointer-events-none hidden h-5 items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium select-none lg:inline-flex">
             ⌘K
           </kbd>

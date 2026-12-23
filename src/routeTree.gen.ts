@@ -36,7 +36,12 @@ import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/emplo
 import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
 import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index'
 import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members/$memberId'
+import { Route as AppMembersDashboardRouteImport } from './routes/_app/members/dashboard'
+import { Route as AppMembersDuplicatesRouteImport } from './routes/_app/members/duplicates'
+import { Route as AppMembersImportRouteImport } from './routes/_app/members/import'
 import { Route as AppMembersNewRouteImport } from './routes/_app/members/new'
+import { Route as AppMembersSettingsRouteImport } from './routes/_app/members/settings'
+import { Route as AppMembersTagsRouteImport } from './routes/_app/members/tags'
 import { Route as AppMembershipPlansIndexRouteImport } from './routes/_app/membership-plans/index'
 import { Route as AppMembershipPlansPlanIdRouteImport } from './routes/_app/membership-plans/$planId'
 import { Route as AppMembershipPlansNewRouteImport } from './routes/_app/membership-plans/new'
@@ -57,6 +62,7 @@ import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_ap
 import { Route as AppSubscriptionsNewRouteImport } from './routes/_app/subscriptions/new'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
+import { Route as AppMembersMemberIdEditRouteImport } from './routes/_app/members/$memberId_.edit'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -193,9 +199,34 @@ const AppMembersMemberIdRoute = AppMembersMemberIdRouteImport.update({
   path: '/members/$memberId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMembersDashboardRoute = AppMembersDashboardRouteImport.update({
+  id: '/members/dashboard',
+  path: '/members/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersDuplicatesRoute = AppMembersDuplicatesRouteImport.update({
+  id: '/members/duplicates',
+  path: '/members/duplicates',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersImportRoute = AppMembersImportRouteImport.update({
+  id: '/members/import',
+  path: '/members/import',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMembersNewRoute = AppMembersNewRouteImport.update({
   id: '/members/new',
   path: '/members/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersSettingsRoute = AppMembersSettingsRouteImport.update({
+  id: '/members/settings',
+  path: '/members/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembersTagsRoute = AppMembersTagsRouteImport.update({
+  id: '/members/tags',
+  path: '/members/tags',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMembershipPlansIndexRoute = AppMembershipPlansIndexRouteImport.update({
@@ -300,6 +331,11 @@ const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
   path: '/account/mfa/setup',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMembersMemberIdEditRoute = AppMembersMemberIdEditRouteImport.update({
+  id: '/members/$memberId_/edit',
+  path: '/members/$memberId/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -321,7 +357,12 @@ export interface FileRoutesByFullPath {
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
+  '/members/dashboard': typeof AppMembersDashboardRoute
+  '/members/duplicates': typeof AppMembersDuplicatesRoute
+  '/members/import': typeof AppMembersImportRoute
   '/members/new': typeof AppMembersNewRoute
+  '/members/settings': typeof AppMembersSettingsRoute
+  '/members/tags': typeof AppMembersTagsRoute
   '/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
   '/membership-plans/new': typeof AppMembershipPlansNewRoute
   '/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
@@ -349,6 +390,7 @@ export interface FileRoutesByFullPath {
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/trainers/': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
+  '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
 }
 export interface FileRoutesByTo {
   '/account-suspended': typeof AccountSuspendedRoute
@@ -370,7 +412,12 @@ export interface FileRoutesByTo {
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
+  '/members/dashboard': typeof AppMembersDashboardRoute
+  '/members/duplicates': typeof AppMembersDuplicatesRoute
+  '/members/import': typeof AppMembersImportRoute
   '/members/new': typeof AppMembersNewRoute
+  '/members/settings': typeof AppMembersSettingsRoute
+  '/members/tags': typeof AppMembersTagsRoute
   '/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
   '/membership-plans/new': typeof AppMembershipPlansNewRoute
   '/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
@@ -398,6 +445,7 @@ export interface FileRoutesByTo {
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/trainers': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
+  '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -421,7 +469,12 @@ export interface FileRoutesById {
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
   '/_app/members/$memberId': typeof AppMembersMemberIdRoute
+  '/_app/members/dashboard': typeof AppMembersDashboardRoute
+  '/_app/members/duplicates': typeof AppMembersDuplicatesRoute
+  '/_app/members/import': typeof AppMembersImportRoute
   '/_app/members/new': typeof AppMembersNewRoute
+  '/_app/members/settings': typeof AppMembersSettingsRoute
+  '/_app/members/tags': typeof AppMembersTagsRoute
   '/_app/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
   '/_app/membership-plans/new': typeof AppMembershipPlansNewRoute
   '/_app/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
@@ -449,6 +502,7 @@ export interface FileRoutesById {
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/trainers/': typeof AppTrainersIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
+  '/_app/members/$memberId_/edit': typeof AppMembersMemberIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -472,7 +526,12 @@ export interface FileRouteTypes {
     | '/employees/invitations'
     | '/employees/requests'
     | '/members/$memberId'
+    | '/members/dashboard'
+    | '/members/duplicates'
+    | '/members/import'
     | '/members/new'
+    | '/members/settings'
+    | '/members/tags'
     | '/membership-plans/$planId'
     | '/membership-plans/new'
     | '/payments/$paymentId'
@@ -500,6 +559,7 @@ export interface FileRouteTypes {
     | '/subscriptions/'
     | '/trainers/'
     | '/account/mfa/setup'
+    | '/members/$memberId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/account-suspended'
@@ -521,7 +581,12 @@ export interface FileRouteTypes {
     | '/employees/invitations'
     | '/employees/requests'
     | '/members/$memberId'
+    | '/members/dashboard'
+    | '/members/duplicates'
+    | '/members/import'
     | '/members/new'
+    | '/members/settings'
+    | '/members/tags'
     | '/membership-plans/$planId'
     | '/membership-plans/new'
     | '/payments/$paymentId'
@@ -549,6 +614,7 @@ export interface FileRouteTypes {
     | '/subscriptions'
     | '/trainers'
     | '/account/mfa/setup'
+    | '/members/$memberId/edit'
   id:
     | '__root__'
     | '/_app'
@@ -571,7 +637,12 @@ export interface FileRouteTypes {
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
     | '/_app/members/$memberId'
+    | '/_app/members/dashboard'
+    | '/_app/members/duplicates'
+    | '/_app/members/import'
     | '/_app/members/new'
+    | '/_app/members/settings'
+    | '/_app/members/tags'
     | '/_app/membership-plans/$planId'
     | '/_app/membership-plans/new'
     | '/_app/payments/$paymentId'
@@ -599,6 +670,7 @@ export interface FileRouteTypes {
     | '/_app/subscriptions/'
     | '/_app/trainers/'
     | '/_app/account/mfa/setup'
+    | '/_app/members/$memberId_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -808,11 +880,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMembersMemberIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/members/dashboard': {
+      id: '/_app/members/dashboard'
+      path: '/members/dashboard'
+      fullPath: '/members/dashboard'
+      preLoaderRoute: typeof AppMembersDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/duplicates': {
+      id: '/_app/members/duplicates'
+      path: '/members/duplicates'
+      fullPath: '/members/duplicates'
+      preLoaderRoute: typeof AppMembersDuplicatesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/import': {
+      id: '/_app/members/import'
+      path: '/members/import'
+      fullPath: '/members/import'
+      preLoaderRoute: typeof AppMembersImportRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/members/new': {
       id: '/_app/members/new'
       path: '/members/new'
       fullPath: '/members/new'
       preLoaderRoute: typeof AppMembersNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/settings': {
+      id: '/_app/members/settings'
+      path: '/members/settings'
+      fullPath: '/members/settings'
+      preLoaderRoute: typeof AppMembersSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/members/tags': {
+      id: '/_app/members/tags'
+      path: '/members/tags'
+      fullPath: '/members/tags'
+      preLoaderRoute: typeof AppMembersTagsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/membership-plans/': {
@@ -955,6 +1062,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountMfaSetupRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/members/$memberId_/edit': {
+      id: '/_app/members/$memberId_/edit'
+      path: '/members/$memberId/edit'
+      fullPath: '/members/$memberId/edit'
+      preLoaderRoute: typeof AppMembersMemberIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -966,7 +1080,12 @@ interface AppRouteChildren {
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
   AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
+  AppMembersDashboardRoute: typeof AppMembersDashboardRoute
+  AppMembersDuplicatesRoute: typeof AppMembersDuplicatesRoute
+  AppMembersImportRoute: typeof AppMembersImportRoute
   AppMembersNewRoute: typeof AppMembersNewRoute
+  AppMembersSettingsRoute: typeof AppMembersSettingsRoute
+  AppMembersTagsRoute: typeof AppMembersTagsRoute
   AppMembershipPlansPlanIdRoute: typeof AppMembershipPlansPlanIdRoute
   AppMembershipPlansNewRoute: typeof AppMembershipPlansNewRoute
   AppPaymentsPaymentIdRoute: typeof AppPaymentsPaymentIdRoute
@@ -994,6 +1113,7 @@ interface AppRouteChildren {
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppTrainersIndexRoute: typeof AppTrainersIndexRoute
   AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
+  AppMembersMemberIdEditRoute: typeof AppMembersMemberIdEditRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1004,7 +1124,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
   AppMembersMemberIdRoute: AppMembersMemberIdRoute,
+  AppMembersDashboardRoute: AppMembersDashboardRoute,
+  AppMembersDuplicatesRoute: AppMembersDuplicatesRoute,
+  AppMembersImportRoute: AppMembersImportRoute,
   AppMembersNewRoute: AppMembersNewRoute,
+  AppMembersSettingsRoute: AppMembersSettingsRoute,
+  AppMembersTagsRoute: AppMembersTagsRoute,
   AppMembershipPlansPlanIdRoute: AppMembershipPlansPlanIdRoute,
   AppMembershipPlansNewRoute: AppMembershipPlansNewRoute,
   AppPaymentsPaymentIdRoute: AppPaymentsPaymentIdRoute,
@@ -1032,6 +1157,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppTrainersIndexRoute: AppTrainersIndexRoute,
   AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
+  AppMembersMemberIdEditRoute: AppMembersMemberIdEditRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

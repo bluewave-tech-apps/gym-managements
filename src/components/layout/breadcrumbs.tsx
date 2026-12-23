@@ -22,7 +22,7 @@ export function Breadcrumbs({ items }: { items?: BreadcrumbItem[] }) {
           const isLast = index === crumbs.length - 1;
           return (
             <Fragment key={`${crumb.label}-${index}`}>
-              {index > 0 ? <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+              {index > 0 ? <ChevronRight className="size-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" /> : null}
               <li className="flex items-center">
                 {crumb.to && !isLast ? (
                   <Link

@@ -60,7 +60,7 @@ export function DataTableColumnHeader<TData, TValue>({
     <Button
       variant="ghost"
       size="sm"
-      className="-ml-3 h-8 data-[state=open]:bg-accent"
+      className="-ms-3 h-8 data-[state=open]:bg-accent"
       onClick={() => column.toggleSorting(sorted === "asc")}
       aria-label={`Sort by ${title}`}
     >
@@ -189,7 +189,7 @@ export function DataTable<TData>({
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="ml-auto">
+              <Button variant="outline" size="sm" className="ms-auto">
                 <Settings2 className="size-4" aria-hidden="true" />
                 Columns
               </Button>
@@ -280,7 +280,7 @@ export function DataTable<TData>({
             onClick={() => table.previousPage()}
             disabled={!canPrevious || isLoading}
           >
-            <ChevronLeft className="size-4" aria-hidden="true" />
+            <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
             Previous
           </Button>
           <Button
@@ -290,7 +290,7 @@ export function DataTable<TData>({
             disabled={!canNext || isLoading}
           >
             Next
-            <ChevronRight className="size-4" aria-hidden="true" />
+            <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
         </div>
       </div>

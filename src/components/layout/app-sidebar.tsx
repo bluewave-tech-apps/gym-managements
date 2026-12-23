@@ -34,10 +34,11 @@ function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
     </Link>
   );
 
+  const { dir } = useI18n();
   return collapsed ? (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{item.label}</TooltipContent>
+      <TooltipContent side={dir === "rtl" ? "left" : "right"}>{item.label}</TooltipContent>
     </Tooltip>
   ) : (
     link
@@ -52,7 +53,12 @@ const IMPLEMENTED_ROUTES = new Set([
   "/employees/invitations",
   "/employees/requests",
   "/members",
+  "/members/dashboard",
   "/members/new",
+  "/members/duplicates",
+  "/members/import",
+  "/members/tags",
+  "/members/settings",
   "/membership-plans",
   "/membership-plans/new",
   "/subscriptions",
@@ -147,7 +153,7 @@ function SidebarBody({ collapsed }: { collapsed: boolean }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="ml-auto hidden shrink-0 lg:inline-flex"
+              className="ms-auto hidden shrink-0 lg:inline-flex"
               onClick={() => setSidebarCollapsed(true)}
               aria-label="Collapse sidebar"
             >

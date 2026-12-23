@@ -33,7 +33,14 @@ export type SecurityEventType =
   | "forged_qr_attempt"
   | "access_override_used"
   | "payment_tamper_attempt"
-  | "discount_threshold_exceeded";
+  | "discount_threshold_exceeded"
+  | "medical_profile_viewed"
+  | "medical_profile_updated"
+  | "member_duplicate_overridden"
+  | "member_merged"
+  | "member_exported"
+  | "member_imported"
+  | "member_document_downloaded";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 
