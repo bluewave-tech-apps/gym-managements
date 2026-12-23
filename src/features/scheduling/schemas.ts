@@ -41,7 +41,17 @@ export const monthlyPatternSchema = z
     mode: z.enum(["day_of_month", "nth_weekday"]),
     dayOfMonth: z.number().int().min(1).max(31).optional(),
     weekPosition: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)]).optional(),
-    weekday: z.number().int().min(0).max(6).optional(),
+    weekday: z
+      .union([
+        z.literal(0),
+        z.literal(1),
+        z.literal(2),
+        z.literal(3),
+        z.literal(4),
+        z.literal(5),
+        z.literal(6),
+      ])
+      .optional(),
   })
   .strict();
 

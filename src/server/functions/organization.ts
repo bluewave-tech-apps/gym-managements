@@ -18,7 +18,7 @@ import {
 } from "@/features/organization/schemas";
 import { branchClosureSchema } from "@/features/scheduling/schemas";
 import { dateToIsoDate, dbTimeToHm } from "@/server/scheduling/timezone";
-import type { PaginatedResult } from "@/types/api";
+import type { JsonObject, PaginatedResult } from "@/types/api";
 
 export const getOrganizationDetailsFn = createServerFn({ method: "GET" })
   .validator((input: unknown) =>
@@ -261,7 +261,7 @@ export interface BranchRow {
   email: string | null;
   address: string | null;
   timezone: string;
-  operatingHours: Record<string, unknown>;
+  operatingHours: JsonObject;
   status: string;
   createdAt: string;
 }
@@ -309,7 +309,7 @@ export const listBranchesFn = createServerFn({ method: "GET" })
         email: b.email,
         address: b.address,
         timezone: b.timezone,
-        operatingHours: (b.operating_hours ?? {}) as Record<string, unknown>,
+        operatingHours: (b.operating_hours ?? {}) as JsonObject,
         status: b.status,
         createdAt: b.created_at.toISOString(),
       })),

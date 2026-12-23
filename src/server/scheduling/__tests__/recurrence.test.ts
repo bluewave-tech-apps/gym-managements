@@ -21,7 +21,7 @@ describe("recurrence & DST-safe timezone engine", () => {
     expect(out).toHaveLength(1);
     expect(out[0]?.occurrenceDate).toBe("2026-05-10");
     expect(out[0]?.occurrenceKey).toBe("2026-05-10T18:00");
-    expect(out[0]?.endsAt.getTime() - out[0]!.startsAt.getTime()).toBe(60 * 60_000);
+    expect(out[0]!.endsAt.getTime() - out[0]!.startsAt.getTime()).toBe(60 * 60_000);
   });
 
   it("expands weekly multi-weekday recurrence (Sun/Tue/Thu) with stable keys", () => {

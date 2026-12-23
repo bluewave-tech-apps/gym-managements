@@ -37,6 +37,7 @@ import {
   getSessionBookingSummary,
 } from "@/server/scheduling/booking-integration";
 import { queueSchedulingDomainEvent } from "@/server/scheduling/notifications";
+import { insertClassSession, insertClassSessionTrainer } from "@/server/scheduling/db-inserts";
 import {
   dateToIsoDate,
   getLocalPartsInTimezone,
@@ -575,45 +576,43 @@ export const createClassSessionFn = createServerFn({ method: "POST" })
           data.trainers.map((t) => t.trainerId),
         );
 
-        const s = await tx.class_sessions.create({
-          data: {
-            organization_id: orgId,
-            branch_id: data.branchId,
-            class_id: data.classId,
-            facility_id: data.facilityId ?? null,
-            area_id: data.areaId ?? null,
-            occurrence_date: new Date(`${data.sessionDate}T00:00:00Z`),
-            starts_at: startsAt,
-            ends_at: endsAt,
-            timezone: tz,
-            duration_minutes: data.durationMinutes,
-            capacity: data.capacity,
-            min_capacity: data.minCapacity,
-            session_type: data.sessionType,
-            replaced_session_id: data.replacedSessionId ?? null,
-            status: targetStatus,
-            booking_availability: bookingAvailability,
-            setup_buffer_minutes: settings.setupBufferMinutes,
-            cleanup_buffer_minutes: settings.cleanupBufferMinutes,
-            notes: data.notes ?? null,
-            created_by: session.userId,
-            updated_by: session.userId,
-          },
+        const s = await insertClassSession(tx, {
+          organizationId: orgId,
+          branchId: data.branchId,
+          classId: data.classId,
+          scheduleId: null,
+          occurrenceDate: data.sessionDate,
+          originalOccurrenceKey: null,
+          facilityId: data.facilityId ?? null,
+          areaId: data.areaId ?? null,
+          startsAt,
+          endsAt,
+          timezone: tz,
+          durationMinutes: data.durationMinutes,
+          capacity: data.capacity,
+          minCapacity: data.minCapacity,
+          sessionType: data.sessionType,
+          replacedSessionId: data.replacedSessionId ?? null,
+          status: targetStatus,
+          bookingAvailability,
+          setupBufferMinutes: settings.setupBufferMinutes,
+          cleanupBufferMinutes: settings.cleanupBufferMinutes,
+          notes: data.notes ?? null,
+          createdBy: session.userId,
+          updatedBy: session.userId,
         });
 
         for (const t of data.trainers) {
-          await tx.class_session_trainers.create({
-            data: {
-              organization_id: orgId,
-              session_id: s.id,
-              trainer_id: t.trainerId,
-              role: t.role,
-              starts_at: startsAt,
-              ends_at: endsAt,
-              session_status: targetStatus,
-              trainer_buffer_minutes: settings.trainerBufferMinutes,
-              assigned_by: session.userId,
-            },
+          await insertClassSessionTrainer(tx, {
+            organizationId: orgId,
+            sessionId: s.id,
+            trainerId: t.trainerId,
+            role: t.role,
+            startsAt,
+            endsAt,
+            sessionStatus: targetStatus,
+            trainerBufferMinutes: settings.trainerBufferMinutes,
+            assignedBy: session.userId,
           });
         }
 
@@ -811,18 +810,16 @@ export const updateClassSessionFn = createServerFn({ method: "POST" })
               where: { organization_id: orgId, session_id: t.id },
             });
             for (const tr of data.trainers) {
-              await tx.class_session_trainers.create({
-                data: {
-                  organization_id: orgId,
-                  session_id: t.id,
-                  trainer_id: tr.trainerId,
-                  role: tr.role,
-                  starts_at: nextStartsAt,
-                  ends_at: nextEndsAt,
-                  session_status: updated.status,
-                  trainer_buffer_minutes: settings.trainerBufferMinutes,
-                  assigned_by: session.userId,
-                },
+              await insertClassSessionTrainer(tx, {
+                organizationId: orgId,
+                sessionId: t.id,
+                trainerId: tr.trainerId,
+                role: tr.role,
+                startsAt: nextStartsAt,
+                endsAt: nextEndsAt,
+                sessionStatus: updated.status as SessionLifecycleStatus,
+                trainerBufferMinutes: settings.trainerBufferMinutes,
+                assignedBy: session.userId,
               });
             }
           }

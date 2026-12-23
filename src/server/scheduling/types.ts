@@ -1,3 +1,5 @@
+import type { JsonObject } from "@/types/api";
+
 export type RecurrenceType = "one_time" | "daily" | "weekly" | "monthly";
 export type RecurrenceEndCondition = "never" | "on_date" | "after_occurrences";
 export type SessionType = "one_time" | "recurring" | "manual" | "replacement";
@@ -55,7 +57,7 @@ export interface SchedulingConflict {
   conflictStartsAt: string | null;
   conflictEndsAt: string | null;
   conflictingSessionId: string | null;
-  metadata: Record<string, unknown>;
+  metadata: JsonObject;
 }
 
 export interface FieldChangeEntry {

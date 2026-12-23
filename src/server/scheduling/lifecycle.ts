@@ -47,7 +47,7 @@ export function canTransitionSeriesStatus(from: SeriesStatus, to: SeriesStatus):
 }
 
 export function assertValidSeriesTransition(from: SeriesStatus, to: SeriesStatus): void {
-  if (!canTransitionSeriesTransition(from, to)) {
+  if (!canTransitionSeriesStatus(from, to)) {
     throw new Error(`Invalid schedule series transition: ${from} -> ${to}`);
   }
 }

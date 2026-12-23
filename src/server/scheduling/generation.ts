@@ -15,6 +15,7 @@ import { dateToIsoDate, dbTimeToHm, todayIsoInTimezone } from "./timezone";
 import { resolveBookingAvailability } from "./lifecycle";
 import { recordScheduleChange } from "./audit";
 import { queueSchedulingDomainEvent } from "./notifications";
+import { insertClassSession, insertClassSessionTrainer } from "./db-inserts";
 import type {
   MonthlyPattern,
   RecurrenceEndCondition,
@@ -257,45 +258,41 @@ export async function generateSessionsForSeries(
             bookingCloseMinutesBefore: bookingCloseMin,
           });
 
-          const createdSession = await tx.class_sessions.create({
-            data: {
-              organization_id: params.organizationId,
-              branch_id: series.branch_id,
-              class_id: series.class_id,
-              schedule_id: series.id,
-              occurrence_date: new Date(`${occ.occurrenceDate}T00:00:00Z`),
-              original_occurrence_key: occ.occurrenceKey,
-              facility_id: series.facility_id,
-              area_id: series.area_id,
-              starts_at: occ.startsAt,
-              ends_at: occ.endsAt,
-              timezone: occ.timezone,
-              duration_minutes: occ.durationMinutes,
-              capacity: series.default_capacity,
-              min_capacity: cls.minCapacity,
-              session_type: series.recurrence_type === "one_time" ? "one_time" : "recurring",
-              status: targetStatus,
-              booking_availability: bookingAvailability,
-              setup_buffer_minutes: settings.setupBufferMinutes,
-              cleanup_buffer_minutes: settings.cleanupBufferMinutes,
-              created_by: params.actorUserId,
-              updated_by: params.actorUserId,
-            },
+          const createdSession = await insertClassSession(tx, {
+            organizationId: params.organizationId,
+            branchId: series.branch_id,
+            classId: series.class_id,
+            scheduleId: series.id,
+            occurrenceDate: occ.occurrenceDate,
+            originalOccurrenceKey: occ.occurrenceKey,
+            facilityId: series.facility_id,
+            areaId: series.area_id,
+            startsAt: occ.startsAt,
+            endsAt: occ.endsAt,
+            timezone: occ.timezone,
+            durationMinutes: occ.durationMinutes,
+            capacity: series.default_capacity,
+            minCapacity: cls.minCapacity,
+            sessionType: series.recurrence_type === "one_time" ? "one_time" : "recurring",
+            status: targetStatus,
+            bookingAvailability,
+            setupBufferMinutes: settings.setupBufferMinutes,
+            cleanupBufferMinutes: settings.cleanupBufferMinutes,
+            createdBy: params.actorUserId,
+            updatedBy: params.actorUserId,
           });
 
           for (const t of series.class_schedule_trainers) {
-            await tx.class_session_trainers.create({
-              data: {
-                organization_id: params.organizationId,
-                session_id: createdSession.id,
-                trainer_id: t.trainer_id,
-                role: t.is_primary ? "lead" : t.role,
-                starts_at: occ.startsAt,
-                ends_at: occ.endsAt,
-                session_status: targetStatus,
-                trainer_buffer_minutes: settings.trainerBufferMinutes,
-                assigned_by: params.actorUserId,
-              },
+            await insertClassSessionTrainer(tx, {
+              organizationId: params.organizationId,
+              sessionId: createdSession.id,
+              trainerId: t.trainer_id,
+              role: (t.is_primary ? "lead" : t.role) as TrainerAssignmentRole,
+              startsAt: occ.startsAt,
+              endsAt: occ.endsAt,
+              sessionStatus: targetStatus,
+              trainerBufferMinutes: settings.trainerBufferMinutes,
+              assignedBy: params.actorUserId,
             });
           }
 
