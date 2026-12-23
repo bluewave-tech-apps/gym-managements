@@ -38,10 +38,18 @@ import { Route as AppAuditPermissionsRouteImport } from './routes/_app/audit/per
 import { Route as AppBranchesIndexRouteImport } from './routes/_app/branches/index'
 import { Route as AppCashReconciliationRouteImport } from './routes/_app/cash/reconciliation'
 import { Route as AppCashRegistersRouteImport } from './routes/_app/cash/registers'
+import { Route as AppClassesIndexRouteImport } from './routes/_app/classes/index'
+import { Route as AppClassesClassIdRouteImport } from './routes/_app/classes/$classId'
+import { Route as AppClassesNewRouteImport } from './routes/_app/classes/new'
 import { Route as AppDiscountsIndexRouteImport } from './routes/_app/discounts/index'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees/index'
 import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/employees/invitations'
 import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
+import { Route as AppFacilitiesIndexRouteImport } from './routes/_app/facilities/index'
+import { Route as AppFacilitiesFacilityIdRouteImport } from './routes/_app/facilities/$facilityId'
+import { Route as AppFacilitiesEquipmentRouteImport } from './routes/_app/facilities/equipment'
+import { Route as AppFacilitiesMaintenanceRouteImport } from './routes/_app/facilities/maintenance'
+import { Route as AppFacilitiesNewRouteImport } from './routes/_app/facilities/new'
 import { Route as AppInvoicesIndexRouteImport } from './routes/_app/invoices/index'
 import { Route as AppInvoicesInvoiceIdRouteImport } from './routes/_app/invoices/$invoiceId'
 import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index'
@@ -72,6 +80,17 @@ import { Route as AppRefundsIndexRouteImport } from './routes/_app/refunds/index
 import { Route as AppRefundsApprovalsRouteImport } from './routes/_app/refunds/approvals'
 import { Route as AppReportsFinancialRouteImport } from './routes/_app/reports/financial'
 import { Route as AppReportsMembershipsRouteImport } from './routes/_app/reports/memberships'
+import { Route as AppSchedulingIndexRouteImport } from './routes/_app/scheduling/index'
+import { Route as AppSchedulingSessionIdRouteImport } from './routes/_app/scheduling/$sessionId'
+import { Route as AppSchedulingConflictsRouteImport } from './routes/_app/scheduling/conflicts'
+import { Route as AppSchedulingDashboardRouteImport } from './routes/_app/scheduling/dashboard'
+import { Route as AppSchedulingExceptionsRouteImport } from './routes/_app/scheduling/exceptions'
+import { Route as AppSchedulingFacilitiesRouteImport } from './routes/_app/scheduling/facilities'
+import { Route as AppSchedulingHistoryRouteImport } from './routes/_app/scheduling/history'
+import { Route as AppSchedulingListRouteImport } from './routes/_app/scheduling/list'
+import { Route as AppSchedulingNewRouteImport } from './routes/_app/scheduling/new'
+import { Route as AppSchedulingSettingsRouteImport } from './routes/_app/scheduling/settings'
+import { Route as AppSchedulingTrainersRouteImport } from './routes/_app/scheduling/trainers'
 import { Route as AppSecurityEventsRouteImport } from './routes/_app/security/events'
 import { Route as AppSecuritySuspiciousRouteImport } from './routes/_app/security/suspicious'
 import { Route as AppSettingsFinancialRouteImport } from './routes/_app/settings/financial'
@@ -82,6 +101,11 @@ import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_ap
 import { Route as AppSubscriptionsDashboardRouteImport } from './routes/_app/subscriptions/dashboard'
 import { Route as AppSubscriptionsNewRouteImport } from './routes/_app/subscriptions/new'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
+import { Route as AppTrainersTrainerIdRouteImport } from './routes/_app/trainers/$trainerId'
+import { Route as AppTrainersNewRouteImport } from './routes/_app/trainers/new'
+import { Route as AppTrainingProgramsIndexRouteImport } from './routes/_app/training-programs/index'
+import { Route as AppTrainingProgramsProgramIdRouteImport } from './routes/_app/training-programs/$programId'
+import { Route as AppTrainingProgramsNewRouteImport } from './routes/_app/training-programs/new'
 import { Route as ApiAttendanceIndexRouteImport } from './routes/api/attendance/index'
 import { Route as ApiAttendanceIdRouteImport } from './routes/api/attendance/$id'
 import { Route as ApiAttendanceCheckInRouteImport } from './routes/api/attendance/check-in'
@@ -92,6 +116,9 @@ import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mf
 import { Route as AppCashShiftsIndexRouteImport } from './routes/_app/cash/shifts/index'
 import { Route as AppCashShiftsShiftIdRouteImport } from './routes/_app/cash/shifts/$shiftId'
 import { Route as AppMembersMemberIdEditRouteImport } from './routes/_app/members/$memberId_.edit'
+import { Route as AppSchedulingSessionIdEditRouteImport } from './routes/_app/scheduling/$sessionId_.edit'
+import { Route as AppSchedulingSeriesIndexRouteImport } from './routes/_app/scheduling/series/index'
+import { Route as AppSchedulingSeriesSeriesIdRouteImport } from './routes/_app/scheduling/series/$seriesId'
 import { Route as AppSubscriptionsCancellationsIndexRouteImport } from './routes/_app/subscriptions/cancellations/index'
 import { Route as AppSubscriptionsCancellationsRequestIdRouteImport } from './routes/_app/subscriptions/cancellations/$requestId'
 import { Route as AppSubscriptionsFreezesIndexRouteImport } from './routes/_app/subscriptions/freezes/index'
@@ -251,6 +278,21 @@ const AppCashRegistersRoute = AppCashRegistersRouteImport.update({
   path: '/cash/registers',
   getParentRoute: () => AppRoute,
 } as any)
+const AppClassesIndexRoute = AppClassesIndexRouteImport.update({
+  id: '/classes/',
+  path: '/classes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClassesClassIdRoute = AppClassesClassIdRouteImport.update({
+  id: '/classes/$classId',
+  path: '/classes/$classId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppClassesNewRoute = AppClassesNewRouteImport.update({
+  id: '/classes/new',
+  path: '/classes/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDiscountsIndexRoute = AppDiscountsIndexRouteImport.update({
   id: '/discounts/',
   path: '/discounts/',
@@ -269,6 +311,32 @@ const AppEmployeesInvitationsRoute = AppEmployeesInvitationsRouteImport.update({
 const AppEmployeesRequestsRoute = AppEmployeesRequestsRouteImport.update({
   id: '/employees/requests',
   path: '/employees/requests',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFacilitiesIndexRoute = AppFacilitiesIndexRouteImport.update({
+  id: '/facilities/',
+  path: '/facilities/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFacilitiesFacilityIdRoute = AppFacilitiesFacilityIdRouteImport.update({
+  id: '/facilities/$facilityId',
+  path: '/facilities/$facilityId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFacilitiesEquipmentRoute = AppFacilitiesEquipmentRouteImport.update({
+  id: '/facilities/equipment',
+  path: '/facilities/equipment',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFacilitiesMaintenanceRoute =
+  AppFacilitiesMaintenanceRouteImport.update({
+    id: '/facilities/maintenance',
+    path: '/facilities/maintenance',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppFacilitiesNewRoute = AppFacilitiesNewRouteImport.update({
+  id: '/facilities/new',
+  path: '/facilities/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInvoicesIndexRoute = AppInvoicesIndexRouteImport.update({
@@ -423,6 +491,61 @@ const AppReportsMembershipsRoute = AppReportsMembershipsRouteImport.update({
   path: '/reports/memberships',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSchedulingIndexRoute = AppSchedulingIndexRouteImport.update({
+  id: '/scheduling/',
+  path: '/scheduling/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingSessionIdRoute = AppSchedulingSessionIdRouteImport.update({
+  id: '/scheduling/$sessionId',
+  path: '/scheduling/$sessionId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingConflictsRoute = AppSchedulingConflictsRouteImport.update({
+  id: '/scheduling/conflicts',
+  path: '/scheduling/conflicts',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingDashboardRoute = AppSchedulingDashboardRouteImport.update({
+  id: '/scheduling/dashboard',
+  path: '/scheduling/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingExceptionsRoute = AppSchedulingExceptionsRouteImport.update({
+  id: '/scheduling/exceptions',
+  path: '/scheduling/exceptions',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingFacilitiesRoute = AppSchedulingFacilitiesRouteImport.update({
+  id: '/scheduling/facilities',
+  path: '/scheduling/facilities',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingHistoryRoute = AppSchedulingHistoryRouteImport.update({
+  id: '/scheduling/history',
+  path: '/scheduling/history',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingListRoute = AppSchedulingListRouteImport.update({
+  id: '/scheduling/list',
+  path: '/scheduling/list',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingNewRoute = AppSchedulingNewRouteImport.update({
+  id: '/scheduling/new',
+  path: '/scheduling/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingSettingsRoute = AppSchedulingSettingsRouteImport.update({
+  id: '/scheduling/settings',
+  path: '/scheduling/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulingTrainersRoute = AppSchedulingTrainersRouteImport.update({
+  id: '/scheduling/trainers',
+  path: '/scheduling/trainers',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSecurityEventsRoute = AppSecurityEventsRouteImport.update({
   id: '/security/events',
   path: '/security/events',
@@ -476,6 +599,33 @@ const AppTrainersIndexRoute = AppTrainersIndexRouteImport.update({
   path: '/trainers/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTrainersTrainerIdRoute = AppTrainersTrainerIdRouteImport.update({
+  id: '/trainers/$trainerId',
+  path: '/trainers/$trainerId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTrainersNewRoute = AppTrainersNewRouteImport.update({
+  id: '/trainers/new',
+  path: '/trainers/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTrainingProgramsIndexRoute =
+  AppTrainingProgramsIndexRouteImport.update({
+    id: '/training-programs/',
+    path: '/training-programs/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppTrainingProgramsProgramIdRoute =
+  AppTrainingProgramsProgramIdRouteImport.update({
+    id: '/training-programs/$programId',
+    path: '/training-programs/$programId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppTrainingProgramsNewRoute = AppTrainingProgramsNewRouteImport.update({
+  id: '/training-programs/new',
+  path: '/training-programs/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiAttendanceIndexRoute = ApiAttendanceIndexRouteImport.update({
   id: '/api/attendance/',
   path: '/api/attendance/',
@@ -526,6 +676,24 @@ const AppMembersMemberIdEditRoute = AppMembersMemberIdEditRouteImport.update({
   path: '/members/$memberId/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSchedulingSessionIdEditRoute =
+  AppSchedulingSessionIdEditRouteImport.update({
+    id: '/scheduling/$sessionId_/edit',
+    path: '/scheduling/$sessionId/edit',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSchedulingSeriesIndexRoute =
+  AppSchedulingSeriesIndexRouteImport.update({
+    id: '/scheduling/series/',
+    path: '/scheduling/series/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSchedulingSeriesSeriesIdRoute =
+  AppSchedulingSeriesSeriesIdRouteImport.update({
+    id: '/scheduling/series/$seriesId',
+    path: '/scheduling/series/$seriesId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSubscriptionsCancellationsIndexRoute =
   AppSubscriptionsCancellationsIndexRouteImport.update({
     id: '/subscriptions/cancellations/',
@@ -620,8 +788,14 @@ export interface FileRoutesByFullPath {
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/cash/reconciliation': typeof AppCashReconciliationRoute
   '/cash/registers': typeof AppCashRegistersRoute
+  '/classes/$classId': typeof AppClassesClassIdRoute
+  '/classes/new': typeof AppClassesNewRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/facilities/$facilityId': typeof AppFacilitiesFacilityIdRoute
+  '/facilities/equipment': typeof AppFacilitiesEquipmentRoute
+  '/facilities/maintenance': typeof AppFacilitiesMaintenanceRoute
+  '/facilities/new': typeof AppFacilitiesNewRoute
   '/invoices/$invoiceId': typeof AppInvoicesInvoiceIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/members/dashboard': typeof AppMembersDashboardRoute
@@ -645,6 +819,16 @@ export interface FileRoutesByFullPath {
   '/refunds/approvals': typeof AppRefundsApprovalsRoute
   '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/memberships': typeof AppReportsMembershipsRoute
+  '/scheduling/$sessionId': typeof AppSchedulingSessionIdRoute
+  '/scheduling/conflicts': typeof AppSchedulingConflictsRoute
+  '/scheduling/dashboard': typeof AppSchedulingDashboardRoute
+  '/scheduling/exceptions': typeof AppSchedulingExceptionsRoute
+  '/scheduling/facilities': typeof AppSchedulingFacilitiesRoute
+  '/scheduling/history': typeof AppSchedulingHistoryRoute
+  '/scheduling/list': typeof AppSchedulingListRoute
+  '/scheduling/new': typeof AppSchedulingNewRoute
+  '/scheduling/settings': typeof AppSchedulingSettingsRoute
+  '/scheduling/trainers': typeof AppSchedulingTrainersRoute
   '/security/events': typeof AppSecurityEventsRoute
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/settings/financial': typeof AppSettingsFinancialRoute
@@ -653,6 +837,10 @@ export interface FileRoutesByFullPath {
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/trainers/$trainerId': typeof AppTrainersTrainerIdRoute
+  '/trainers/new': typeof AppTrainersNewRoute
+  '/training-programs/$programId': typeof AppTrainingProgramsProgramIdRoute
+  '/training-programs/new': typeof AppTrainingProgramsNewRoute
   '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
   '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
@@ -663,8 +851,10 @@ export interface FileRoutesByFullPath {
   '/attendance/': typeof AppAttendanceIndexRoute
   '/audit/': typeof AppAuditIndexRoute
   '/branches/': typeof AppBranchesIndexRoute
+  '/classes/': typeof AppClassesIndexRoute
   '/discounts/': typeof AppDiscountsIndexRoute
   '/employees/': typeof AppEmployeesIndexRoute
+  '/facilities/': typeof AppFacilitiesIndexRoute
   '/invoices/': typeof AppInvoicesIndexRoute
   '/members/': typeof AppMembersIndexRoute
   '/membership-plans/': typeof AppMembershipPlansIndexRoute
@@ -672,12 +862,16 @@ export interface FileRoutesByFullPath {
   '/payments/': typeof AppPaymentsIndexRoute
   '/receipts/': typeof AppReceiptsIndexRoute
   '/refunds/': typeof AppRefundsIndexRoute
+  '/scheduling/': typeof AppSchedulingIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/trainers/': typeof AppTrainersIndexRoute
+  '/training-programs/': typeof AppTrainingProgramsIndexRoute
   '/api/attendance/': typeof ApiAttendanceIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
+  '/scheduling/$sessionId/edit': typeof AppSchedulingSessionIdEditRoute
+  '/scheduling/series/$seriesId': typeof AppSchedulingSeriesSeriesIdRoute
   '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
   '/api/attendance/$id/cancel': typeof ApiAttendanceIdCancelRoute
@@ -687,6 +881,7 @@ export interface FileRoutesByFullPath {
   '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
   '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
   '/cash/shifts/': typeof AppCashShiftsIndexRoute
+  '/scheduling/series/': typeof AppSchedulingSeriesIndexRoute
   '/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
   '/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
@@ -716,8 +911,14 @@ export interface FileRoutesByTo {
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/cash/reconciliation': typeof AppCashReconciliationRoute
   '/cash/registers': typeof AppCashRegistersRoute
+  '/classes/$classId': typeof AppClassesClassIdRoute
+  '/classes/new': typeof AppClassesNewRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/facilities/$facilityId': typeof AppFacilitiesFacilityIdRoute
+  '/facilities/equipment': typeof AppFacilitiesEquipmentRoute
+  '/facilities/maintenance': typeof AppFacilitiesMaintenanceRoute
+  '/facilities/new': typeof AppFacilitiesNewRoute
   '/invoices/$invoiceId': typeof AppInvoicesInvoiceIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/members/dashboard': typeof AppMembersDashboardRoute
@@ -741,6 +942,16 @@ export interface FileRoutesByTo {
   '/refunds/approvals': typeof AppRefundsApprovalsRoute
   '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/memberships': typeof AppReportsMembershipsRoute
+  '/scheduling/$sessionId': typeof AppSchedulingSessionIdRoute
+  '/scheduling/conflicts': typeof AppSchedulingConflictsRoute
+  '/scheduling/dashboard': typeof AppSchedulingDashboardRoute
+  '/scheduling/exceptions': typeof AppSchedulingExceptionsRoute
+  '/scheduling/facilities': typeof AppSchedulingFacilitiesRoute
+  '/scheduling/history': typeof AppSchedulingHistoryRoute
+  '/scheduling/list': typeof AppSchedulingListRoute
+  '/scheduling/new': typeof AppSchedulingNewRoute
+  '/scheduling/settings': typeof AppSchedulingSettingsRoute
+  '/scheduling/trainers': typeof AppSchedulingTrainersRoute
   '/security/events': typeof AppSecurityEventsRoute
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/settings/financial': typeof AppSettingsFinancialRoute
@@ -749,6 +960,10 @@ export interface FileRoutesByTo {
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/trainers/$trainerId': typeof AppTrainersTrainerIdRoute
+  '/trainers/new': typeof AppTrainersNewRoute
+  '/training-programs/$programId': typeof AppTrainingProgramsProgramIdRoute
+  '/training-programs/new': typeof AppTrainingProgramsNewRoute
   '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
   '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
@@ -759,8 +974,10 @@ export interface FileRoutesByTo {
   '/attendance': typeof AppAttendanceIndexRoute
   '/audit': typeof AppAuditIndexRoute
   '/branches': typeof AppBranchesIndexRoute
+  '/classes': typeof AppClassesIndexRoute
   '/discounts': typeof AppDiscountsIndexRoute
   '/employees': typeof AppEmployeesIndexRoute
+  '/facilities': typeof AppFacilitiesIndexRoute
   '/invoices': typeof AppInvoicesIndexRoute
   '/members': typeof AppMembersIndexRoute
   '/membership-plans': typeof AppMembershipPlansIndexRoute
@@ -768,12 +985,16 @@ export interface FileRoutesByTo {
   '/payments': typeof AppPaymentsIndexRoute
   '/receipts': typeof AppReceiptsIndexRoute
   '/refunds': typeof AppRefundsIndexRoute
+  '/scheduling': typeof AppSchedulingIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/trainers': typeof AppTrainersIndexRoute
+  '/training-programs': typeof AppTrainingProgramsIndexRoute
   '/api/attendance': typeof ApiAttendanceIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
+  '/scheduling/$sessionId/edit': typeof AppSchedulingSessionIdEditRoute
+  '/scheduling/series/$seriesId': typeof AppSchedulingSeriesSeriesIdRoute
   '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
   '/api/attendance/$id/cancel': typeof ApiAttendanceIdCancelRoute
@@ -783,6 +1004,7 @@ export interface FileRoutesByTo {
   '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
   '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
   '/cash/shifts': typeof AppCashShiftsIndexRoute
+  '/scheduling/series': typeof AppSchedulingSeriesIndexRoute
   '/subscriptions/cancellations': typeof AppSubscriptionsCancellationsIndexRoute
   '/subscriptions/freezes': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes': typeof AppSubscriptionsGuestPassesIndexRoute
@@ -814,8 +1036,14 @@ export interface FileRoutesById {
   '/_app/audit/permissions': typeof AppAuditPermissionsRoute
   '/_app/cash/reconciliation': typeof AppCashReconciliationRoute
   '/_app/cash/registers': typeof AppCashRegistersRoute
+  '/_app/classes/$classId': typeof AppClassesClassIdRoute
+  '/_app/classes/new': typeof AppClassesNewRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
+  '/_app/facilities/$facilityId': typeof AppFacilitiesFacilityIdRoute
+  '/_app/facilities/equipment': typeof AppFacilitiesEquipmentRoute
+  '/_app/facilities/maintenance': typeof AppFacilitiesMaintenanceRoute
+  '/_app/facilities/new': typeof AppFacilitiesNewRoute
   '/_app/invoices/$invoiceId': typeof AppInvoicesInvoiceIdRoute
   '/_app/members/$memberId': typeof AppMembersMemberIdRoute
   '/_app/members/dashboard': typeof AppMembersDashboardRoute
@@ -839,6 +1067,16 @@ export interface FileRoutesById {
   '/_app/refunds/approvals': typeof AppRefundsApprovalsRoute
   '/_app/reports/financial': typeof AppReportsFinancialRoute
   '/_app/reports/memberships': typeof AppReportsMembershipsRoute
+  '/_app/scheduling/$sessionId': typeof AppSchedulingSessionIdRoute
+  '/_app/scheduling/conflicts': typeof AppSchedulingConflictsRoute
+  '/_app/scheduling/dashboard': typeof AppSchedulingDashboardRoute
+  '/_app/scheduling/exceptions': typeof AppSchedulingExceptionsRoute
+  '/_app/scheduling/facilities': typeof AppSchedulingFacilitiesRoute
+  '/_app/scheduling/history': typeof AppSchedulingHistoryRoute
+  '/_app/scheduling/list': typeof AppSchedulingListRoute
+  '/_app/scheduling/new': typeof AppSchedulingNewRoute
+  '/_app/scheduling/settings': typeof AppSchedulingSettingsRoute
+  '/_app/scheduling/trainers': typeof AppSchedulingTrainersRoute
   '/_app/security/events': typeof AppSecurityEventsRoute
   '/_app/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/_app/settings/financial': typeof AppSettingsFinancialRoute
@@ -847,6 +1085,10 @@ export interface FileRoutesById {
   '/_app/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/_app/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/_app/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/_app/trainers/$trainerId': typeof AppTrainersTrainerIdRoute
+  '/_app/trainers/new': typeof AppTrainersNewRoute
+  '/_app/training-programs/$programId': typeof AppTrainingProgramsProgramIdRoute
+  '/_app/training-programs/new': typeof AppTrainingProgramsNewRoute
   '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
   '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
@@ -857,8 +1099,10 @@ export interface FileRoutesById {
   '/_app/attendance/': typeof AppAttendanceIndexRoute
   '/_app/audit/': typeof AppAuditIndexRoute
   '/_app/branches/': typeof AppBranchesIndexRoute
+  '/_app/classes/': typeof AppClassesIndexRoute
   '/_app/discounts/': typeof AppDiscountsIndexRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
+  '/_app/facilities/': typeof AppFacilitiesIndexRoute
   '/_app/invoices/': typeof AppInvoicesIndexRoute
   '/_app/members/': typeof AppMembersIndexRoute
   '/_app/membership-plans/': typeof AppMembershipPlansIndexRoute
@@ -866,12 +1110,16 @@ export interface FileRoutesById {
   '/_app/payments/': typeof AppPaymentsIndexRoute
   '/_app/receipts/': typeof AppReceiptsIndexRoute
   '/_app/refunds/': typeof AppRefundsIndexRoute
+  '/_app/scheduling/': typeof AppSchedulingIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/trainers/': typeof AppTrainersIndexRoute
+  '/_app/training-programs/': typeof AppTrainingProgramsIndexRoute
   '/api/attendance/': typeof ApiAttendanceIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/_app/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/_app/members/$memberId_/edit': typeof AppMembersMemberIdEditRoute
+  '/_app/scheduling/$sessionId_/edit': typeof AppSchedulingSessionIdEditRoute
+  '/_app/scheduling/series/$seriesId': typeof AppSchedulingSeriesSeriesIdRoute
   '/_app/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/_app/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
   '/api/attendance/$id/cancel': typeof ApiAttendanceIdCancelRoute
@@ -881,6 +1129,7 @@ export interface FileRoutesById {
   '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
   '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
   '/_app/cash/shifts/': typeof AppCashShiftsIndexRoute
+  '/_app/scheduling/series/': typeof AppSchedulingSeriesIndexRoute
   '/_app/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
   '/_app/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/_app/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
@@ -912,8 +1161,14 @@ export interface FileRouteTypes {
     | '/audit/permissions'
     | '/cash/reconciliation'
     | '/cash/registers'
+    | '/classes/$classId'
+    | '/classes/new'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/facilities/$facilityId'
+    | '/facilities/equipment'
+    | '/facilities/maintenance'
+    | '/facilities/new'
     | '/invoices/$invoiceId'
     | '/members/$memberId'
     | '/members/dashboard'
@@ -937,6 +1192,16 @@ export interface FileRouteTypes {
     | '/refunds/approvals'
     | '/reports/financial'
     | '/reports/memberships'
+    | '/scheduling/$sessionId'
+    | '/scheduling/conflicts'
+    | '/scheduling/dashboard'
+    | '/scheduling/exceptions'
+    | '/scheduling/facilities'
+    | '/scheduling/history'
+    | '/scheduling/list'
+    | '/scheduling/new'
+    | '/scheduling/settings'
+    | '/scheduling/trainers'
     | '/security/events'
     | '/security/suspicious'
     | '/settings/financial'
@@ -945,6 +1210,10 @@ export interface FileRouteTypes {
     | '/subscriptions/$subscriptionId'
     | '/subscriptions/dashboard'
     | '/subscriptions/new'
+    | '/trainers/$trainerId'
+    | '/trainers/new'
+    | '/training-programs/$programId'
+    | '/training-programs/new'
     | '/api/attendance/$id'
     | '/api/attendance/check-in'
     | '/api/attendance/check-out'
@@ -955,8 +1224,10 @@ export interface FileRouteTypes {
     | '/attendance/'
     | '/audit/'
     | '/branches/'
+    | '/classes/'
     | '/discounts/'
     | '/employees/'
+    | '/facilities/'
     | '/invoices/'
     | '/members/'
     | '/membership-plans/'
@@ -964,12 +1235,16 @@ export interface FileRouteTypes {
     | '/payments/'
     | '/receipts/'
     | '/refunds/'
+    | '/scheduling/'
     | '/subscriptions/'
     | '/trainers/'
+    | '/training-programs/'
     | '/api/attendance/'
     | '/account/mfa/setup'
     | '/cash/shifts/$shiftId'
     | '/members/$memberId/edit'
+    | '/scheduling/$sessionId/edit'
+    | '/scheduling/series/$seriesId'
     | '/subscriptions/cancellations/$requestId'
     | '/subscriptions/freezes/$freezeId'
     | '/api/attendance/$id/cancel'
@@ -979,6 +1254,7 @@ export interface FileRouteTypes {
     | '/api/qr-credentials/$id/regenerate'
     | '/api/qr-credentials/$id/revoke'
     | '/cash/shifts/'
+    | '/scheduling/series/'
     | '/subscriptions/cancellations/'
     | '/subscriptions/freezes/'
     | '/subscriptions/guest-passes/'
@@ -1008,8 +1284,14 @@ export interface FileRouteTypes {
     | '/audit/permissions'
     | '/cash/reconciliation'
     | '/cash/registers'
+    | '/classes/$classId'
+    | '/classes/new'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/facilities/$facilityId'
+    | '/facilities/equipment'
+    | '/facilities/maintenance'
+    | '/facilities/new'
     | '/invoices/$invoiceId'
     | '/members/$memberId'
     | '/members/dashboard'
@@ -1033,6 +1315,16 @@ export interface FileRouteTypes {
     | '/refunds/approvals'
     | '/reports/financial'
     | '/reports/memberships'
+    | '/scheduling/$sessionId'
+    | '/scheduling/conflicts'
+    | '/scheduling/dashboard'
+    | '/scheduling/exceptions'
+    | '/scheduling/facilities'
+    | '/scheduling/history'
+    | '/scheduling/list'
+    | '/scheduling/new'
+    | '/scheduling/settings'
+    | '/scheduling/trainers'
     | '/security/events'
     | '/security/suspicious'
     | '/settings/financial'
@@ -1041,6 +1333,10 @@ export interface FileRouteTypes {
     | '/subscriptions/$subscriptionId'
     | '/subscriptions/dashboard'
     | '/subscriptions/new'
+    | '/trainers/$trainerId'
+    | '/trainers/new'
+    | '/training-programs/$programId'
+    | '/training-programs/new'
     | '/api/attendance/$id'
     | '/api/attendance/check-in'
     | '/api/attendance/check-out'
@@ -1051,8 +1347,10 @@ export interface FileRouteTypes {
     | '/attendance'
     | '/audit'
     | '/branches'
+    | '/classes'
     | '/discounts'
     | '/employees'
+    | '/facilities'
     | '/invoices'
     | '/members'
     | '/membership-plans'
@@ -1060,12 +1358,16 @@ export interface FileRouteTypes {
     | '/payments'
     | '/receipts'
     | '/refunds'
+    | '/scheduling'
     | '/subscriptions'
     | '/trainers'
+    | '/training-programs'
     | '/api/attendance'
     | '/account/mfa/setup'
     | '/cash/shifts/$shiftId'
     | '/members/$memberId/edit'
+    | '/scheduling/$sessionId/edit'
+    | '/scheduling/series/$seriesId'
     | '/subscriptions/cancellations/$requestId'
     | '/subscriptions/freezes/$freezeId'
     | '/api/attendance/$id/cancel'
@@ -1075,6 +1377,7 @@ export interface FileRouteTypes {
     | '/api/qr-credentials/$id/regenerate'
     | '/api/qr-credentials/$id/revoke'
     | '/cash/shifts'
+    | '/scheduling/series'
     | '/subscriptions/cancellations'
     | '/subscriptions/freezes'
     | '/subscriptions/guest-passes'
@@ -1105,8 +1408,14 @@ export interface FileRouteTypes {
     | '/_app/audit/permissions'
     | '/_app/cash/reconciliation'
     | '/_app/cash/registers'
+    | '/_app/classes/$classId'
+    | '/_app/classes/new'
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
+    | '/_app/facilities/$facilityId'
+    | '/_app/facilities/equipment'
+    | '/_app/facilities/maintenance'
+    | '/_app/facilities/new'
     | '/_app/invoices/$invoiceId'
     | '/_app/members/$memberId'
     | '/_app/members/dashboard'
@@ -1130,6 +1439,16 @@ export interface FileRouteTypes {
     | '/_app/refunds/approvals'
     | '/_app/reports/financial'
     | '/_app/reports/memberships'
+    | '/_app/scheduling/$sessionId'
+    | '/_app/scheduling/conflicts'
+    | '/_app/scheduling/dashboard'
+    | '/_app/scheduling/exceptions'
+    | '/_app/scheduling/facilities'
+    | '/_app/scheduling/history'
+    | '/_app/scheduling/list'
+    | '/_app/scheduling/new'
+    | '/_app/scheduling/settings'
+    | '/_app/scheduling/trainers'
     | '/_app/security/events'
     | '/_app/security/suspicious'
     | '/_app/settings/financial'
@@ -1138,6 +1457,10 @@ export interface FileRouteTypes {
     | '/_app/subscriptions/$subscriptionId'
     | '/_app/subscriptions/dashboard'
     | '/_app/subscriptions/new'
+    | '/_app/trainers/$trainerId'
+    | '/_app/trainers/new'
+    | '/_app/training-programs/$programId'
+    | '/_app/training-programs/new'
     | '/api/attendance/$id'
     | '/api/attendance/check-in'
     | '/api/attendance/check-out'
@@ -1148,8 +1471,10 @@ export interface FileRouteTypes {
     | '/_app/attendance/'
     | '/_app/audit/'
     | '/_app/branches/'
+    | '/_app/classes/'
     | '/_app/discounts/'
     | '/_app/employees/'
+    | '/_app/facilities/'
     | '/_app/invoices/'
     | '/_app/members/'
     | '/_app/membership-plans/'
@@ -1157,12 +1482,16 @@ export interface FileRouteTypes {
     | '/_app/payments/'
     | '/_app/receipts/'
     | '/_app/refunds/'
+    | '/_app/scheduling/'
     | '/_app/subscriptions/'
     | '/_app/trainers/'
+    | '/_app/training-programs/'
     | '/api/attendance/'
     | '/_app/account/mfa/setup'
     | '/_app/cash/shifts/$shiftId'
     | '/_app/members/$memberId_/edit'
+    | '/_app/scheduling/$sessionId_/edit'
+    | '/_app/scheduling/series/$seriesId'
     | '/_app/subscriptions/cancellations/$requestId'
     | '/_app/subscriptions/freezes/$freezeId'
     | '/api/attendance/$id/cancel'
@@ -1172,6 +1501,7 @@ export interface FileRouteTypes {
     | '/api/qr-credentials/$id/regenerate'
     | '/api/qr-credentials/$id/revoke'
     | '/_app/cash/shifts/'
+    | '/_app/scheduling/series/'
     | '/_app/subscriptions/cancellations/'
     | '/_app/subscriptions/freezes/'
     | '/_app/subscriptions/guest-passes/'
@@ -1411,6 +1741,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCashRegistersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/classes/': {
+      id: '/_app/classes/'
+      path: '/classes'
+      fullPath: '/classes/'
+      preLoaderRoute: typeof AppClassesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/classes/$classId': {
+      id: '/_app/classes/$classId'
+      path: '/classes/$classId'
+      fullPath: '/classes/$classId'
+      preLoaderRoute: typeof AppClassesClassIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/classes/new': {
+      id: '/_app/classes/new'
+      path: '/classes/new'
+      fullPath: '/classes/new'
+      preLoaderRoute: typeof AppClassesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/discounts/': {
       id: '/_app/discounts/'
       path: '/discounts'
@@ -1437,6 +1788,41 @@ declare module '@tanstack/react-router' {
       path: '/employees/requests'
       fullPath: '/employees/requests'
       preLoaderRoute: typeof AppEmployeesRequestsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/facilities/': {
+      id: '/_app/facilities/'
+      path: '/facilities'
+      fullPath: '/facilities/'
+      preLoaderRoute: typeof AppFacilitiesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/facilities/$facilityId': {
+      id: '/_app/facilities/$facilityId'
+      path: '/facilities/$facilityId'
+      fullPath: '/facilities/$facilityId'
+      preLoaderRoute: typeof AppFacilitiesFacilityIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/facilities/equipment': {
+      id: '/_app/facilities/equipment'
+      path: '/facilities/equipment'
+      fullPath: '/facilities/equipment'
+      preLoaderRoute: typeof AppFacilitiesEquipmentRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/facilities/maintenance': {
+      id: '/_app/facilities/maintenance'
+      path: '/facilities/maintenance'
+      fullPath: '/facilities/maintenance'
+      preLoaderRoute: typeof AppFacilitiesMaintenanceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/facilities/new': {
+      id: '/_app/facilities/new'
+      path: '/facilities/new'
+      fullPath: '/facilities/new'
+      preLoaderRoute: typeof AppFacilitiesNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/invoices/': {
@@ -1649,6 +2035,83 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsMembershipsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/scheduling/': {
+      id: '/_app/scheduling/'
+      path: '/scheduling'
+      fullPath: '/scheduling/'
+      preLoaderRoute: typeof AppSchedulingIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/$sessionId': {
+      id: '/_app/scheduling/$sessionId'
+      path: '/scheduling/$sessionId'
+      fullPath: '/scheduling/$sessionId'
+      preLoaderRoute: typeof AppSchedulingSessionIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/conflicts': {
+      id: '/_app/scheduling/conflicts'
+      path: '/scheduling/conflicts'
+      fullPath: '/scheduling/conflicts'
+      preLoaderRoute: typeof AppSchedulingConflictsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/dashboard': {
+      id: '/_app/scheduling/dashboard'
+      path: '/scheduling/dashboard'
+      fullPath: '/scheduling/dashboard'
+      preLoaderRoute: typeof AppSchedulingDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/exceptions': {
+      id: '/_app/scheduling/exceptions'
+      path: '/scheduling/exceptions'
+      fullPath: '/scheduling/exceptions'
+      preLoaderRoute: typeof AppSchedulingExceptionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/facilities': {
+      id: '/_app/scheduling/facilities'
+      path: '/scheduling/facilities'
+      fullPath: '/scheduling/facilities'
+      preLoaderRoute: typeof AppSchedulingFacilitiesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/history': {
+      id: '/_app/scheduling/history'
+      path: '/scheduling/history'
+      fullPath: '/scheduling/history'
+      preLoaderRoute: typeof AppSchedulingHistoryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/list': {
+      id: '/_app/scheduling/list'
+      path: '/scheduling/list'
+      fullPath: '/scheduling/list'
+      preLoaderRoute: typeof AppSchedulingListRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/new': {
+      id: '/_app/scheduling/new'
+      path: '/scheduling/new'
+      fullPath: '/scheduling/new'
+      preLoaderRoute: typeof AppSchedulingNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/settings': {
+      id: '/_app/scheduling/settings'
+      path: '/scheduling/settings'
+      fullPath: '/scheduling/settings'
+      preLoaderRoute: typeof AppSchedulingSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/trainers': {
+      id: '/_app/scheduling/trainers'
+      path: '/scheduling/trainers'
+      fullPath: '/scheduling/trainers'
+      preLoaderRoute: typeof AppSchedulingTrainersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/security/events': {
       id: '/_app/security/events'
       path: '/security/events'
@@ -1719,6 +2182,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTrainersIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/trainers/$trainerId': {
+      id: '/_app/trainers/$trainerId'
+      path: '/trainers/$trainerId'
+      fullPath: '/trainers/$trainerId'
+      preLoaderRoute: typeof AppTrainersTrainerIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/trainers/new': {
+      id: '/_app/trainers/new'
+      path: '/trainers/new'
+      fullPath: '/trainers/new'
+      preLoaderRoute: typeof AppTrainersNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/training-programs/': {
+      id: '/_app/training-programs/'
+      path: '/training-programs'
+      fullPath: '/training-programs/'
+      preLoaderRoute: typeof AppTrainingProgramsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/training-programs/$programId': {
+      id: '/_app/training-programs/$programId'
+      path: '/training-programs/$programId'
+      fullPath: '/training-programs/$programId'
+      preLoaderRoute: typeof AppTrainingProgramsProgramIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/training-programs/new': {
+      id: '/_app/training-programs/new'
+      path: '/training-programs/new'
+      fullPath: '/training-programs/new'
+      preLoaderRoute: typeof AppTrainingProgramsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/attendance/': {
       id: '/api/attendance/'
       path: '/api/attendance'
@@ -1787,6 +2285,27 @@ declare module '@tanstack/react-router' {
       path: '/members/$memberId/edit'
       fullPath: '/members/$memberId/edit'
       preLoaderRoute: typeof AppMembersMemberIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/$sessionId_/edit': {
+      id: '/_app/scheduling/$sessionId_/edit'
+      path: '/scheduling/$sessionId/edit'
+      fullPath: '/scheduling/$sessionId/edit'
+      preLoaderRoute: typeof AppSchedulingSessionIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/series/': {
+      id: '/_app/scheduling/series/'
+      path: '/scheduling/series'
+      fullPath: '/scheduling/series/'
+      preLoaderRoute: typeof AppSchedulingSeriesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/scheduling/series/$seriesId': {
+      id: '/_app/scheduling/series/$seriesId'
+      path: '/scheduling/series/$seriesId'
+      fullPath: '/scheduling/series/$seriesId'
+      preLoaderRoute: typeof AppSchedulingSeriesSeriesIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/subscriptions/cancellations/': {
@@ -1888,8 +2407,14 @@ interface AppRouteChildren {
   AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
   AppCashReconciliationRoute: typeof AppCashReconciliationRoute
   AppCashRegistersRoute: typeof AppCashRegistersRoute
+  AppClassesClassIdRoute: typeof AppClassesClassIdRoute
+  AppClassesNewRoute: typeof AppClassesNewRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
+  AppFacilitiesFacilityIdRoute: typeof AppFacilitiesFacilityIdRoute
+  AppFacilitiesEquipmentRoute: typeof AppFacilitiesEquipmentRoute
+  AppFacilitiesMaintenanceRoute: typeof AppFacilitiesMaintenanceRoute
+  AppFacilitiesNewRoute: typeof AppFacilitiesNewRoute
   AppInvoicesInvoiceIdRoute: typeof AppInvoicesInvoiceIdRoute
   AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
   AppMembersDashboardRoute: typeof AppMembersDashboardRoute
@@ -1913,6 +2438,16 @@ interface AppRouteChildren {
   AppRefundsApprovalsRoute: typeof AppRefundsApprovalsRoute
   AppReportsFinancialRoute: typeof AppReportsFinancialRoute
   AppReportsMembershipsRoute: typeof AppReportsMembershipsRoute
+  AppSchedulingSessionIdRoute: typeof AppSchedulingSessionIdRoute
+  AppSchedulingConflictsRoute: typeof AppSchedulingConflictsRoute
+  AppSchedulingDashboardRoute: typeof AppSchedulingDashboardRoute
+  AppSchedulingExceptionsRoute: typeof AppSchedulingExceptionsRoute
+  AppSchedulingFacilitiesRoute: typeof AppSchedulingFacilitiesRoute
+  AppSchedulingHistoryRoute: typeof AppSchedulingHistoryRoute
+  AppSchedulingListRoute: typeof AppSchedulingListRoute
+  AppSchedulingNewRoute: typeof AppSchedulingNewRoute
+  AppSchedulingSettingsRoute: typeof AppSchedulingSettingsRoute
+  AppSchedulingTrainersRoute: typeof AppSchedulingTrainersRoute
   AppSecurityEventsRoute: typeof AppSecurityEventsRoute
   AppSecuritySuspiciousRoute: typeof AppSecuritySuspiciousRoute
   AppSettingsFinancialRoute: typeof AppSettingsFinancialRoute
@@ -1921,13 +2456,19 @@ interface AppRouteChildren {
   AppSubscriptionsSubscriptionIdRoute: typeof AppSubscriptionsSubscriptionIdRoute
   AppSubscriptionsDashboardRoute: typeof AppSubscriptionsDashboardRoute
   AppSubscriptionsNewRoute: typeof AppSubscriptionsNewRoute
+  AppTrainersTrainerIdRoute: typeof AppTrainersTrainerIdRoute
+  AppTrainersNewRoute: typeof AppTrainersNewRoute
+  AppTrainingProgramsProgramIdRoute: typeof AppTrainingProgramsProgramIdRoute
+  AppTrainingProgramsNewRoute: typeof AppTrainingProgramsNewRoute
   AppAccessIndexRoute: typeof AppAccessIndexRoute
   AppApprovalsIndexRoute: typeof AppApprovalsIndexRoute
   AppAttendanceIndexRoute: typeof AppAttendanceIndexRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
   AppBranchesIndexRoute: typeof AppBranchesIndexRoute
+  AppClassesIndexRoute: typeof AppClassesIndexRoute
   AppDiscountsIndexRoute: typeof AppDiscountsIndexRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
+  AppFacilitiesIndexRoute: typeof AppFacilitiesIndexRoute
   AppInvoicesIndexRoute: typeof AppInvoicesIndexRoute
   AppMembersIndexRoute: typeof AppMembersIndexRoute
   AppMembershipPlansIndexRoute: typeof AppMembershipPlansIndexRoute
@@ -1935,14 +2476,19 @@ interface AppRouteChildren {
   AppPaymentsIndexRoute: typeof AppPaymentsIndexRoute
   AppReceiptsIndexRoute: typeof AppReceiptsIndexRoute
   AppRefundsIndexRoute: typeof AppRefundsIndexRoute
+  AppSchedulingIndexRoute: typeof AppSchedulingIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppTrainersIndexRoute: typeof AppTrainersIndexRoute
+  AppTrainingProgramsIndexRoute: typeof AppTrainingProgramsIndexRoute
   AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
   AppCashShiftsShiftIdRoute: typeof AppCashShiftsShiftIdRoute
   AppMembersMemberIdEditRoute: typeof AppMembersMemberIdEditRoute
+  AppSchedulingSessionIdEditRoute: typeof AppSchedulingSessionIdEditRoute
+  AppSchedulingSeriesSeriesIdRoute: typeof AppSchedulingSeriesSeriesIdRoute
   AppSubscriptionsCancellationsRequestIdRoute: typeof AppSubscriptionsCancellationsRequestIdRoute
   AppSubscriptionsFreezesFreezeIdRoute: typeof AppSubscriptionsFreezesFreezeIdRoute
   AppCashShiftsIndexRoute: typeof AppCashShiftsIndexRoute
+  AppSchedulingSeriesIndexRoute: typeof AppSchedulingSeriesIndexRoute
   AppSubscriptionsCancellationsIndexRoute: typeof AppSubscriptionsCancellationsIndexRoute
   AppSubscriptionsFreezesIndexRoute: typeof AppSubscriptionsFreezesIndexRoute
   AppSubscriptionsGuestPassesIndexRoute: typeof AppSubscriptionsGuestPassesIndexRoute
@@ -1960,8 +2506,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditPermissionsRoute: AppAuditPermissionsRoute,
   AppCashReconciliationRoute: AppCashReconciliationRoute,
   AppCashRegistersRoute: AppCashRegistersRoute,
+  AppClassesClassIdRoute: AppClassesClassIdRoute,
+  AppClassesNewRoute: AppClassesNewRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
+  AppFacilitiesFacilityIdRoute: AppFacilitiesFacilityIdRoute,
+  AppFacilitiesEquipmentRoute: AppFacilitiesEquipmentRoute,
+  AppFacilitiesMaintenanceRoute: AppFacilitiesMaintenanceRoute,
+  AppFacilitiesNewRoute: AppFacilitiesNewRoute,
   AppInvoicesInvoiceIdRoute: AppInvoicesInvoiceIdRoute,
   AppMembersMemberIdRoute: AppMembersMemberIdRoute,
   AppMembersDashboardRoute: AppMembersDashboardRoute,
@@ -1985,6 +2537,16 @@ const AppRouteChildren: AppRouteChildren = {
   AppRefundsApprovalsRoute: AppRefundsApprovalsRoute,
   AppReportsFinancialRoute: AppReportsFinancialRoute,
   AppReportsMembershipsRoute: AppReportsMembershipsRoute,
+  AppSchedulingSessionIdRoute: AppSchedulingSessionIdRoute,
+  AppSchedulingConflictsRoute: AppSchedulingConflictsRoute,
+  AppSchedulingDashboardRoute: AppSchedulingDashboardRoute,
+  AppSchedulingExceptionsRoute: AppSchedulingExceptionsRoute,
+  AppSchedulingFacilitiesRoute: AppSchedulingFacilitiesRoute,
+  AppSchedulingHistoryRoute: AppSchedulingHistoryRoute,
+  AppSchedulingListRoute: AppSchedulingListRoute,
+  AppSchedulingNewRoute: AppSchedulingNewRoute,
+  AppSchedulingSettingsRoute: AppSchedulingSettingsRoute,
+  AppSchedulingTrainersRoute: AppSchedulingTrainersRoute,
   AppSecurityEventsRoute: AppSecurityEventsRoute,
   AppSecuritySuspiciousRoute: AppSecuritySuspiciousRoute,
   AppSettingsFinancialRoute: AppSettingsFinancialRoute,
@@ -1993,13 +2555,19 @@ const AppRouteChildren: AppRouteChildren = {
   AppSubscriptionsSubscriptionIdRoute: AppSubscriptionsSubscriptionIdRoute,
   AppSubscriptionsDashboardRoute: AppSubscriptionsDashboardRoute,
   AppSubscriptionsNewRoute: AppSubscriptionsNewRoute,
+  AppTrainersTrainerIdRoute: AppTrainersTrainerIdRoute,
+  AppTrainersNewRoute: AppTrainersNewRoute,
+  AppTrainingProgramsProgramIdRoute: AppTrainingProgramsProgramIdRoute,
+  AppTrainingProgramsNewRoute: AppTrainingProgramsNewRoute,
   AppAccessIndexRoute: AppAccessIndexRoute,
   AppApprovalsIndexRoute: AppApprovalsIndexRoute,
   AppAttendanceIndexRoute: AppAttendanceIndexRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
   AppBranchesIndexRoute: AppBranchesIndexRoute,
+  AppClassesIndexRoute: AppClassesIndexRoute,
   AppDiscountsIndexRoute: AppDiscountsIndexRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
+  AppFacilitiesIndexRoute: AppFacilitiesIndexRoute,
   AppInvoicesIndexRoute: AppInvoicesIndexRoute,
   AppMembersIndexRoute: AppMembersIndexRoute,
   AppMembershipPlansIndexRoute: AppMembershipPlansIndexRoute,
@@ -2007,15 +2575,20 @@ const AppRouteChildren: AppRouteChildren = {
   AppPaymentsIndexRoute: AppPaymentsIndexRoute,
   AppReceiptsIndexRoute: AppReceiptsIndexRoute,
   AppRefundsIndexRoute: AppRefundsIndexRoute,
+  AppSchedulingIndexRoute: AppSchedulingIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppTrainersIndexRoute: AppTrainersIndexRoute,
+  AppTrainingProgramsIndexRoute: AppTrainingProgramsIndexRoute,
   AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
   AppCashShiftsShiftIdRoute: AppCashShiftsShiftIdRoute,
   AppMembersMemberIdEditRoute: AppMembersMemberIdEditRoute,
+  AppSchedulingSessionIdEditRoute: AppSchedulingSessionIdEditRoute,
+  AppSchedulingSeriesSeriesIdRoute: AppSchedulingSeriesSeriesIdRoute,
   AppSubscriptionsCancellationsRequestIdRoute:
     AppSubscriptionsCancellationsRequestIdRoute,
   AppSubscriptionsFreezesFreezeIdRoute: AppSubscriptionsFreezesFreezeIdRoute,
   AppCashShiftsIndexRoute: AppCashShiftsIndexRoute,
+  AppSchedulingSeriesIndexRoute: AppSchedulingSeriesIndexRoute,
   AppSubscriptionsCancellationsIndexRoute:
     AppSubscriptionsCancellationsIndexRoute,
   AppSubscriptionsFreezesIndexRoute: AppSubscriptionsFreezesIndexRoute,

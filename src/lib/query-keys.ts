@@ -160,3 +160,53 @@ export const financeKeys = {
   reports: (reportType: string, params?: unknown) => ["financial_reports", reportType, params ?? {}] as const,
   integrations: (params?: unknown) => ["financial_integrations", params ?? {}] as const,
 } as const;
+
+export const schedulingKeys = {
+  all: () => entityKey("class_scheduling"),
+  dashboard: (branchId?: string | null) => ["class_scheduling", "dashboard", branchId ?? "all"] as const,
+  sessions: {
+    all: () => ["class_scheduling", "sessions"] as const,
+    list: (params?: unknown) => ["class_scheduling", "sessions", "list", params ?? {}] as const,
+    detail: (id: string) => ["class_scheduling", "sessions", "detail", id] as const,
+  },
+  series: {
+    all: () => ["class_scheduling", "series"] as const,
+    list: (params?: unknown) => ["class_scheduling", "series", "list", params ?? {}] as const,
+    detail: (id: string) => ["class_scheduling", "series", "detail", id] as const,
+  },
+  conflicts: (params?: unknown) => ["class_scheduling", "conflicts", params ?? {}] as const,
+  exceptions: (params?: unknown) => ["class_scheduling", "exceptions", params ?? {}] as const,
+  history: (params?: unknown) => ["class_scheduling", "history", params ?? {}] as const,
+  settings: (branchId?: string | null) => ["class_scheduling", "settings", branchId ?? "org_default"] as const,
+  closures: (branchId?: string | null) => ["branches", "closures", branchId ?? "all"] as const,
+} as const;
+
+export const facilityKeys = {
+  all: () => entityKey("facilities"),
+  list: (params?: unknown) => listKey("facilities", params),
+  detail: (id: string) => detailKey("facilities", id),
+  types: () => ["facilities", "types"] as const,
+  equipment: (params?: unknown) => ["facilities", "equipment", params ?? {}] as const,
+  maintenance: (params?: unknown) => ["facilities", "maintenance", params ?? {}] as const,
+} as const;
+
+export const trainerKeys = {
+  all: () => entityKey("trainers"),
+  list: (params?: unknown) => listKey("trainers", params),
+  detail: (id: string) => detailKey("trainers", id),
+  employees: () => ["trainers", "employees"] as const,
+} as const;
+
+export const classKeys = {
+  all: () => entityKey("classes"),
+  list: (params?: unknown) => listKey("classes", params),
+  detail: (id: string) => detailKey("classes", id),
+  catalogs: () => ["classes", "catalogs"] as const,
+} as const;
+
+export const programKeys = {
+  all: () => entityKey("training_programs"),
+  list: () => listKey("training_programs"),
+  detail: (id: string) => detailKey("training_programs", id),
+  catalogs: () => ["training_programs", "catalogs"] as const,
+} as const;

@@ -78,6 +78,7 @@ export const createBranchSchema = z
 export const updateBranchSchema = createBranchSchema
   .extend({
     branchId: z.string().uuid(),
+    operatingHours: z.record(z.unknown()).optional(),
   })
   .omit({ branchCode: true });
 

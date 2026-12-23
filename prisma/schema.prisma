@@ -565,6 +565,8 @@ model app_users {
   attendance_records_attendance_records_checked_out_byToapp_users                               attendance_records[]                 @relation("attendance_records_checked_out_byToapp_users")
   attendance_records_attendance_records_recorded_byToapp_users                                  attendance_records[]                 @relation("attendance_records_recorded_byToapp_users")
   audit_logs                                                                                    audit_logs[]
+  branch_closures_branch_closures_created_byToapp_users                                         branch_closures[]                    @relation("branch_closures_created_byToapp_users")
+  branch_closures_branch_closures_updated_byToapp_users                                         branch_closures[]                    @relation("branch_closures_updated_byToapp_users")
   cash_reconciliations_cash_reconciliations_reviewed_byToapp_users                              cash_reconciliations[]               @relation("cash_reconciliations_reviewed_byToapp_users")
   cash_reconciliations_cash_reconciliations_submitted_byToapp_users                             cash_reconciliations[]               @relation("cash_reconciliations_submitted_byToapp_users")
   cash_registers_cash_registers_created_byToapp_users                                           cash_registers[]                     @relation("cash_registers_created_byToapp_users")
@@ -577,7 +579,18 @@ model app_users {
   class_booking_events                                                                          class_booking_events[]
   class_bookings                                                                                class_bookings[]
   class_cancellations                                                                           class_cancellations[]
+  class_schedule_change_logs                                                                    class_schedule_change_logs[]
+  class_schedule_conflicts_class_schedule_conflicts_resolved_byToapp_users                      class_schedule_conflicts[]           @relation("class_schedule_conflicts_resolved_byToapp_users")
+  class_schedule_conflicts_class_schedule_conflicts_responsible_user_idToapp_users              class_schedule_conflicts[]           @relation("class_schedule_conflicts_responsible_user_idToapp_users")
+  class_schedule_exceptions                                                                     class_schedule_exceptions[]
+  class_schedule_generation_logs                                                                class_schedule_generation_logs[]
   class_schedules                                                                               class_schedules[]
+  class_schedules_class_schedules_updated_byToapp_users                                         class_schedules[]                    @relation("class_schedules_updated_byToapp_users")
+  class_scheduling_settings                                                                     class_scheduling_settings[]
+  class_session_trainers                                                                        class_session_trainers[]
+  class_sessions_class_sessions_cancelled_byToapp_users                                         class_sessions[]                     @relation("class_sessions_cancelled_byToapp_users")
+  class_sessions_class_sessions_created_byToapp_users                                           class_sessions[]                     @relation("class_sessions_created_byToapp_users")
+  class_sessions_class_sessions_updated_byToapp_users                                           class_sessions[]                     @relation("class_sessions_updated_byToapp_users")
   credit_notes                                                                                  credit_notes[]
   discounts_discounts_created_byToapp_users                                                     discounts[]                          @relation("discounts_created_byToapp_users")
   discounts_discounts_updated_byToapp_users                                                     discounts[]                          @relation("discounts_updated_byToapp_users")
@@ -755,6 +768,7 @@ model approval_requests {
   audit_logs                         audit_logs[]
   cash_reconciliations               cash_reconciliations[]
   cash_shift_transactions            cash_shift_transactions[]
+  class_schedule_change_logs         class_schedule_change_logs[]
   membership_access_attempts         membership_access_attempts[]
   membership_freezes                 membership_freezes[]
   payment_refunds                    payment_refunds[]
@@ -834,12 +848,13 @@ model branches {
   is_main_branch                                                Boolean                              @default(false)
   access_devices                                                access_devices[]
   access_points                                                 access_points[]
-  access_policies                                               access_policies?
+  access_policies                                               access_policies[]
   applied_discounts                                             applied_discounts[]
   approval_requests                                             approval_requests[]
   attendance_corrections                                        attendance_corrections[]
   attendance_records                                            attendance_records[]
   booking_policies                                              booking_policies?
+  branch_closures                                               branch_closures[]
   organizations                                                 organizations                        @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   cash_reconciliations                                          cash_reconciliations[]
   cash_registers                                                cash_registers[]
@@ -847,7 +862,12 @@ model branches {
   cash_shifts                                                   cash_shifts[]
   class_attendance                                              class_attendance[]
   class_bookings                                                class_bookings[]
+  class_schedule_change_logs                                    class_schedule_change_logs[]
+  class_schedule_conflicts                                      class_schedule_conflicts[]
+  class_schedule_exceptions                                     class_schedule_exceptions[]
+  class_schedule_generation_logs                                class_schedule_generation_logs[]
   class_schedules                                               class_schedules[]
+  class_scheduling_settings                                     class_scheduling_settings[]
   class_sessions                                                class_sessions[]
   class_waitlist                                                class_waitlist[]
   credit_notes                                                  credit_notes[]
@@ -989,7 +1009,7 @@ model employees {
   shift_attendance                                                                                shift_attendance[]
   shift_change_requests_shift_change_requests_organization_id_requested_by_employee_idToemployees shift_change_requests[]          @relation("shift_change_requests_organization_id_requested_by_employee_idToemployees")
   shift_change_requests_shift_change_requests_organization_id_swap_with_employee_idToemployees    shift_change_requests[]          @relation("shift_change_requests_organization_id_swap_with_employee_idToemployees")
-  trainers                                                                                        trainers?
+  trainers                                                                                        trainers[]
   user_invitations                                                                                user_invitations[]
 
   @@unique([organization_id, id], map: "employees_org_id_key")
@@ -1056,7 +1076,7 @@ model members {
   member_documents                                                      member_documents[]
   member_emergency_contacts                                             member_emergency_contacts[]
   member_guardian_relationships                                         member_guardian_relationships[]
-  member_medical_profiles                                               member_medical_profiles?
+  member_medical_profiles                                               member_medical_profiles[]
   member_merges_member_merges_organization_id_source_member_idTomembers member_merges[]                @relation("member_merges_organization_id_source_member_idTomembers")
   member_merges_member_merges_organization_id_target_member_idTomembers member_merges[]                @relation("member_merges_organization_id_target_member_idTomembers")
   member_notes                                                          member_notes[]
@@ -1167,7 +1187,7 @@ model organizations {
   updated_at                          DateTime                              @default(now()) @db.Timestamptz(6)
   access_devices                      access_devices[]
   access_points                       access_points[]
-  access_policies                     access_policies?
+  access_policies                     access_policies[]
   applied_discounts                   applied_discounts[]
   approval_policies                   approval_policies[]
   approval_requests                   approval_requests[]
@@ -1175,6 +1195,7 @@ model organizations {
   attendance_records                  attendance_records[]
   audit_logs                          audit_logs[]
   booking_policies                    booking_policies?
+  branch_closures                     branch_closures[]
   branches                            branches?
   cash_reconciliations                cash_reconciliations[]
   cash_registers                      cash_registers[]
@@ -1186,8 +1207,13 @@ model organizations {
   class_cancellations                 class_cancellations[]
   class_categories                    class_categories[]
   class_required_equipment            class_required_equipment[]
+  class_schedule_change_logs          class_schedule_change_logs[]
+  class_schedule_conflicts            class_schedule_conflicts[]
+  class_schedule_exceptions           class_schedule_exceptions[]
+  class_schedule_generation_logs      class_schedule_generation_logs[]
   class_schedule_trainers             class_schedule_trainers[]
   class_schedules                     class_schedules[]
+  class_scheduling_settings           class_scheduling_settings[]
   class_session_equipment             class_session_equipment[]
   class_session_trainers              class_session_trainers[]
   class_sessions                      class_sessions[]
@@ -1219,7 +1245,7 @@ model organizations {
   facility_availabilities             facility_availabilities[]
   facility_equipment                  facility_equipment[]
   facility_types                      facility_types[]
-  financial_settings                  financial_settings?
+  financial_settings                  financial_settings[]
   financial_transactions              financial_transactions[]
   integration_outbox_events           integration_outbox_events[]
   invoice_items                       invoice_items[]
@@ -1261,12 +1287,12 @@ model organizations {
   membership_plan_sales_channels      membership_plan_sales_channels[]
   membership_plan_versions            membership_plan_versions[]
   membership_plans                    membership_plans[]
-  membership_settings                 membership_settings?
+  membership_settings                 membership_settings[]
   membership_subscriptions            membership_subscriptions[]
   notifications                       notifications[]
   organization_member_sequences       organization_member_sequences?
   organization_memberships            organization_memberships[]
-  organization_settings               organization_settings?
+  organization_settings               organization_settings[]
   payment_methods                     payment_methods[]
   payment_receipts                    payment_receipts[]
   payment_refunds                     payment_refunds[]
@@ -2472,6 +2498,7 @@ model class_schedule_trainers {
   schedule_id     String          @db.Uuid
   trainer_id      String          @db.Uuid
   is_primary      Boolean         @default(false)
+  role            String          @default("lead")
   organizations   organizations   @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   class_schedules class_schedules @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onUpdate: NoAction, map: "cst_sched_fk")
   trainers        trainers        @relation(fields: [organization_id, trainer_id], references: [organization_id, id], onUpdate: NoAction, map: "cst_trainer_fk")
@@ -2483,36 +2510,58 @@ model class_schedule_trainers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model class_schedules {
-  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id         String                    @db.Uuid
-  branch_id               String                    @db.Uuid
-  class_id                String                    @db.Uuid
-  facility_id             String                    @db.Uuid
-  area_id                 String?                   @db.Uuid
-  recurrence_type         String                    @default("one_time")
-  weekdays                Int[]                     @default([]) @db.SmallInt
-  start_date              DateTime                  @db.Date
-  end_date                DateTime?                 @db.Date
-  local_start_time        DateTime                  @db.Time(6)
-  local_end_time          DateTime                  @db.Time(6)
-  timezone                String                    @default("UTC")
-  exceptions_dates        DateTime[]                @default([]) @db.Date
-  default_capacity        Int
-  status                  String                    @default("draft")
-  created_by              String?                   @db.Uuid
-  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  class_schedule_trainers class_schedule_trainers[]
-  app_users               app_users?                @relation(fields: [created_by], references: [id], onUpdate: NoAction)
-  organizations           organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  facility_areas          facility_areas?           @relation(fields: [organization_id, area_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_area_fk")
-  branches                branches                  @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_branch_fk")
-  classes                 classes                   @relation(fields: [organization_id, class_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_class_fk")
-  facilities              facilities                @relation(fields: [organization_id, facility_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_facility_fk")
-  class_sessions          class_sessions[]
+  id                                              String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                 String                           @db.Uuid
+  branch_id                                       String                           @db.Uuid
+  class_id                                        String                           @db.Uuid
+  facility_id                                     String?                          @db.Uuid
+  area_id                                         String?                          @db.Uuid
+  recurrence_type                                 String                           @default("one_time")
+  weekdays                                        Int[]                            @default([]) @db.SmallInt
+  start_date                                      DateTime                         @db.Date
+  end_date                                        DateTime?                        @db.Date
+  local_start_time                                DateTime                         @db.Time(6)
+  local_end_time                                  DateTime                         @db.Time(6)
+  timezone                                        String                           @default("UTC")
+  exceptions_dates                                DateTime[]                       @default([]) @db.Date
+  default_capacity                                Int
+  status                                          String                           @default("draft")
+  created_by                                      String?                          @db.Uuid
+  created_at                                      DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                                      DateTime                         @default(now()) @db.Timestamptz(6)
+  title                                           String?
+  series_code                                     String?
+  duration_minutes                                Int?
+  recurrence_interval                             Int                              @default(1)
+  monthly_pattern                                 Json?
+  rrule_string                                    String?
+  end_condition                                   String                           @default("never")
+  max_occurrences                                 Int?
+  booking_open_offset_minutes                     Int?
+  booking_close_offset_minutes                    Int?
+  generation_horizon_days                         Int?
+  last_generated_until                            DateTime?                        @db.Date
+  generation_due_at                               DateTime?                        @db.Timestamptz(6)
+  notes                                           String?
+  updated_by                                      String?                          @db.Uuid
+  class_schedule_change_logs                      class_schedule_change_logs[]
+  class_schedule_conflicts                        class_schedule_conflicts[]
+  class_schedule_exceptions                       class_schedule_exceptions[]
+  class_schedule_generation_logs                  class_schedule_generation_logs[]
+  class_schedule_trainers                         class_schedule_trainers[]
+  app_users                                       app_users?                       @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations                                   organizations                    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_class_schedules_updated_byToapp_users app_users?                       @relation("class_schedules_updated_byToapp_users", fields: [updated_by], references: [id], onUpdate: NoAction)
+  facility_areas                                  facility_areas?                  @relation(fields: [organization_id, area_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_area_fk")
+  branches                                        branches                         @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_branch_fk")
+  classes                                         classes                          @relation(fields: [organization_id, class_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_class_fk")
+  facilities                                      facilities?                      @relation(fields: [organization_id, facility_id], references: [organization_id, id], onUpdate: NoAction, map: "cs_facility_fk")
+  class_sessions                                  class_sessions[]
 
   @@unique([organization_id, id], map: "cs_org_id_key")
+  @@unique([organization_id, series_code], map: "uq_class_schedules_org_series_code", where: raw("(series_code IS NOT NULL)"))
   @@index([organization_id, branch_id, status], map: "idx_class_schedules_org_branch")
+  @@index([status, last_generated_until], map: "idx_class_schedules_due_gen", where: raw("(status = 'active'::text)"))
   @@schema("public")
 }
 
@@ -2538,18 +2587,23 @@ model class_session_equipment {
 /// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model class_session_trainers {
-  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id String         @db.Uuid
-  session_id      String         @db.Uuid
-  trainer_id      String         @db.Uuid
-  role            String         @default("lead")
-  starts_at       DateTime       @db.Timestamptz(6)
-  ends_at         DateTime       @db.Timestamptz(6)
-  session_status  String         @default("scheduled")
-  assigned_at     DateTime       @default(now()) @db.Timestamptz(6)
-  organizations   organizations  @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  class_sessions  class_sessions @relation(fields: [organization_id, session_id], references: [organization_id, id], onUpdate: NoAction, map: "csst_session_fk")
-  trainers        trainers       @relation(fields: [organization_id, trainer_id], references: [organization_id, id], onUpdate: NoAction, map: "csst_trainer_fk")
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id        String                   @db.Uuid
+  session_id             String                   @db.Uuid
+  trainer_id             String                   @db.Uuid
+  role                   String                   @default("lead")
+  starts_at              DateTime                 @db.Timestamptz(6)
+  ends_at                DateTime                 @db.Timestamptz(6)
+  session_status         String                   @default("scheduled")
+  assigned_at            DateTime                 @default(now()) @db.Timestamptz(6)
+  assigned_by            String?                  @db.Uuid
+  trainer_buffer_minutes Int                      @default(0)
+  occupied_range         Unsupported("tstzrange")
+  notes                  String?
+  app_users              app_users?               @relation(fields: [assigned_by], references: [id], onUpdate: NoAction)
+  organizations          organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  class_sessions         class_sessions           @relation(fields: [organization_id, session_id], references: [organization_id, id], onUpdate: NoAction, map: "csst_session_fk")
+  trainers               trainers                 @relation(fields: [organization_id, trainer_id], references: [organization_id, id], onUpdate: NoAction, map: "csst_trainer_fk")
 
   @@unique([session_id, trainer_id], map: "csst_pair_key")
   @@index([organization_id, trainer_id, starts_at], map: "idx_csst_org_trainer_time")
@@ -2560,44 +2614,70 @@ model class_session_trainers {
 /// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model class_sessions {
-  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id         String                    @db.Uuid
-  branch_id               String                    @db.Uuid
-  class_id                String                    @db.Uuid
-  schedule_id             String?                   @db.Uuid
-  occurrence_date         DateTime                  @db.Date
-  facility_id             String                    @db.Uuid
-  area_id                 String?                   @db.Uuid
-  starts_at               DateTime                  @db.Timestamptz(6)
-  ends_at                 DateTime                  @db.Timestamptz(6)
-  capacity                Int
-  min_capacity            Int                       @default(1)
-  booked_count            Int                       @default(0)
-  waitlist_count          Int                       @default(0)
-  status                  String                    @default("scheduled")
-  cancel_reason           String?
-  is_exception            Boolean                   @default(false)
-  version                 Int                       @default(1)
-  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  class_attendance        class_attendance[]
-  class_bookings          class_bookings[]
-  class_session_equipment class_session_equipment[]
-  class_session_trainers  class_session_trainers[]
-  organizations           organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  facility_areas          facility_areas?           @relation(fields: [organization_id, area_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_area_fk")
-  branches                branches                  @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_branch_fk")
-  classes                 classes                   @relation(fields: [organization_id, class_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_class_fk")
-  facilities              facilities                @relation(fields: [organization_id, facility_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_facility_fk")
-  class_schedules         class_schedules?          @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_schedule_fk")
-  class_waitlist          class_waitlist[]
-  session_status_history  session_status_history[]
+  id                                                                                                       String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                                                          String                       @db.Uuid
+  branch_id                                                                                                String                       @db.Uuid
+  class_id                                                                                                 String                       @db.Uuid
+  schedule_id                                                                                              String?                      @db.Uuid
+  occurrence_date                                                                                          DateTime                     @db.Date
+  facility_id                                                                                              String?                      @db.Uuid
+  area_id                                                                                                  String?                      @db.Uuid
+  starts_at                                                                                                DateTime                     @db.Timestamptz(6)
+  ends_at                                                                                                  DateTime                     @db.Timestamptz(6)
+  capacity                                                                                                 Int
+  min_capacity                                                                                             Int                          @default(1)
+  booked_count                                                                                             Int                          @default(0)
+  waitlist_count                                                                                           Int                          @default(0)
+  status                                                                                                   String                       @default("scheduled")
+  cancel_reason                                                                                            String?
+  is_exception                                                                                             Boolean                      @default(false)
+  version                                                                                                  Int                          @default(1)
+  created_at                                                                                               DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                               DateTime                     @default(now()) @db.Timestamptz(6)
+  session_type                                                                                             String                       @default("manual")
+  timezone                                                                                                 String                       @default("UTC")
+  duration_minutes                                                                                         Int?
+  booking_availability                                                                                     String                       @default("not_open")
+  setup_buffer_minutes                                                                                     Int                          @default(0)
+  cleanup_buffer_minutes                                                                                   Int                          @default(0)
+  occupied_range                                                                                           Unsupported("tstzrange")
+  original_occurrence_key                                                                                  String?
+  replaced_session_id                                                                                      String?                      @db.Uuid
+  notes                                                                                                    String?
+  cancelled_at                                                                                             DateTime?                    @db.Timestamptz(6)
+  cancelled_by                                                                                             String?                      @db.Uuid
+  created_by                                                                                               String?                      @db.Uuid
+  updated_by                                                                                               String?                      @db.Uuid
+  class_attendance                                                                                         class_attendance[]
+  class_bookings                                                                                           class_bookings[]
+  class_schedule_change_logs                                                                               class_schedule_change_logs[]
+  class_schedule_conflicts_class_schedule_conflicts_organization_id_conflicting_session_idToclass_sessions class_schedule_conflicts[]   @relation("class_schedule_conflicts_organization_id_conflicting_session_idToclass_sessions")
+  class_schedule_conflicts_class_schedule_conflicts_organization_id_session_idToclass_sessions             class_schedule_conflicts[]   @relation("class_schedule_conflicts_organization_id_session_idToclass_sessions")
+  class_schedule_exceptions                                                                                class_schedule_exceptions[]
+  class_session_equipment                                                                                  class_session_equipment[]
+  class_session_trainers                                                                                   class_session_trainers[]
+  app_users_class_sessions_cancelled_byToapp_users                                                         app_users?                   @relation("class_sessions_cancelled_byToapp_users", fields: [cancelled_by], references: [id], onUpdate: NoAction)
+  app_users_class_sessions_created_byToapp_users                                                           app_users?                   @relation("class_sessions_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations                                                                                            organizations                @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_class_sessions_updated_byToapp_users                                                           app_users?                   @relation("class_sessions_updated_byToapp_users", fields: [updated_by], references: [id], onUpdate: NoAction)
+  facility_areas                                                                                           facility_areas?              @relation(fields: [organization_id, area_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_area_fk")
+  branches                                                                                                 branches                     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_branch_fk")
+  classes                                                                                                  classes                      @relation(fields: [organization_id, class_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_class_fk")
+  facilities                                                                                               facilities?                  @relation(fields: [organization_id, facility_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_facility_fk")
+  class_sessions                                                                                           class_sessions?              @relation("class_sessionsToclass_sessions", fields: [organization_id, replaced_session_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "csess_replaced_session_fk")
+  other_class_sessions                                                                                     class_sessions[]             @relation("class_sessionsToclass_sessions")
+  class_schedules                                                                                          class_schedules?             @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onUpdate: NoAction, map: "csess_schedule_fk")
+  class_waitlist                                                                                           class_waitlist[]
+  session_status_history                                                                                   session_status_history[]
 
   @@unique([organization_id, id], map: "csess_org_id_key")
   @@unique([schedule_id, occurrence_date], map: "uq_class_sessions_schedule_occurrence", where: raw("(schedule_id IS NOT NULL)"))
+  @@unique([schedule_id, original_occurrence_key], map: "uq_class_sessions_schedule_occurrence_key", where: raw("((schedule_id IS NOT NULL) AND (original_occurrence_key IS NOT NULL))"))
   @@index([organization_id, branch_id, starts_at], map: "idx_class_sessions_org_branch_time")
   @@index([organization_id, class_id, starts_at], map: "idx_class_sessions_org_class_time")
   @@index([organization_id, facility_id, starts_at], map: "idx_class_sessions_org_facility_time")
+  @@index([occupied_range], map: "idx_class_sessions_occupied_range", type: Gist)
+  @@index([organization_id, status, starts_at], map: "idx_class_sessions_org_status_starts")
   @@schema("public")
 }
 
@@ -2685,6 +2765,7 @@ model classes {
   status                        String                     @default("draft")
   created_at                    DateTime                   @default(now()) @db.Timestamptz(6)
   updated_at                    DateTime                   @default(now()) @db.Timestamptz(6)
+  requires_facility             Boolean                    @default(true)
   class_required_equipment      class_required_equipment[]
   class_schedules               class_schedules[]
   class_sessions                class_sessions[]
@@ -5086,7 +5167,7 @@ model financial_transactions {
   payment_receipts payment_receipts? @relation(fields: [organization_id, receipt_id], references: [organization_id, id], onUpdate: NoAction, map: "ft_receipt_fk")
   payment_refunds  payment_refunds?  @relation(fields: [organization_id, refund_id], references: [organization_id, id], onUpdate: NoAction, map: "ft_refund_fk")
 
-  @@unique([organization_id, idempotency_key], map: "uq_financial_transactions_idempotency", where: raw("(idempotency_key IS NOT NULL)"))
+  @@unique([organization_id, idempotency_key], map: "ft_org_idempotency_key")
   @@index([organization_id, branch_id, occurred_at(sort: Desc)], map: "idx_financial_transactions_org_occurred")
   @@schema("public")
 }
@@ -5290,6 +5371,240 @@ model refund_requests {
   @@unique([organization_id, request_number], map: "rfr_org_number_key")
   @@index([organization_id, payment_id], map: "idx_refund_requests_org_payment")
   @@index([organization_id, branch_id, status, created_at(sort: Desc)], map: "idx_refund_requests_org_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model branch_closures {
+  id                                              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                 String        @db.Uuid
+  branch_id                                       String        @db.Uuid
+  closure_type                                    String
+  title                                           String
+  description                                     String?
+  start_date                                      DateTime      @db.Date
+  end_date                                        DateTime      @db.Date
+  is_full_day                                     Boolean       @default(true)
+  special_open_time                               DateTime?     @db.Time(6)
+  special_close_time                              DateTime?     @db.Time(6)
+  is_recurring_yearly                             Boolean       @default(false)
+  status                                          String        @default("active")
+  created_by                                      String?       @db.Uuid
+  updated_by                                      String?       @db.Uuid
+  created_at                                      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                                      DateTime      @default(now()) @db.Timestamptz(6)
+  branches                                        branches      @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "bc_branch_fk")
+  app_users_branch_closures_created_byToapp_users app_users?    @relation("branch_closures_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations                                   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_branch_closures_updated_byToapp_users app_users?    @relation("branch_closures_updated_byToapp_users", fields: [updated_by], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, id], map: "bc_org_id_key")
+  @@index([organization_id, branch_id, start_date, end_date], map: "idx_branch_closures_org_branch_dates", where: raw("(status = 'active'::text)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model class_schedule_change_logs {
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id        String             @db.Uuid
+  branch_id              String?            @db.Uuid
+  schedule_id            String?            @db.Uuid
+  session_id             String?            @db.Uuid
+  entity_type            String
+  action                 String
+  change_scope           String?
+  field_changes          Json               @default("[]")
+  affected_session_ids   String[]           @default([]) @db.Uuid
+  booking_impact_policy  String?
+  affected_booking_count Int                @default(0)
+  reason                 String?
+  approval_request_id    String?            @db.Uuid
+  actor_user_id          String?            @db.Uuid
+  request_id             String?
+  created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  app_users              app_users?         @relation(fields: [actor_user_id], references: [id], onUpdate: NoAction)
+  approval_requests      approval_requests? @relation(fields: [approval_request_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organizations          organizations      @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  branches               branches?          @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "cscl_branch_fk")
+  class_schedules        class_schedules?   @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onUpdate: NoAction, map: "cscl_schedule_fk")
+  class_sessions         class_sessions?    @relation(fields: [organization_id, session_id], references: [organization_id, id], onUpdate: NoAction, map: "cscl_session_fk")
+
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_cscl_org_created")
+  @@index([organization_id, schedule_id, created_at(sort: Desc)], map: "idx_cscl_org_schedule", where: raw("(schedule_id IS NOT NULL)"))
+  @@index([organization_id, session_id, created_at(sort: Desc)], map: "idx_cscl_org_session", where: raw("(session_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model class_schedule_conflicts {
+  id                                                                                             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                                                String           @db.Uuid
+  branch_id                                                                                      String           @db.Uuid
+  schedule_id                                                                                    String?          @db.Uuid
+  session_id                                                                                     String?          @db.Uuid
+  conflicting_session_id                                                                         String?          @db.Uuid
+  resource_type                                                                                  String
+  resource_id                                                                                    String?          @db.Uuid
+  conflict_code                                                                                  String
+  severity                                                                                       String
+  status                                                                                         String           @default("open")
+  fingerprint                                                                                    String
+  message                                                                                        String
+  suggested_resolution                                                                           String?
+  conflict_starts_at                                                                             DateTime?        @db.Timestamptz(6)
+  conflict_ends_at                                                                               DateTime?        @db.Timestamptz(6)
+  metadata                                                                                       Json             @default("{}")
+  responsible_user_id                                                                            String?          @db.Uuid
+  resolution_note                                                                                String?
+  resolved_by                                                                                    String?          @db.Uuid
+  resolved_at                                                                                    DateTime?        @db.Timestamptz(6)
+  detected_at                                                                                    DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                     DateTime         @default(now()) @db.Timestamptz(6)
+  organizations                                                                                  organizations    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_class_schedule_conflicts_resolved_byToapp_users                                      app_users?       @relation("class_schedule_conflicts_resolved_byToapp_users", fields: [resolved_by], references: [id], onUpdate: NoAction)
+  app_users_class_schedule_conflicts_responsible_user_idToapp_users                              app_users?       @relation("class_schedule_conflicts_responsible_user_idToapp_users", fields: [responsible_user_id], references: [id], onUpdate: NoAction)
+  branches                                                                                       branches         @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "csc_branch_fk")
+  class_sessions_class_schedule_conflicts_organization_id_conflicting_session_idToclass_sessions class_sessions?  @relation("class_schedule_conflicts_organization_id_conflicting_session_idToclass_sessions", fields: [organization_id, conflicting_session_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "csc_conflicting_session_fk")
+  class_schedules                                                                                class_schedules? @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "csc_schedule_fk")
+  class_sessions_class_schedule_conflicts_organization_id_session_idToclass_sessions             class_sessions?  @relation("class_schedule_conflicts_organization_id_session_idToclass_sessions", fields: [organization_id, session_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "csc_session_fk")
+
+  @@unique([organization_id, id], map: "csc_org_id_key")
+  @@unique([organization_id, fingerprint], map: "uq_class_schedule_conflicts_active_fp", where: raw("(status = ANY (ARRAY['open'::text, 'acknowledged'::text]))"))
+  @@index([organization_id, branch_id, status, severity, detected_at(sort: Desc)], map: "idx_csc_org_branch_status")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model class_schedule_exceptions {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id  String          @db.Uuid
+  branch_id        String          @db.Uuid
+  schedule_id      String          @db.Uuid
+  session_id       String?         @db.Uuid
+  occurrence_key   String
+  occurrence_date  DateTime        @db.Date
+  exception_type   String
+  override_payload Json            @default("{}")
+  reason           String
+  status           String          @default("active")
+  created_by       String?         @db.Uuid
+  created_at       DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime        @default(now()) @db.Timestamptz(6)
+  app_users        app_users?      @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations    organizations   @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  branches         branches        @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "cse_exc_branch_fk")
+  class_schedules  class_schedules @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onUpdate: NoAction, map: "cse_exc_schedule_fk")
+  class_sessions   class_sessions? @relation(fields: [organization_id, session_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "cse_exc_session_fk")
+
+  @@unique([organization_id, id], map: "cse_exc_org_id_key")
+  @@unique([schedule_id, occurrence_key, exception_type], map: "uq_class_schedule_exceptions_active", where: raw("(status = 'active'::text)"))
+  @@index([organization_id, schedule_id, occurrence_date], map: "idx_class_schedule_exceptions_org_sched")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model class_schedule_generation_logs {
+  id                                   String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                      String                           @db.Uuid
+  branch_id                            String                           @db.Uuid
+  schedule_id                          String                           @db.Uuid
+  trigger_source                       String                           @default("manual")
+  window_start                         DateTime                         @db.Date
+  window_end                           DateTime                         @db.Date
+  status                               String                           @default("running")
+  generated_count                      Int                              @default(0)
+  skipped_count                        Int                              @default(0)
+  conflict_count                       Int                              @default(0)
+  failed_count                         Int                              @default(0)
+  error_details                        Json                             @default("[]")
+  retry_of_log_id                      String?                          @db.Uuid
+  started_at                           DateTime                         @default(now()) @db.Timestamptz(6)
+  finished_at                          DateTime?                        @db.Timestamptz(6)
+  triggered_by                         String?                          @db.Uuid
+  organizations                        organizations                    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users                            app_users?                       @relation(fields: [triggered_by], references: [id], onUpdate: NoAction)
+  branches                             branches                         @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "csgl_branch_fk")
+  class_schedule_generation_logs       class_schedule_generation_logs?  @relation("class_schedule_generation_logsToclass_schedule_generation_logs", fields: [organization_id, retry_of_log_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "csgl_retry_fk")
+  other_class_schedule_generation_logs class_schedule_generation_logs[] @relation("class_schedule_generation_logsToclass_schedule_generation_logs")
+  class_schedules                      class_schedules                  @relation(fields: [organization_id, schedule_id], references: [organization_id, id], onUpdate: NoAction, map: "csgl_schedule_fk")
+
+  @@unique([organization_id, id], map: "csgl_org_id_key")
+  @@index([organization_id, status, started_at(sort: Desc)], map: "idx_csgl_failed", where: raw("(status = ANY (ARRAY['failed'::text, 'partial_failure'::text]))"))
+  @@index([organization_id, schedule_id, started_at(sort: Desc)], map: "idx_csgl_org_sched_started")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model class_scheduling_settings {
+  id                                        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                           String        @unique(map: "uq_css_org_default", where: raw("(branch_id IS NULL)")) @db.Uuid
+  branch_id                                 String?       @db.Uuid
+  is_enabled                                Boolean?
+  default_duration_minutes                  Int?
+  default_capacity                          Int?
+  default_generation_horizon_days           Int?
+  timezone_source                           String?
+  allow_one_time_sessions                   Boolean?
+  allow_recurring_schedules                 Boolean?
+  allow_manual_sessions                     Boolean?
+  allow_replacement_sessions                Boolean?
+  default_publish_as_draft                  Boolean?
+  default_recurrence_window_days            Int?
+  max_recurrence_horizon_days               Int?
+  allowed_recurrence_types                  String[]
+  max_occurrences_per_request               Int?
+  auto_generation_enabled                   Boolean?
+  auto_generation_interval_minutes          Int?
+  require_primary_trainer                   Boolean?
+  allow_multiple_trainers                   Boolean?
+  allow_assistant_trainers                  Boolean?
+  enforce_trainer_availability              Boolean?
+  enforce_trainer_branch_assignment         Boolean?
+  trainer_buffer_minutes                    Int?
+  trainer_conflict_warning_policy           String?
+  require_facility_assignment               Boolean?
+  enforce_facility_capacity                 Boolean?
+  enforce_facility_compatibility            Boolean?
+  setup_buffer_minutes                      Int?
+  cleanup_buffer_minutes                    Int?
+  enforce_facility_maintenance              Boolean?
+  default_capacity_source                   String?
+  allow_session_specific_capacity           Boolean?
+  max_capacity_override_policy              String?
+  require_capacity_override_approval        Boolean?
+  prevent_capacity_below_bookings           Boolean?
+  default_booking_open_minutes_before       Int?
+  default_booking_close_minutes_before      Int?
+  default_booking_impact_policy             String?
+  notify_members_on_change                  Boolean?
+  require_confirmation_for_material_changes Boolean?
+  notify_waitlist_on_cancel_or_capacity     Boolean?
+  cancellation_reason_required              Boolean?
+  min_cancellation_notice_minutes           Int?
+  require_late_cancellation_approval        Boolean?
+  notify_staff_on_cancel                    Boolean?
+  allow_org_wide_scheduling                 Boolean?
+  allow_cross_branch_trainers               Boolean?
+  allow_cross_branch_classes                Boolean?
+  allow_shared_facilities                   Boolean?
+  enable_audit_log                          Boolean?
+  require_approval_for_critical_changes     Boolean?
+  allow_warning_overrides                   Boolean?
+  restrict_cross_branch_visibility          Boolean?
+  updated_by                                String?       @db.Uuid
+  created_at                                DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime      @default(now()) @db.Timestamptz(6)
+  organizations                             organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users                                 app_users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
+  branches                                  branches?     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "css_branch_fk")
+
+  @@unique([organization_id, branch_id], map: "uq_css_branch_override", where: raw("(branch_id IS NOT NULL)"))
   @@schema("public")
 }
 

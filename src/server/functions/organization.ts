@@ -16,6 +16,8 @@ import {
   updateOrganizationSchema,
   updateOrgSettingsSchema,
 } from "@/features/organization/schemas";
+import { branchClosureSchema } from "@/features/scheduling/schemas";
+import { dateToIsoDate, dbTimeToHm } from "@/server/scheduling/timezone";
 import type { PaginatedResult } from "@/types/api";
 
 export const getOrganizationDetailsFn = createServerFn({ method: "GET" })
@@ -257,7 +259,9 @@ export interface BranchRow {
   countryCode: string | null;
   phone: string | null;
   email: string | null;
+  address: string | null;
   timezone: string;
+  operatingHours: Record<string, unknown>;
   status: string;
   createdAt: string;
 }
@@ -303,7 +307,9 @@ export const listBranchesFn = createServerFn({ method: "GET" })
         countryCode: b.country_code,
         phone: b.phone,
         email: b.email,
+        address: b.address,
         timezone: b.timezone,
+        operatingHours: (b.operating_hours ?? {}) as Record<string, unknown>,
         status: b.status,
         createdAt: b.created_at.toISOString(),
       })),
@@ -387,6 +393,9 @@ export const updateBranchFn = createServerFn({ method: "POST" })
           city: data.city ?? null,
           country_code: data.countryCode ?? null,
           timezone: data.timezone,
+          ...(data.operatingHours !== undefined
+            ? { operating_hours: data.operatingHours as never }
+            : {}),
         },
       });
       await logAuditEvent(
@@ -450,5 +459,147 @@ export const toggleBranchStatusFn = createServerFn({ method: "POST" })
         tx,
       );
       return { id: updated.id, status: updated.status };
+    });
+  });
+
+// -----------------------------------------------------------------------------
+// Branch Closures, Holidays & Special Operating Hours
+// -----------------------------------------------------------------------------
+export const listBranchClosuresFn = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        organizationId: z.string().uuid().optional(),
+        branchId: z.string().uuid().optional(),
+      })
+      .strict()
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requirePermission(session, orgId, "branches.view", data.branchId ?? null);
+
+    const rows = await getPrisma().branch_closures.findMany({
+      where: {
+        organization_id: orgId,
+        ...(data.branchId ? { branch_id: data.branchId } : {}),
+      },
+      include: { branches: { select: { name: true, branch_code: true } } },
+      orderBy: [{ start_date: "desc" }],
+    });
+
+    return rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id,
+      branchName: r.branches.name,
+      closureType: r.closure_type,
+      title: r.title,
+      description: r.description,
+      startDate: dateToIsoDate(r.start_date),
+      endDate: dateToIsoDate(r.end_date),
+      isFullDay: r.is_full_day,
+      specialOpenTime: r.special_open_time ? dbTimeToHm(r.special_open_time) : null,
+      specialCloseTime: r.special_close_time ? dbTimeToHm(r.special_close_time) : null,
+      isRecurringYearly: r.is_recurring_yearly,
+      status: r.status,
+    }));
+  });
+
+export const upsertBranchClosureFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) => branchClosureSchema.parse(input))
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requirePermission(session, orgId, "branches.update", data.branchId);
+    const meta = getRequestMeta();
+
+    return getPrisma().$transaction(async (tx) => {
+      const payload = {
+        closure_type: data.closureType,
+        title: data.title,
+        description: data.description ?? null,
+        start_date: new Date(`${data.startDate}T00:00:00Z`),
+        end_date: new Date(`${data.endDate}T00:00:00Z`),
+        is_full_day: data.isFullDay,
+        special_open_time:
+          !data.isFullDay && data.specialOpenTime
+            ? new Date(`1970-01-01T${data.specialOpenTime}:00Z`)
+            : null,
+        special_close_time:
+          !data.isFullDay && data.specialCloseTime
+            ? new Date(`1970-01-01T${data.specialCloseTime}:00Z`)
+            : null,
+        is_recurring_yearly: data.isRecurringYearly,
+        status: data.status,
+        updated_by: session.userId,
+      };
+
+      const saved = data.id
+        ? await tx.branch_closures.update({
+            where: { id: data.id },
+            data: payload,
+          })
+        : await tx.branch_closures.create({
+            data: {
+              organization_id: orgId,
+              branch_id: data.branchId,
+              created_by: session.userId,
+              ...payload,
+            },
+          });
+
+      await logAuditEvent(
+        {
+          organizationId: orgId,
+          branchId: data.branchId,
+          actorUserId: session.userId,
+          action: data.id ? "branch_closure.updated" : "branch_closure.created",
+          entityType: "branch_closure",
+          entityId: saved.id,
+          ...meta,
+        },
+        tx,
+      );
+      return { id: saved.id };
+    });
+  });
+
+export const deleteBranchClosureFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        organizationId: z.string().uuid().optional(),
+        id: z.string().uuid(),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    const meta = getRequestMeta();
+
+    return getPrisma().$transaction(async (tx) => {
+      const existing = await tx.branch_closures.findFirst({
+        where: { organization_id: orgId, id: data.id },
+      });
+      if (!existing) throw AppError.notFound("Branch closure");
+      await requirePermission(session, orgId, "branches.update", existing.branch_id);
+
+      await tx.branch_closures.delete({ where: { id: existing.id } });
+      await logAuditEvent(
+        {
+          organizationId: orgId,
+          branchId: existing.branch_id,
+          actorUserId: session.userId,
+          action: "branch_closure.deleted",
+          entityType: "branch_closure",
+          entityId: existing.id,
+          ...meta,
+        },
+        tx,
+      );
+      return { ok: true };
     });
   });

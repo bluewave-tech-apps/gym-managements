@@ -2,6 +2,10 @@ import type { Prisma } from "@/server/db/generated/prisma/client";
 import { logAuditEvent } from "@/server/lib/audit";
 import { generateReferenceCode } from "@/server/memberships/codes";
 import { isoDateToUtcDate, todayInTimezone, toIsoDateString } from "@/server/memberships/dates";
+import { recordScheduleChange } from "@/server/scheduling/audit";
+import { queueSchedulingDomainEvent } from "@/server/scheduling/notifications";
+import { getSessionBookingSummary } from "@/server/scheduling/booking-integration";
+import type { BookingImpactPolicy } from "@/server/scheduling/types";
 
 export interface ExecuteApprovedRequestInput {
   organizationId: string;
@@ -353,6 +357,124 @@ export async function executeApprovedRequest(
             ${deltaSign}::integer
           )
         `;
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "class_scheduling.late_cancel": {
+        const sessionId = String(payload.sessionId ?? input.entityId ?? "");
+        const reason = String(payload.reason ?? input.comments ?? "Approved late cancellation");
+        const policy = (payload.bookingImpactPolicy as BookingImpactPolicy) ?? "PRESERVE_AND_NOTIFY";
+        const sess = await tx.class_sessions.findFirst({
+          where: { organization_id: organizationId, id: sessionId },
+          include: { classes: { select: { name: true } } },
+        });
+        if (!sess) {
+          return { handled: true, executionStatus: "execution_failed", executionError: "Class session not found." };
+        }
+        if (sess.status === "completed" || sess.status === "cancelled") {
+          return { handled: true, executionStatus: "skipped", executionError: null };
+        }
+        const bk = await getSessionBookingSummary(tx, organizationId, sess.id);
+        await tx.class_sessions.update({
+          where: { id: sess.id },
+          data: {
+            status: "cancelled",
+            booking_availability: "closed",
+            cancel_reason: reason,
+            cancelled_at: now,
+            cancelled_by: approverUserId,
+            updated_by: approverUserId,
+          },
+        });
+        await tx.session_status_history.create({
+          data: {
+            organization_id: organizationId,
+            session_id: sess.id,
+            from_status: sess.status,
+            to_status: "cancelled",
+            reason,
+            actor_user_id: approverUserId,
+            metadata: { approvalRequestId: requestId, bookingImpactPolicy: policy },
+          },
+        });
+        await recordScheduleChange(tx, {
+          organizationId,
+          branchId: sess.branch_id,
+          scheduleId: sess.schedule_id,
+          sessionId: sess.id,
+          entityType: "session",
+          action: "class_session.late_cancelled_approved",
+          fieldChanges: [{ field: "status", oldValue: sess.status, newValue: "cancelled" }],
+          bookingImpactPolicy: policy,
+          affectedBookingCount: bk.confirmedCount + bk.pendingCount,
+          reason,
+          approvalRequestId: requestId,
+          actorUserId: approverUserId,
+          ...input.requestMeta,
+        });
+        await queueSchedulingDomainEvent(tx, {
+          organizationId,
+          branchId: sess.branch_id,
+          eventType: "class_session.cancelled",
+          aggregateType: "class_session",
+          aggregateId: sess.id,
+          idempotencyKey: `session_cancel_app:${requestId}`,
+          payload: {
+            session_id: sess.id,
+            class_name: sess.classes.name,
+            reason,
+            booking_impact_policy: policy,
+            affected_booking_count: bk.confirmedCount + bk.pendingCount,
+          },
+          affectedMemberIds: [...bk.activeMemberIds, ...bk.waitlistedMemberIds],
+        });
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "class_scheduling.capacity_override": {
+        const sessionId = String(payload.sessionId ?? input.entityId ?? "");
+        const newCapacity = Number(payload.newCapacity ?? 0);
+        const sess = await tx.class_sessions.findFirst({
+          where: { organization_id: organizationId, id: sessionId },
+        });
+        if (!sess || !Number.isInteger(newCapacity) || newCapacity < Math.max(1, sess.booked_count)) {
+          return { handled: true, executionStatus: "execution_failed", executionError: "Invalid session or capacity." };
+        }
+        await tx.class_sessions.update({
+          where: { id: sess.id },
+          data: { capacity: newCapacity, updated_by: approverUserId },
+        });
+        await recordScheduleChange(tx, {
+          organizationId,
+          branchId: sess.branch_id,
+          scheduleId: sess.schedule_id,
+          sessionId: sess.id,
+          entityType: "session",
+          action: "class_session.capacity_override_approved",
+          fieldChanges: [{ field: "capacity", oldValue: sess.capacity, newValue: newCapacity }],
+          reason: String(payload.reason ?? input.comments ?? "Approved capacity override"),
+          approvalRequestId: requestId,
+          actorUserId: approverUserId,
+          ...input.requestMeta,
+        });
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "class_scheduling.warning_override":
+      case "class_scheduling.critical_change": {
+        const sessionId = String(payload.sessionId ?? input.entityId ?? "");
+        const branchId = input.branchId ?? (payload.branchId ? String(payload.branchId) : null);
+        await recordScheduleChange(tx, {
+          organizationId,
+          branchId,
+          sessionId: sessionId || null,
+          entityType: "session",
+          action: `${requestType}.approved`,
+          reason: String(payload.reason ?? input.comments ?? "Approved via workflow"),
+          approvalRequestId: requestId,
+          actorUserId: approverUserId,
+          ...input.requestMeta,
+        });
         return { handled: true, executionStatus: "executed", executionError: null };
       }
 
