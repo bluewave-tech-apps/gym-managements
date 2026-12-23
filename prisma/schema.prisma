@@ -559,6 +559,7 @@ model app_users {
   approval_actions                                                                              approval_actions[]
   approval_requests                                                                             approval_requests[]
   attendance_corrections                                                                        attendance_corrections[]
+  attendance_records_attendance_records_cancelled_byToapp_users                                 attendance_records[]                 @relation("attendance_records_cancelled_byToapp_users")
   attendance_records_attendance_records_checked_out_byToapp_users                               attendance_records[]                 @relation("attendance_records_checked_out_byToapp_users")
   attendance_records_attendance_records_recorded_byToapp_users                                  attendance_records[]                 @relation("attendance_records_recorded_byToapp_users")
   audit_logs                                                                                    audit_logs[]
@@ -809,6 +810,7 @@ model branches {
   approval_requests                                             approval_requests[]
   attendance_corrections                                        attendance_corrections[]
   attendance_records                                            attendance_records[]
+  qr_token_redemptions                                          qr_token_redemptions[]
   booking_policies                                              booking_policies?
   organizations                                                 organizations                        @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   class_attendance                                              class_attendance[]
@@ -1006,6 +1008,7 @@ model members {
   member_consents                                                       member_consents[]
   member_contacts                                                       member_contacts[]
   member_credentials                                                    member_credentials[]
+  qr_token_redemptions                                                  qr_token_redemptions[]
   member_documents                                                      member_documents[]
   member_emergency_contacts                                             member_emergency_contacts[]
   member_guardian_relationships                                         member_guardian_relationships[]
@@ -1163,6 +1166,7 @@ model organizations {
   member_consents                     member_consents[]
   member_contacts                     member_contacts[]
   member_credentials                  member_credentials[]
+  qr_token_redemptions                qr_token_redemptions[]
   member_document_types               member_document_types[]
   member_documents                    member_documents[]
   member_emergency_contacts           member_emergency_contacts[]
@@ -1498,26 +1502,41 @@ model attendance_records {
   entry_method                                           String
   check_in_at                                            DateTime                   @default(now()) @db.Timestamptz(6)
   check_out_at                                           DateTime?                  @db.Timestamptz(6)
-  recorded_by                                            String                     @db.Uuid
+  recorded_by                                            String?                    @db.Uuid
   checked_out_by                                         String?                    @db.Uuid
   device_id                                              String?
   idempotency_key                                        String?
   created_at                                             DateTime                   @default(now()) @db.Timestamptz(6)
   updated_at                                             DateTime                   @default(now()) @db.Timestamptz(6)
+  status                                                 String                     @default("open")
+  check_out_method                                       String?
+  attendance_date                                        DateTime                   @default(dbgenerated("CURRENT_DATE")) @db.Date
+  access_device_id                                       String?                    @db.Uuid
+  access_point_id                                        String?                    @db.Uuid
+  notes                                                  String?
+  cancelled_at                                           DateTime?                  @db.Timestamptz(6)
+  cancelled_by                                           String?                    @db.Uuid
+  cancellation_reason                                    String?
+  auto_closed_reason                                     String?
   attendance_corrections                                 attendance_corrections[]
+  access_devices                                         access_devices?            @relation(fields: [organization_id, access_device_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_device_fk")
+  access_points                                          access_points?             @relation(fields: [organization_id, access_point_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_point_fk")
   membership_access_attempts                             membership_access_attempts @relation(fields: [organization_id, access_attempt_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_attempt_fk")
   branches                                               branches                   @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_branch_fk")
   members                                                members                    @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_member_fk")
   membership_subscriptions                               membership_subscriptions?  @relation(fields: [organization_id, subscription_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_sub_fk")
+  app_users_attendance_records_cancelled_byToapp_users   app_users?                 @relation("attendance_records_cancelled_byToapp_users", fields: [cancelled_by], references: [id], onUpdate: NoAction)
   app_users_attendance_records_checked_out_byToapp_users app_users?                 @relation("attendance_records_checked_out_byToapp_users", fields: [checked_out_by], references: [id], onUpdate: NoAction)
   organizations                                          organizations              @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  app_users_attendance_records_recorded_byToapp_users    app_users                  @relation("attendance_records_recorded_byToapp_users", fields: [recorded_by], references: [id], onUpdate: NoAction)
+  app_users_attendance_records_recorded_byToapp_users    app_users?                 @relation("attendance_records_recorded_byToapp_users", fields: [recorded_by], references: [id], onUpdate: NoAction)
 
   @@unique([organization_id, id], map: "ar_org_id_key")
   @@unique([organization_id, idempotency_key], map: "uq_attendance_idempotency", where: raw("(idempotency_key IS NOT NULL)"))
-  @@unique([organization_id, member_id], map: "uq_attendance_open_session", where: raw("(check_out_at IS NULL)"))
+  @@unique([organization_id, member_id], map: "uq_attendance_open_session", where: raw("((check_out_at IS NULL) AND (status = 'open'::text))"))
   @@index([organization_id, member_id, check_in_at(sort: Desc)], map: "idx_attendance_member_day")
   @@index([organization_id, branch_id, check_in_at(sort: Desc)], map: "idx_attendance_org_branch_day")
+  @@index([organization_id, branch_id, attendance_date(sort: Desc), status], map: "idx_att_org_branch_attdate")
+  @@index([organization_id, status, check_in_at], map: "idx_att_org_status_open", where: raw("(status = 'open'::text)"))
   @@schema("public")
 }
 
@@ -1540,15 +1559,21 @@ model member_credentials {
   created_at                                         DateTime                     @default(now()) @db.Timestamptz(6)
   updated_at                                         DateTime                     @default(now()) @db.Timestamptz(6)
   expires_at                                         DateTime?                    @db.Timestamptz(6)
+  credential_mode                                    String                       @default("static")
+  token_version                                      Int                          @default(1)
+  last_used_at                                       DateTime?                    @db.Timestamptz(6)
   members                                            members                      @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "mc_member_fk")
   app_users_member_credentials_issued_byToapp_users  app_users?                   @relation("member_credentials_issued_byToapp_users", fields: [issued_by], references: [id], onUpdate: NoAction)
   organizations                                      organizations                @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   app_users_member_credentials_revoked_byToapp_users app_users?                   @relation("member_credentials_revoked_byToapp_users", fields: [revoked_by], references: [id], onUpdate: NoAction)
   membership_access_attempts                         membership_access_attempts[]
+  qr_token_redemptions                               qr_token_redemptions[]
 
   @@unique([organization_id, id], map: "mc_org_id_key")
-  @@unique([member_id, credential_type], map: "uq_member_credentials_active_type", where: raw("(status = 'active'::text)"))
+  @@unique([member_id, credential_type], map: "uq_member_credentials_active_static", where: raw("((status = 'active'::text) AND (credential_mode = 'static'::text))"))
+  @@unique([member_id, credential_type], map: "uq_member_credentials_active_dynamic", where: raw("((status = 'active'::text) AND (credential_mode = 'dynamic'::text))"))
   @@index([organization_id, member_id, status], map: "idx_member_credentials_org_member")
+  @@index([organization_id, expires_at], map: "idx_mc_expires_active", where: raw("((status = 'active'::text) AND (expires_at IS NOT NULL))"))
   @@schema("public")
 }
 
@@ -1569,10 +1594,14 @@ model membership_access_attempts {
   device_id                String?
   override_reason          String?
   approval_request_id      String?                   @db.Uuid
-  recorded_by              String                    @db.Uuid
+  recorded_by              String?                   @db.Uuid
   evaluated_at             DateTime                  @default(now()) @db.Timestamptz(6)
   access_point_id          String?                   @db.Uuid
   access_device_id         String?                   @db.Uuid
+  request_id               String?
+  decision                 String?
+  denial_reason_message_ar String?
+  idempotency_key          String?
   attendance_records       attendance_records[]
   access_devices           access_devices?           @relation(fields: [organization_id, access_device_id], references: [organization_id, id], onUpdate: NoAction, map: "maa_access_device_fk")
   access_points            access_points?            @relation(fields: [organization_id, access_point_id], references: [organization_id, id], onUpdate: NoAction, map: "maa_access_point_fk")
@@ -1582,10 +1611,12 @@ model membership_access_attempts {
   membership_subscriptions membership_subscriptions? @relation(fields: [organization_id, subscription_id], references: [organization_id, id], onUpdate: NoAction, map: "maa_sub_fk")
   approval_requests        approval_requests?        @relation(fields: [approval_request_id], references: [id], onUpdate: NoAction)
   organizations            organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  app_users                app_users                 @relation(fields: [recorded_by], references: [id], onUpdate: NoAction)
+  app_users                app_users?                @relation(fields: [recorded_by], references: [id], onUpdate: NoAction)
 
   @@unique([organization_id, id], map: "maa_org_id_key")
+  @@unique([organization_id, idempotency_key], map: "uq_maa_idempotency", where: raw("(idempotency_key IS NOT NULL)"))
   @@index([organization_id, branch_id, evaluated_at(sort: Desc)], map: "idx_maa_org_branch_time")
+  @@index([organization_id, branch_id, access_result, evaluated_at(sort: Desc)], map: "idx_maa_org_branch_result_time")
   @@index([organization_id, member_id, evaluated_at(sort: Desc)], map: "idx_maa_org_member_time", where: raw("(member_id IS NOT NULL)"))
   @@index([organization_id, branch_id, evaluated_at(sort: Desc)], map: "idx_maa_org_denied_recent", where: raw("(access_result = 'denied'::text)"))
   @@schema("public")
@@ -2042,6 +2073,7 @@ model access_devices {
   organizations              organizations                @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   branches                   branches                     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "ad_branch_fk")
   access_points              access_points                @relation(fields: [organization_id, access_point_id], references: [organization_id, id], onUpdate: NoAction, map: "ad_point_fk")
+  attendance_records         attendance_records[]
   membership_access_attempts membership_access_attempts[]
 
   @@unique([organization_id, device_code], map: "ad_org_code_key")
@@ -2065,6 +2097,7 @@ model access_points {
   access_devices             access_devices[]
   organizations              organizations                @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   branches                   branches                     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "ap_branch_fk")
+  attendance_records         attendance_records[]
   membership_access_attempts membership_access_attempts[]
 
   @@unique([organization_id, branch_id, code], map: "ap_org_branch_code_key")
@@ -2079,18 +2112,56 @@ model access_policies {
   organization_id                String        @unique(map: "uq_access_policies_org_default", where: raw("(branch_id IS NULL)")) @db.Uuid
   branch_id                      String?       @db.Uuid
   duplicate_entry_policy         String        @default("block_open_session")
-  duplicate_window_minutes       Int           @default(15)
+  duplicate_window_minutes       Int           @default(5)
   qr_ttl_minutes                 Int?
   failed_attempt_alert_threshold Int           @default(5)
   failed_attempt_window_minutes  Int           @default(15)
   updated_by                     String?       @db.Uuid
   created_at                     DateTime      @default(now()) @db.Timestamptz(6)
   updated_at                     DateTime      @default(now()) @db.Timestamptz(6)
+  attendance_enabled             Boolean       @default(true)
+  qr_checkin_enabled             Boolean       @default(true)
+  allow_static_qr                Boolean       @default(true)
+  allow_dynamic_qr               Boolean       @default(true)
+  dynamic_qr_ttl_seconds         Int           @default(60)
+  require_active_subscription    Boolean       @default(true)
+  block_frozen_subscriptions     Boolean       @default(true)
+  block_expired_subscriptions    Boolean       @default(true)
+  manual_checkin_enabled         Boolean       @default(true)
+  manual_checkout_enabled        Boolean       @default(true)
+  require_checkout               Boolean       @default(false)
+  auto_checkout_enabled          Boolean       @default(false)
+  auto_checkout_after_hours      Int           @default(12)
+  enforce_device_auth            Boolean       @default(false)
+  allow_multiple_open_sessions   Boolean       @default(false)
+  stale_session_warning_hours    Int           @default(6)
+  attendance_timezone            String?
   organizations                  organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   app_users                      app_users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
   branches                       branches?     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "acp_branch_fk")
 
   @@unique([organization_id, branch_id], map: "uq_access_policies_branch_override", where: raw("(branch_id IS NOT NULL)"))
+  @@schema("public")
+}
+
+/// Tracks redeemed dynamic QR token JTIs until expiry for atomic single-use replay prevention.
+model qr_token_redemptions {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id    String             @db.Uuid
+  credential_id      String             @db.Uuid
+  member_id          String             @db.Uuid
+  jti                String
+  branch_id          String?            @db.Uuid
+  redeemed_at        DateTime           @default(now()) @db.Timestamptz(6)
+  expires_at         DateTime           @db.Timestamptz(6)
+  branches           branches?          @relation(fields: [organization_id, branch_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "qtr_branch_fk")
+  member_credentials member_credentials @relation(fields: [organization_id, credential_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "qtr_cred_fk")
+  members            members            @relation(fields: [organization_id, member_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "qtr_member_fk")
+  organizations      organizations      @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, jti], map: "qtr_org_jti_key")
+  @@index([expires_at], map: "idx_qtr_expires_at")
+  @@index([organization_id, member_id, redeemed_at(sort: Desc)], map: "idx_qtr_org_member_redeemed")
   @@schema("public")
 }
 

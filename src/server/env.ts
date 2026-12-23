@@ -24,6 +24,8 @@ const serverEnvSchema = z
     VITE_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
     STORAGE_DRIVER: z.string().default("local"),
     STORAGE_BUCKET: z.string().default("gym-assets"),
+    QR_SIGNING_SECRET: z.string().default(""),
+    QR_SIGNING_KEY_VERSION: z.coerce.number().int().min(1).max(999).default(1),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   })
   .superRefine((val, ctx) => {
@@ -40,6 +42,13 @@ const serverEnvSchema = z
           code: z.ZodIssueCode.custom,
           path: ["AUTH_SECRET"],
           message: "AUTH_SECRET must be at least 32 characters in production.",
+        });
+      }
+      if (val.QR_SIGNING_SECRET.length > 0 && val.QR_SIGNING_SECRET.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["QR_SIGNING_SECRET"],
+          message: "QR_SIGNING_SECRET must be at least 32 characters in production.",
         });
       }
     }

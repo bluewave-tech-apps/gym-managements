@@ -8,11 +8,12 @@ import { getRequestMeta } from "@/server/auth/cookies";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { generateInvitationToken, hashInvitationToken } from "@/server/lib/security";
+import { generateQrCredential, normalizeNationalId, normalizePhone } from "@/server/memberships/codes";
+import { issueMemberQr, revokeQrCredentialById } from "@/server/attendance/qr-credential-service";
 import {
-  generateQrCredential,
-  normalizeNationalId,
-  normalizePhone,
-} from "@/server/memberships/codes";
+  ATTENDANCE_PERM_GROUPS,
+  requireAnyAttendancePermission,
+} from "@/server/attendance/permissions";
 import { allocateNextMemberCode } from "@/server/members/code-generator";
 import { evaluateDuplicates } from "@/server/members/duplicates";
 import { maskEmail, maskPhone } from "@/server/members/masking";
@@ -1075,62 +1076,31 @@ export const issueMemberQrCredentialFn = createServerFn({ method: "POST" })
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
     const prisma = getPrisma();
-    const meta = getRequestMeta();
 
     const member = await prisma.members.findFirst({ where: { id: data.memberId, organization_id: orgId } });
     if (!member) throw AppError.notFound("Member");
 
-    await requirePermission(
+    await requireAnyAttendancePermission(
       session,
       orgId,
-      "membership_access.credentials.manage",
+      ATTENDANCE_PERM_GROUPS.qrGenerate,
       member.registration_branch_id ?? null,
     );
 
-    const qr = generateQrCredential();
-    return prisma.$transaction(async (tx) => {
-      await tx.member_credentials.updateMany({
-        where: { organization_id: orgId, member_id: member.id, credential_type: "qr", status: "active" },
-        data: {
-          status: "revoked",
-          revoked_by: session.userId,
-          revoked_at: new Date(),
-          revocation_reason: data.reason ?? "Rotated for new QR credential",
-        },
-      });
-
-      const created = await tx.member_credentials.create({
-        data: {
-          organization_id: orgId,
-          member_id: member.id,
-          credential_type: "qr",
-          credential_prefix: qr.credentialPrefix,
-          token_hash: qr.tokenHash,
-          status: "active",
-          issued_by: session.userId,
-        },
-      });
-
-      await logSecurityEvent(
-        {
-          organizationId: orgId,
-          branchId: member.registration_branch_id,
-          actorUserId: session.userId,
-          eventType: "qr_credential_issued",
-          severity: "info",
-          metadata: { memberId: member.id, credentialId: created.id, credentialPrefix: qr.credentialPrefix },
-          ...meta,
-        },
-        { db: tx },
-      );
-
-      return {
-        credentialId: created.id,
-        credentialPrefix: created.credential_prefix,
-        rawToken: qr.rawToken,
-        issuedAt: created.issued_at.toISOString(),
-      };
+    const issued = await issueMemberQr({
+      organizationId: orgId,
+      memberId: member.id,
+      credentialMode: "static",
+      actorUserId: session.userId,
+      reason: data.reason,
+      requestMeta: getRequestMeta(),
     });
+    return {
+      credentialId: issued.credentialId,
+      credentialPrefix: issued.credentialPrefix,
+      rawToken: issued.rawToken,
+      issuedAt: issued.issuedAt,
+    };
   });
 
 export const revokeMemberQrCredentialFn = createServerFn({ method: "POST" })
@@ -1139,46 +1109,32 @@ export const revokeMemberQrCredentialFn = createServerFn({ method: "POST" })
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
     const prisma = getPrisma();
-    const meta = getRequestMeta();
 
     const member = await prisma.members.findFirst({ where: { id: data.memberId, organization_id: orgId } });
     if (!member) throw AppError.notFound("Member");
 
-    await requirePermission(
+    await requireAnyAttendancePermission(
       session,
       orgId,
-      "membership_access.credentials.manage",
+      ATTENDANCE_PERM_GROUPS.qrRevoke,
       member.registration_branch_id ?? null,
     );
 
-    return prisma.$transaction(async (tx) => {
-      const updated = await tx.member_credentials.updateMany({
-        where: { organization_id: orgId, member_id: member.id, credential_type: "qr", status: "active" },
-        data: {
-          status: "revoked",
-          revoked_by: session.userId,
-          revoked_at: new Date(),
-          revocation_reason: data.reason ?? "Revoked by staff",
-        },
-      });
-
-      if (updated.count === 0) throw AppError.notFound("Active QR credential");
-
-      await logSecurityEvent(
-        {
-          organizationId: orgId,
-          branchId: member.registration_branch_id,
-          actorUserId: session.userId,
-          eventType: "qr_credential_revoked",
-          severity: "medium",
-          metadata: { memberId: member.id, reason: data.reason ?? "Revoked by staff" },
-          ...meta,
-        },
-        { db: tx },
-      );
-
-      return { ok: true, revokedCount: updated.count };
+    const activeCred = await prisma.member_credentials.findFirst({
+      where: { organization_id: orgId, member_id: member.id, credential_type: "qr", credential_mode: "static", status: "active" },
+      select: { id: true },
     });
+    if (!activeCred) throw AppError.notFound("Active QR credential");
+
+    await revokeQrCredentialById({
+      organizationId: orgId,
+      credentialId: activeCred.id,
+      actorUserId: session.userId,
+      reason: data.reason,
+      requestMeta: getRequestMeta(),
+    });
+
+    return { ok: true, revokedCount: 1 };
   });
 
 // -----------------------------------------------------------------------------

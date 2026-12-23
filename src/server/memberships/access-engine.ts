@@ -1,35 +1,44 @@
 /**
- * Pure 10-step centralized Membership Access Eligibility Evaluator.
- * Zero DB/UI dependencies; shared by QR scan and manual search entry paths.
+ * Pure centralized Membership Access Eligibility Evaluator.
+ * Zero DB/UI dependencies; shared by QR scan (static & dynamic), manual search,
+ * and manual check-in entry paths.
+ *
+ * Backward compatible with existing tests (`allowed`, `denialReasonCode`, `denialReasonMessage`)
+ * while also emitting structured `decision`, `canonicalCode`, and localized EN/AR messages.
  */
+import {
+  type AccessDecision,
+  type CanonicalDenialCode,
+  DENIAL_REASON_CATALOG,
+  type LegacyDenialCode,
+} from "@/features/attendance/denial-reasons";
 
-export type DenialReasonCode =
-  | "branch_inactive"
-  | "invalid_credential"
-  | "credential_revoked"
-  | "member_not_found"
-  | "member_blocked"
-  | "member_suspended"
-  | "member_archived"
-  | "member_inactive"
-  | "member_pending"
-  | "no_subscription"
-  | "payment_incomplete"
-  | "subscription_not_started"
-  | "subscription_expired"
-  | "subscription_frozen"
-  | "subscription_suspended"
-  | "subscription_cancelled"
-  | "branch_not_allowed"
-  | "daily_visit_limit_reached";
+export type DenialReasonCode = LegacyDenialCode;
+
+export interface AccessPolicyFlags {
+  attendanceEnabled: boolean;
+  qrCheckinEnabled: boolean;
+  allowStaticQr: boolean;
+  allowDynamicQr: boolean;
+  requireActiveSubscription: boolean;
+  blockFrozenSubscriptions: boolean;
+  blockExpiredSubscriptions: boolean;
+  duplicateEntryPolicy: "block_open_session" | "warn" | "allow";
+  duplicateWindowMinutes: number;
+  allowMultipleOpenSessions: boolean;
+}
 
 export interface AccessEvaluationInput {
   branchActive: boolean;
   branchId: string;
   branchToday: string; // YYYY-MM-DD in branch timezone
   entryMethod: "qr" | "manual_search";
+  credentialMode?: "static" | "dynamic" | "unknown";
   credentialFound?: boolean;
   credentialStatus?: "active" | "revoked" | null;
+  credentialExpired?: boolean;
+  credentialReplayed?: boolean;
+  credentialBadFormat?: boolean;
   member: {
     status: string;
     registrationBranchId: string | null;
@@ -43,6 +52,8 @@ export interface AccessEvaluationInput {
     branchAvailabilityMode: "all_branches" | "selected_branches" | "home_branch_only";
     allowedAccessBranchIds: string[];
     dailyVisitLimit: number; // 0 = unlimited
+    allowedHoursStart?: string | null; // "HH:MM" in branch local time
+    allowedHoursEnd?: string | null;   // "HH:MM" in branch local time
     materializedBranchAccess?: {
       accessType: "allowed" | "denied";
       validFrom: string;
@@ -51,117 +62,235 @@ export interface AccessEvaluationInput {
   } | null;
   orgMultiBranchMode: "all_branches" | "home_branch_only" | "selected_branches";
   todayVisitsCount: number;
+  branchLocalTimeHHMM?: string | null; // e.g. "14:30"
+  hasOpenSession?: boolean;
+  lastCheckInAt?: Date | null;
+  now?: Date;
+  policy?: Partial<AccessPolicyFlags>;
 }
 
 export interface AccessEvaluationResult {
   allowed: boolean;
+  decision: AccessDecision;
+  canonicalCode: CanonicalDenialCode | null;
   denialReasonCode: DenialReasonCode | null;
   denialReasonMessage: string | null;
+  denialReasonMessageAr: string | null;
 }
 
-function deny(code: DenialReasonCode, message: string): AccessEvaluationResult {
-  return { allowed: false, denialReasonCode: code, denialReasonMessage: message };
+function deny(
+  canonicalCode: CanonicalDenialCode,
+  overrideMessageEn?: string,
+  overrideDecision: AccessDecision = "DENIED",
+): AccessEvaluationResult {
+  const meta = DENIAL_REASON_CATALOG[canonicalCode];
+  return {
+    allowed: false,
+    decision: overrideDecision,
+    canonicalCode,
+    denialReasonCode: meta.legacyCode,
+    denialReasonMessage: overrideMessageEn ?? meta.messageEn,
+    denialReasonMessageAr: meta.messageAr,
+  };
+}
+
+function isOutsideAllowedHours(
+  currentHHMM: string,
+  startHHMM: string,
+  endHHMM: string,
+): boolean {
+  if (startHHMM <= endHHMM) {
+    return currentHHMM < startHHMM || currentHHMM > endHHMM;
+  }
+  // Overnight window (e.g., 20:00 -> 04:00)
+  return currentHHMM < startHHMM && currentHHMM > endHHMM;
 }
 
 export function evaluateMembershipAccess(input: AccessEvaluationInput): AccessEvaluationResult {
+  const policy: AccessPolicyFlags = {
+    attendanceEnabled: input.policy?.attendanceEnabled ?? true,
+    qrCheckinEnabled: input.policy?.qrCheckinEnabled ?? true,
+    allowStaticQr: input.policy?.allowStaticQr ?? true,
+    allowDynamicQr: input.policy?.allowDynamicQr ?? true,
+    requireActiveSubscription: input.policy?.requireActiveSubscription ?? true,
+    blockFrozenSubscriptions: input.policy?.blockFrozenSubscriptions ?? true,
+    blockExpiredSubscriptions: input.policy?.blockExpiredSubscriptions ?? true,
+    duplicateEntryPolicy: input.policy?.duplicateEntryPolicy ?? "block_open_session",
+    duplicateWindowMinutes: input.policy?.duplicateWindowMinutes ?? 5,
+    allowMultipleOpenSessions: input.policy?.allowMultipleOpenSessions ?? false,
+  };
+
+  // 0. Global attendance & QR policy gates
+  if (!policy.attendanceEnabled) {
+    return deny("ATTENDANCE_DISABLED");
+  }
+  if (input.entryMethod === "qr" && !policy.qrCheckinEnabled) {
+    return deny("QR_CHECKIN_DISABLED");
+  }
+
   // 1. Valid active branch
   if (!input.branchActive) {
-    return deny("branch_inactive", "This branch is currently inactive.");
+    return deny("BRANCH_INACTIVE");
   }
 
   // 2. Credential verification for QR scans
   if (input.entryMethod === "qr") {
+    if (input.credentialBadFormat) {
+      return deny("INVALID_QR");
+    }
+    if (input.credentialMode === "static" && !policy.allowStaticQr) {
+      return deny("STATIC_QR_DISABLED");
+    }
+    if (input.credentialMode === "dynamic" && !policy.allowDynamicQr) {
+      return deny("DYNAMIC_QR_DISABLED");
+    }
     if (!input.credentialFound) {
-      return deny("invalid_credential", "Invalid or unrecognized QR credential.");
+      return deny("INVALID_QR");
     }
     if (input.credentialStatus !== "active") {
-      return deny("credential_revoked", "This QR credential has been revoked.");
+      return deny("REVOKED_CREDENTIAL");
+    }
+    if (input.credentialExpired) {
+      return deny("EXPIRED_CREDENTIAL");
+    }
+    if (input.credentialReplayed) {
+      return deny("REPLAYED_CREDENTIAL");
     }
   }
 
   // 3. Member status check
   if (!input.member) {
-    return deny("member_not_found", "Member record not found.");
+    return deny("MEMBER_NOT_FOUND");
   }
   if (input.member.status !== "active") {
     switch (input.member.status) {
       case "blocked":
-        return deny("member_blocked", "Member account is blocked.");
+        return deny("BLOCKED_MEMBER");
       case "suspended":
-        return deny("member_suspended", "Member account is suspended.");
+        return deny("SUSPENDED_MEMBER");
       case "archived":
-        return deny("member_archived", "Member account is archived.");
+        return deny("ARCHIVED_MEMBER");
       case "inactive":
-        return deny("member_inactive", "Member account is inactive.");
+        return deny("INACTIVE_MEMBER");
       default:
-        return deny("member_pending", "Member account is pending verification.");
+        return deny("PENDING_MEMBER");
     }
   }
 
   // 4. Subscription existence
   const sub = input.subscription;
   if (!sub) {
-    return deny("no_subscription", "No subscription found for this member.");
-  }
-
-  // 5. Payment completion gate
-  if (sub.paymentStatus !== "completed") {
-    return deny("payment_incomplete", "Subscription payment is not completed.");
-  }
-
-  // 6. Status-specific checks
-  if (sub.status === "cancelled") {
-    return deny("subscription_cancelled", "Subscription has been cancelled.");
-  }
-  if (sub.status === "suspended") {
-    return deny("subscription_suspended", "Subscription is currently suspended.");
-  }
-  if (sub.status === "frozen") {
-    return deny("subscription_frozen", "Subscription is currently frozen.");
-  }
-
-  // 7. Start date check
-  if (input.branchToday < sub.startDate || sub.status === "scheduled") {
-    return deny("subscription_not_started", `Subscription does not start until ${sub.startDate}.`);
-  }
-
-  // 8. Expiration check
-  if (input.branchToday > sub.endDate || sub.status === "expired") {
-    return deny("subscription_expired", `Subscription expired on ${sub.endDate}.`);
-  }
-
-  // 9. Branch access policy (prefer materialized subscription_branch_access when present)
-  if (sub.materializedBranchAccess) {
-    if (
-      sub.materializedBranchAccess.accessType !== "allowed" ||
-      input.branchToday < sub.materializedBranchAccess.validFrom ||
-      input.branchToday >= sub.materializedBranchAccess.validUntilExclusive
-    ) {
-      return deny("branch_not_allowed", "Subscription branch access policy denies entry at this branch.");
+    if (policy.requireActiveSubscription) {
+      return deny("NO_ACTIVE_SUBSCRIPTION", "No subscription found for this member.");
     }
   } else {
-    const homeBranchId = input.member.registrationBranchId ?? sub.branchId;
-    if (input.orgMultiBranchMode === "home_branch_only" && input.branchId !== homeBranchId) {
-      return deny("branch_not_allowed", "Organization policy restricts access to the member's home branch.");
+    // 5. Payment completion gate
+    if (sub.paymentStatus !== "completed") {
+      return deny("PAYMENT_REQUIREMENT_NOT_MET", "Subscription payment is not completed.");
     }
-    if (sub.branchAvailabilityMode === "home_branch_only" && input.branchId !== homeBranchId) {
-      return deny("branch_not_allowed", "This plan permits access only at the home branch.");
+
+    // 6. Status-specific checks
+    if (sub.status === "cancelled") {
+      return deny("CANCELLED_SUBSCRIPTION");
     }
+    if (sub.status === "suspended") {
+      return deny("SUSPENDED_SUBSCRIPTION");
+    }
+    if (sub.status === "frozen" && policy.blockFrozenSubscriptions) {
+      return deny("FROZEN_SUBSCRIPTION");
+    }
+
+    // 7. Start date check
+    if (input.branchToday < sub.startDate || sub.status === "scheduled") {
+      return deny("SUBSCRIPTION_NOT_STARTED", `Subscription does not start until ${sub.startDate}.`);
+    }
+
+    // 8. Expiration check
+    if ((input.branchToday > sub.endDate || sub.status === "expired") && policy.blockExpiredSubscriptions) {
+      return deny("EXPIRED_SUBSCRIPTION", `Subscription expired on ${sub.endDate}.`);
+    }
+
+    // 9. Branch access policy (prefer materialized subscription_branch_access when present)
+    if (sub.materializedBranchAccess) {
+      if (
+        sub.materializedBranchAccess.accessType !== "allowed" ||
+        input.branchToday < sub.materializedBranchAccess.validFrom ||
+        input.branchToday >= sub.materializedBranchAccess.validUntilExclusive
+      ) {
+        return deny(
+          "BRANCH_NOT_ALLOWED",
+          "Subscription branch access policy denies entry at this branch.",
+        );
+      }
+    } else {
+      const homeBranchId = input.member.registrationBranchId ?? sub.branchId;
+      if (input.orgMultiBranchMode === "home_branch_only" && input.branchId !== homeBranchId) {
+        return deny(
+          "BRANCH_NOT_ALLOWED",
+          "Organization policy restricts access to the member's home branch.",
+        );
+      }
+      if (sub.branchAvailabilityMode === "home_branch_only" && input.branchId !== homeBranchId) {
+        return deny("BRANCH_NOT_ALLOWED", "This plan permits access only at the home branch.");
+      }
+      if (
+        sub.branchAvailabilityMode === "selected_branches" &&
+        !sub.allowedAccessBranchIds.includes(input.branchId)
+      ) {
+        return deny("BRANCH_NOT_ALLOWED", "This plan does not grant access to this branch.");
+      }
+    }
+
+    // 10. Allowed access hours check (if plan configures a daily time window)
     if (
-      sub.branchAvailabilityMode === "selected_branches" &&
-      !sub.allowedAccessBranchIds.includes(input.branchId)
+      input.branchLocalTimeHHMM &&
+      sub.allowedHoursStart &&
+      sub.allowedHoursEnd &&
+      isOutsideAllowedHours(input.branchLocalTimeHHMM, sub.allowedHoursStart, sub.allowedHoursEnd)
     ) {
-      return deny("branch_not_allowed", "This plan does not grant access to this branch.");
+      return deny(
+        "OUTSIDE_ALLOWED_HOURS",
+        `Entry permitted only between ${sub.allowedHoursStart} and ${sub.allowedHoursEnd}.`,
+      );
+    }
+
+    // 11. Daily visit limit entitlement check
+    if (sub.dailyVisitLimit > 0 && input.todayVisitsCount >= sub.dailyVisitLimit) {
+      return deny(
+        "ENTITLEMENT_EXHAUSTED",
+        `Daily visit limit (${sub.dailyVisitLimit}) has already been reached today.`,
+      );
     }
   }
 
-  // 10. Daily visit limit entitlement check
-  if (sub.dailyVisitLimit > 0 && input.todayVisitsCount >= sub.dailyVisitLimit) {
+  // 12. Duplicate check-in interval check (default 5 min)
+  if (input.lastCheckInAt && policy.duplicateWindowMinutes > 0 && policy.duplicateEntryPolicy !== "allow") {
+    const nowMs = (input.now ?? new Date()).getTime();
+    const elapsedMs = nowMs - input.lastCheckInAt.getTime();
+    if (elapsedMs >= 0 && elapsedMs < policy.duplicateWindowMinutes * 60_000) {
+      return deny(
+        "DUPLICATE_CHECKIN",
+        `Member already checked in within the last ${policy.duplicateWindowMinutes} minutes.`,
+        policy.duplicateEntryPolicy === "warn" ? "MANUAL_REVIEW_REQUIRED" : "DENIED",
+      );
+    }
+  }
+
+  // 13. Open session check (when multiple open sessions are disallowed)
+  if (input.hasOpenSession && !policy.allowMultipleOpenSessions && policy.duplicateEntryPolicy !== "allow") {
     return deny(
-      "daily_visit_limit_reached",
-      `Daily visit limit (${sub.dailyVisitLimit}) has already been reached today.`,
+      "ALREADY_CHECKED_IN",
+      DENIAL_REASON_CATALOG.ALREADY_CHECKED_IN.messageEn,
+      "ALREADY_CHECKED_IN",
     );
   }
 
-  return { allowed: true, denialReasonCode: null, denialReasonMessage: null };
+  return {
+    allowed: true,
+    decision: "ALLOWED",
+    canonicalCode: null,
+    denialReasonCode: null,
+    denialReasonMessage: null,
+    denialReasonMessageAr: null,
+  };
 }

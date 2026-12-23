@@ -48,7 +48,15 @@ export type SecurityEventType =
   | "branch_access_overridden"
   | "branch_access_recalculated"
   | "cancellation_approved"
-  | "freeze_approved";
+  | "freeze_approved"
+  | "qr_replay_attempt"
+  | "qr_credential_regenerated"
+  | "unauthorized_device_attempt"
+  | "attendance_device_registered"
+  | "attendance_device_updated"
+  | "attendance_cancelled"
+  | "attendance_corrected"
+  | "attendance_auto_closed";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 

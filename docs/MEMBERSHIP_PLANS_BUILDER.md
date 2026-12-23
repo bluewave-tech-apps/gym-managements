@@ -62,6 +62,7 @@ erDiagram
 | `20261225000700_plan_builder_rls_and_security.sql` | Enables RLS, revokes `anon`/`PUBLIC`, grants `SELECT` to `authenticated`, creates tenant+RBAC policies on all 17 tables | No (CREATE POLICY) | Drop policies / revert grants |
 | `20261225000800_plan_builder_indexes_comments.sql` | 25 supporting indexes + table/column/function `COMMENT` documentation | Indexes yes | Drop indexes |
 | `20261225000900_seed_plan_builder_reference_data.sql` | Seeds 11 currencies (`EGP` incl.), 6 system customer types, 7 entitlement categories, links 9 `membership_benefit_types` | Yes | Delete reference rows if unreferenced |
+| `20261225001000_grant_plan_builder_function_execute.sql` | Grants `EXECUTE` to `service_role, postgres` on the 9 callable Plan Builder functions from `20261225000400` and re-states the grant on `generate_subscription_entitlements` | Yes | `REVOKE EXECUTE ... FROM service_role, postgres` |
 
 ## Verification Commands
 

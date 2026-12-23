@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
 import { ErrorState } from "@/components/shared/error-state";
@@ -158,6 +158,21 @@ function SettingsOrganizationPage() {
       </form>
 
       <MembershipLifecycleSettingsCard />
+
+      <Card className="max-w-2xl">
+        <CardHeader>
+          <CardTitle>Attendance &amp; QR Access Policies</CardTitle>
+          <CardDescription>
+            Manage QR check-in rules, static/dynamic credential policies, duplicate intervals (default 5 min),
+            check-out rules, auto-checkout, and scanner device authentication (org defaults + branch overrides).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="outline">
+            <Link to="/access/policies">Open Attendance &amp; QR Policies</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -24,10 +24,15 @@ import { Route as InvitationsAcceptRouteImport } from './routes/invitations/acce
 import { Route as RegisterRequestIndexRouteImport } from './routes/register-request/index'
 import { Route as RegisterRequestStatusRouteImport } from './routes/register-request/status'
 import { Route as AppAccessIndexRouteImport } from './routes/_app/access/index'
+import { Route as AppAccessDevicesRouteImport } from './routes/_app/access/devices'
+import { Route as AppAccessLogsRouteImport } from './routes/_app/access/logs'
+import { Route as AppAccessPointsRouteImport } from './routes/_app/access/points'
+import { Route as AppAccessPoliciesRouteImport } from './routes/_app/access/policies'
 import { Route as AppAccountChangePasswordRouteImport } from './routes/_app/account/change-password'
 import { Route as AppApprovalsIndexRouteImport } from './routes/_app/approvals/index'
 import { Route as AppApprovalsPoliciesRouteImport } from './routes/_app/approvals/policies'
 import { Route as AppAttendanceIndexRouteImport } from './routes/_app/attendance/index'
+import { Route as AppAttendanceCorrectionsRouteImport } from './routes/_app/attendance/corrections'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppAuditPermissionsRouteImport } from './routes/_app/audit/permissions'
 import { Route as AppBranchesIndexRouteImport } from './routes/_app/branches/index'
@@ -62,6 +67,12 @@ import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_ap
 import { Route as AppSubscriptionsDashboardRouteImport } from './routes/_app/subscriptions/dashboard'
 import { Route as AppSubscriptionsNewRouteImport } from './routes/_app/subscriptions/new'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
+import { Route as ApiAttendanceIndexRouteImport } from './routes/api/attendance/index'
+import { Route as ApiAttendanceIdRouteImport } from './routes/api/attendance/$id'
+import { Route as ApiAttendanceCheckInRouteImport } from './routes/api/attendance/check-in'
+import { Route as ApiAttendanceCheckOutRouteImport } from './routes/api/attendance/check-out'
+import { Route as ApiAttendanceReportsRouteImport } from './routes/api/attendance/reports'
+import { Route as ApiAttendanceScanRouteImport } from './routes/api/attendance/scan'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 import { Route as AppMembersMemberIdEditRouteImport } from './routes/_app/members/$memberId_.edit'
 import { Route as AppSubscriptionsCancellationsIndexRouteImport } from './routes/_app/subscriptions/cancellations/index'
@@ -69,6 +80,13 @@ import { Route as AppSubscriptionsCancellationsRequestIdRouteImport } from './ro
 import { Route as AppSubscriptionsFreezesIndexRouteImport } from './routes/_app/subscriptions/freezes/index'
 import { Route as AppSubscriptionsFreezesFreezeIdRouteImport } from './routes/_app/subscriptions/freezes/$freezeId'
 import { Route as AppSubscriptionsGuestPassesIndexRouteImport } from './routes/_app/subscriptions/guest-passes/index'
+import { Route as ApiAttendanceIdCancelRouteImport } from './routes/api/attendance/$id/cancel'
+import { Route as ApiAttendanceDevicesIndexRouteImport } from './routes/api/attendance/devices/index'
+import { Route as ApiAttendanceDevicesIdRouteImport } from './routes/api/attendance/devices/$id'
+import { Route as ApiMembersIdAttendanceRouteImport } from './routes/api/members/$id/attendance'
+import { Route as ApiMembersIdQrCredentialsRouteImport } from './routes/api/members/$id/qr-credentials'
+import { Route as ApiQrCredentialsIdRegenerateRouteImport } from './routes/api/qr-credentials/$id/regenerate'
+import { Route as ApiQrCredentialsIdRevokeRouteImport } from './routes/api/qr-credentials/$id/revoke'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -144,6 +162,26 @@ const AppAccessIndexRoute = AppAccessIndexRouteImport.update({
   path: '/access/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAccessDevicesRoute = AppAccessDevicesRouteImport.update({
+  id: '/access/devices',
+  path: '/access/devices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccessLogsRoute = AppAccessLogsRouteImport.update({
+  id: '/access/logs',
+  path: '/access/logs',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccessPointsRoute = AppAccessPointsRouteImport.update({
+  id: '/access/points',
+  path: '/access/points',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccessPoliciesRoute = AppAccessPoliciesRouteImport.update({
+  id: '/access/policies',
+  path: '/access/policies',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAccountChangePasswordRoute =
   AppAccountChangePasswordRouteImport.update({
     id: '/account/change-password',
@@ -165,6 +203,12 @@ const AppAttendanceIndexRoute = AppAttendanceIndexRouteImport.update({
   path: '/attendance/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAttendanceCorrectionsRoute =
+  AppAttendanceCorrectionsRouteImport.update({
+    id: '/attendance/corrections',
+    path: '/attendance/corrections',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
   id: '/audit/',
   path: '/audit/',
@@ -338,6 +382,36 @@ const AppTrainersIndexRoute = AppTrainersIndexRouteImport.update({
   path: '/trainers/',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiAttendanceIndexRoute = ApiAttendanceIndexRouteImport.update({
+  id: '/api/attendance/',
+  path: '/api/attendance/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAttendanceIdRoute = ApiAttendanceIdRouteImport.update({
+  id: '/api/attendance/$id',
+  path: '/api/attendance/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAttendanceCheckInRoute = ApiAttendanceCheckInRouteImport.update({
+  id: '/api/attendance/check-in',
+  path: '/api/attendance/check-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAttendanceCheckOutRoute = ApiAttendanceCheckOutRouteImport.update({
+  id: '/api/attendance/check-out',
+  path: '/api/attendance/check-out',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAttendanceReportsRoute = ApiAttendanceReportsRouteImport.update({
+  id: '/api/attendance/reports',
+  path: '/api/attendance/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAttendanceScanRoute = ApiAttendanceScanRouteImport.update({
+  id: '/api/attendance/scan',
+  path: '/api/attendance/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
   id: '/account/mfa/setup',
   path: '/account/mfa/setup',
@@ -378,6 +452,45 @@ const AppSubscriptionsGuestPassesIndexRoute =
     path: '/subscriptions/guest-passes/',
     getParentRoute: () => AppRoute,
   } as any)
+const ApiAttendanceIdCancelRoute = ApiAttendanceIdCancelRouteImport.update({
+  id: '/cancel',
+  path: '/cancel',
+  getParentRoute: () => ApiAttendanceIdRoute,
+} as any)
+const ApiAttendanceDevicesIndexRoute =
+  ApiAttendanceDevicesIndexRouteImport.update({
+    id: '/api/attendance/devices/',
+    path: '/api/attendance/devices/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAttendanceDevicesIdRoute = ApiAttendanceDevicesIdRouteImport.update({
+  id: '/api/attendance/devices/$id',
+  path: '/api/attendance/devices/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMembersIdAttendanceRoute = ApiMembersIdAttendanceRouteImport.update({
+  id: '/api/members/$id/attendance',
+  path: '/api/members/$id/attendance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMembersIdQrCredentialsRoute =
+  ApiMembersIdQrCredentialsRouteImport.update({
+    id: '/api/members/$id/qr-credentials',
+    path: '/api/members/$id/qr-credentials',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiQrCredentialsIdRegenerateRoute =
+  ApiQrCredentialsIdRegenerateRouteImport.update({
+    id: '/api/qr-credentials/$id/regenerate',
+    path: '/api/qr-credentials/$id/regenerate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiQrCredentialsIdRevokeRoute =
+  ApiQrCredentialsIdRevokeRouteImport.update({
+    id: '/api/qr-credentials/$id/revoke',
+    path: '/api/qr-credentials/$id/revoke',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -393,8 +506,13 @@ export interface FileRoutesByFullPath {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/register-request/': typeof RegisterRequestIndexRoute
+  '/access/devices': typeof AppAccessDevicesRoute
+  '/access/logs': typeof AppAccessLogsRoute
+  '/access/points': typeof AppAccessPointsRoute
+  '/access/policies': typeof AppAccessPoliciesRoute
   '/account/change-password': typeof AppAccountChangePasswordRoute
   '/approvals/policies': typeof AppApprovalsPoliciesRoute
+  '/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
@@ -420,6 +538,11 @@ export interface FileRoutesByFullPath {
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
+  '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
+  '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
+  '/api/attendance/reports': typeof ApiAttendanceReportsRoute
+  '/api/attendance/scan': typeof ApiAttendanceScanRoute
   '/access/': typeof AppAccessIndexRoute
   '/approvals/': typeof AppApprovalsIndexRoute
   '/attendance/': typeof AppAttendanceIndexRoute
@@ -432,13 +555,21 @@ export interface FileRoutesByFullPath {
   '/payments/': typeof AppPaymentsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/trainers/': typeof AppTrainersIndexRoute
+  '/api/attendance/': typeof ApiAttendanceIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
   '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
+  '/api/attendance/$id/cancel': typeof ApiAttendanceIdCancelRoute
+  '/api/attendance/devices/$id': typeof ApiAttendanceDevicesIdRoute
+  '/api/members/$id/attendance': typeof ApiMembersIdAttendanceRoute
+  '/api/members/$id/qr-credentials': typeof ApiMembersIdQrCredentialsRoute
+  '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
+  '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
   '/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
   '/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
+  '/api/attendance/devices/': typeof ApiAttendanceDevicesIndexRoute
 }
 export interface FileRoutesByTo {
   '/account-suspended': typeof AccountSuspendedRoute
@@ -454,8 +585,13 @@ export interface FileRoutesByTo {
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/': typeof AppIndexRoute
   '/register-request': typeof RegisterRequestIndexRoute
+  '/access/devices': typeof AppAccessDevicesRoute
+  '/access/logs': typeof AppAccessLogsRoute
+  '/access/points': typeof AppAccessPointsRoute
+  '/access/policies': typeof AppAccessPoliciesRoute
   '/account/change-password': typeof AppAccountChangePasswordRoute
   '/approvals/policies': typeof AppApprovalsPoliciesRoute
+  '/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
@@ -481,6 +617,11 @@ export interface FileRoutesByTo {
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
+  '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
+  '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
+  '/api/attendance/reports': typeof ApiAttendanceReportsRoute
+  '/api/attendance/scan': typeof ApiAttendanceScanRoute
   '/access': typeof AppAccessIndexRoute
   '/approvals': typeof AppApprovalsIndexRoute
   '/attendance': typeof AppAttendanceIndexRoute
@@ -493,13 +634,21 @@ export interface FileRoutesByTo {
   '/payments': typeof AppPaymentsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/trainers': typeof AppTrainersIndexRoute
+  '/api/attendance': typeof ApiAttendanceIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
   '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
+  '/api/attendance/$id/cancel': typeof ApiAttendanceIdCancelRoute
+  '/api/attendance/devices/$id': typeof ApiAttendanceDevicesIdRoute
+  '/api/members/$id/attendance': typeof ApiMembersIdAttendanceRoute
+  '/api/members/$id/qr-credentials': typeof ApiMembersIdQrCredentialsRoute
+  '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
+  '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
   '/subscriptions/cancellations': typeof AppSubscriptionsCancellationsIndexRoute
   '/subscriptions/freezes': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes': typeof AppSubscriptionsGuestPassesIndexRoute
+  '/api/attendance/devices': typeof ApiAttendanceDevicesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -517,8 +666,13 @@ export interface FileRoutesById {
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/_app/': typeof AppIndexRoute
   '/register-request/': typeof RegisterRequestIndexRoute
+  '/_app/access/devices': typeof AppAccessDevicesRoute
+  '/_app/access/logs': typeof AppAccessLogsRoute
+  '/_app/access/points': typeof AppAccessPointsRoute
+  '/_app/access/policies': typeof AppAccessPoliciesRoute
   '/_app/account/change-password': typeof AppAccountChangePasswordRoute
   '/_app/approvals/policies': typeof AppApprovalsPoliciesRoute
+  '/_app/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/_app/audit/permissions': typeof AppAuditPermissionsRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
@@ -544,6 +698,11 @@ export interface FileRoutesById {
   '/_app/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/_app/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/_app/subscriptions/new': typeof AppSubscriptionsNewRoute
+  '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
+  '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
+  '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
+  '/api/attendance/reports': typeof ApiAttendanceReportsRoute
+  '/api/attendance/scan': typeof ApiAttendanceScanRoute
   '/_app/access/': typeof AppAccessIndexRoute
   '/_app/approvals/': typeof AppApprovalsIndexRoute
   '/_app/attendance/': typeof AppAttendanceIndexRoute
@@ -556,13 +715,21 @@ export interface FileRoutesById {
   '/_app/payments/': typeof AppPaymentsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/trainers/': typeof AppTrainersIndexRoute
+  '/api/attendance/': typeof ApiAttendanceIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/_app/members/$memberId_/edit': typeof AppMembersMemberIdEditRoute
   '/_app/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/_app/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
+  '/api/attendance/$id/cancel': typeof ApiAttendanceIdCancelRoute
+  '/api/attendance/devices/$id': typeof ApiAttendanceDevicesIdRoute
+  '/api/members/$id/attendance': typeof ApiMembersIdAttendanceRoute
+  '/api/members/$id/qr-credentials': typeof ApiMembersIdQrCredentialsRoute
+  '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
+  '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
   '/_app/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
   '/_app/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/_app/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
+  '/api/attendance/devices/': typeof ApiAttendanceDevicesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -580,8 +747,13 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/register-request/status'
     | '/register-request/'
+    | '/access/devices'
+    | '/access/logs'
+    | '/access/points'
+    | '/access/policies'
     | '/account/change-password'
     | '/approvals/policies'
+    | '/attendance/corrections'
     | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
@@ -607,6 +779,11 @@ export interface FileRouteTypes {
     | '/subscriptions/$subscriptionId'
     | '/subscriptions/dashboard'
     | '/subscriptions/new'
+    | '/api/attendance/$id'
+    | '/api/attendance/check-in'
+    | '/api/attendance/check-out'
+    | '/api/attendance/reports'
+    | '/api/attendance/scan'
     | '/access/'
     | '/approvals/'
     | '/attendance/'
@@ -619,13 +796,21 @@ export interface FileRouteTypes {
     | '/payments/'
     | '/subscriptions/'
     | '/trainers/'
+    | '/api/attendance/'
     | '/account/mfa/setup'
     | '/members/$memberId/edit'
     | '/subscriptions/cancellations/$requestId'
     | '/subscriptions/freezes/$freezeId'
+    | '/api/attendance/$id/cancel'
+    | '/api/attendance/devices/$id'
+    | '/api/members/$id/attendance'
+    | '/api/members/$id/qr-credentials'
+    | '/api/qr-credentials/$id/regenerate'
+    | '/api/qr-credentials/$id/revoke'
     | '/subscriptions/cancellations/'
     | '/subscriptions/freezes/'
     | '/subscriptions/guest-passes/'
+    | '/api/attendance/devices/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/account-suspended'
@@ -641,8 +826,13 @@ export interface FileRouteTypes {
     | '/register-request/status'
     | '/'
     | '/register-request'
+    | '/access/devices'
+    | '/access/logs'
+    | '/access/points'
+    | '/access/policies'
     | '/account/change-password'
     | '/approvals/policies'
+    | '/attendance/corrections'
     | '/audit/permissions'
     | '/employees/invitations'
     | '/employees/requests'
@@ -668,6 +858,11 @@ export interface FileRouteTypes {
     | '/subscriptions/$subscriptionId'
     | '/subscriptions/dashboard'
     | '/subscriptions/new'
+    | '/api/attendance/$id'
+    | '/api/attendance/check-in'
+    | '/api/attendance/check-out'
+    | '/api/attendance/reports'
+    | '/api/attendance/scan'
     | '/access'
     | '/approvals'
     | '/attendance'
@@ -680,13 +875,21 @@ export interface FileRouteTypes {
     | '/payments'
     | '/subscriptions'
     | '/trainers'
+    | '/api/attendance'
     | '/account/mfa/setup'
     | '/members/$memberId/edit'
     | '/subscriptions/cancellations/$requestId'
     | '/subscriptions/freezes/$freezeId'
+    | '/api/attendance/$id/cancel'
+    | '/api/attendance/devices/$id'
+    | '/api/members/$id/attendance'
+    | '/api/members/$id/qr-credentials'
+    | '/api/qr-credentials/$id/regenerate'
+    | '/api/qr-credentials/$id/revoke'
     | '/subscriptions/cancellations'
     | '/subscriptions/freezes'
     | '/subscriptions/guest-passes'
+    | '/api/attendance/devices'
   id:
     | '__root__'
     | '/_app'
@@ -703,8 +906,13 @@ export interface FileRouteTypes {
     | '/register-request/status'
     | '/_app/'
     | '/register-request/'
+    | '/_app/access/devices'
+    | '/_app/access/logs'
+    | '/_app/access/points'
+    | '/_app/access/policies'
     | '/_app/account/change-password'
     | '/_app/approvals/policies'
+    | '/_app/attendance/corrections'
     | '/_app/audit/permissions'
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
@@ -730,6 +938,11 @@ export interface FileRouteTypes {
     | '/_app/subscriptions/$subscriptionId'
     | '/_app/subscriptions/dashboard'
     | '/_app/subscriptions/new'
+    | '/api/attendance/$id'
+    | '/api/attendance/check-in'
+    | '/api/attendance/check-out'
+    | '/api/attendance/reports'
+    | '/api/attendance/scan'
     | '/_app/access/'
     | '/_app/approvals/'
     | '/_app/attendance/'
@@ -742,13 +955,21 @@ export interface FileRouteTypes {
     | '/_app/payments/'
     | '/_app/subscriptions/'
     | '/_app/trainers/'
+    | '/api/attendance/'
     | '/_app/account/mfa/setup'
     | '/_app/members/$memberId_/edit'
     | '/_app/subscriptions/cancellations/$requestId'
     | '/_app/subscriptions/freezes/$freezeId'
+    | '/api/attendance/$id/cancel'
+    | '/api/attendance/devices/$id'
+    | '/api/members/$id/attendance'
+    | '/api/members/$id/qr-credentials'
+    | '/api/qr-credentials/$id/regenerate'
+    | '/api/qr-credentials/$id/revoke'
     | '/_app/subscriptions/cancellations/'
     | '/_app/subscriptions/freezes/'
     | '/_app/subscriptions/guest-passes/'
+    | '/api/attendance/devices/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -765,6 +986,18 @@ export interface RootRouteChildren {
   InvitationsAcceptRoute: typeof InvitationsAcceptRoute
   RegisterRequestStatusRoute: typeof RegisterRequestStatusRoute
   RegisterRequestIndexRoute: typeof RegisterRequestIndexRoute
+  ApiAttendanceIdRoute: typeof ApiAttendanceIdRouteWithChildren
+  ApiAttendanceCheckInRoute: typeof ApiAttendanceCheckInRoute
+  ApiAttendanceCheckOutRoute: typeof ApiAttendanceCheckOutRoute
+  ApiAttendanceReportsRoute: typeof ApiAttendanceReportsRoute
+  ApiAttendanceScanRoute: typeof ApiAttendanceScanRoute
+  ApiAttendanceIndexRoute: typeof ApiAttendanceIndexRoute
+  ApiAttendanceDevicesIdRoute: typeof ApiAttendanceDevicesIdRoute
+  ApiMembersIdAttendanceRoute: typeof ApiMembersIdAttendanceRoute
+  ApiMembersIdQrCredentialsRoute: typeof ApiMembersIdQrCredentialsRoute
+  ApiQrCredentialsIdRegenerateRoute: typeof ApiQrCredentialsIdRegenerateRoute
+  ApiQrCredentialsIdRevokeRoute: typeof ApiQrCredentialsIdRevokeRoute
+  ApiAttendanceDevicesIndexRoute: typeof ApiAttendanceDevicesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -874,6 +1107,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccessIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/access/devices': {
+      id: '/_app/access/devices'
+      path: '/access/devices'
+      fullPath: '/access/devices'
+      preLoaderRoute: typeof AppAccessDevicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/access/logs': {
+      id: '/_app/access/logs'
+      path: '/access/logs'
+      fullPath: '/access/logs'
+      preLoaderRoute: typeof AppAccessLogsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/access/points': {
+      id: '/_app/access/points'
+      path: '/access/points'
+      fullPath: '/access/points'
+      preLoaderRoute: typeof AppAccessPointsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/access/policies': {
+      id: '/_app/access/policies'
+      path: '/access/policies'
+      fullPath: '/access/policies'
+      preLoaderRoute: typeof AppAccessPoliciesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/account/change-password': {
       id: '/_app/account/change-password'
       path: '/account/change-password'
@@ -900,6 +1161,13 @@ declare module '@tanstack/react-router' {
       path: '/attendance'
       fullPath: '/attendance/'
       preLoaderRoute: typeof AppAttendanceIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/attendance/corrections': {
+      id: '/_app/attendance/corrections'
+      path: '/attendance/corrections'
+      fullPath: '/attendance/corrections'
+      preLoaderRoute: typeof AppAttendanceCorrectionsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/audit/': {
@@ -1140,6 +1408,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTrainersIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/attendance/': {
+      id: '/api/attendance/'
+      path: '/api/attendance'
+      fullPath: '/api/attendance/'
+      preLoaderRoute: typeof ApiAttendanceIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/attendance/$id': {
+      id: '/api/attendance/$id'
+      path: '/api/attendance/$id'
+      fullPath: '/api/attendance/$id'
+      preLoaderRoute: typeof ApiAttendanceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/attendance/check-in': {
+      id: '/api/attendance/check-in'
+      path: '/api/attendance/check-in'
+      fullPath: '/api/attendance/check-in'
+      preLoaderRoute: typeof ApiAttendanceCheckInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/attendance/check-out': {
+      id: '/api/attendance/check-out'
+      path: '/api/attendance/check-out'
+      fullPath: '/api/attendance/check-out'
+      preLoaderRoute: typeof ApiAttendanceCheckOutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/attendance/reports': {
+      id: '/api/attendance/reports'
+      path: '/api/attendance/reports'
+      fullPath: '/api/attendance/reports'
+      preLoaderRoute: typeof ApiAttendanceReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/attendance/scan': {
+      id: '/api/attendance/scan'
+      path: '/api/attendance/scan'
+      fullPath: '/api/attendance/scan'
+      preLoaderRoute: typeof ApiAttendanceScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/account/mfa/setup': {
       id: '/_app/account/mfa/setup'
       path: '/account/mfa/setup'
@@ -1189,13 +1499,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSubscriptionsGuestPassesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/attendance/$id/cancel': {
+      id: '/api/attendance/$id/cancel'
+      path: '/cancel'
+      fullPath: '/api/attendance/$id/cancel'
+      preLoaderRoute: typeof ApiAttendanceIdCancelRouteImport
+      parentRoute: typeof ApiAttendanceIdRoute
+    }
+    '/api/attendance/devices/': {
+      id: '/api/attendance/devices/'
+      path: '/api/attendance/devices'
+      fullPath: '/api/attendance/devices/'
+      preLoaderRoute: typeof ApiAttendanceDevicesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/attendance/devices/$id': {
+      id: '/api/attendance/devices/$id'
+      path: '/api/attendance/devices/$id'
+      fullPath: '/api/attendance/devices/$id'
+      preLoaderRoute: typeof ApiAttendanceDevicesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/members/$id/attendance': {
+      id: '/api/members/$id/attendance'
+      path: '/api/members/$id/attendance'
+      fullPath: '/api/members/$id/attendance'
+      preLoaderRoute: typeof ApiMembersIdAttendanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/members/$id/qr-credentials': {
+      id: '/api/members/$id/qr-credentials'
+      path: '/api/members/$id/qr-credentials'
+      fullPath: '/api/members/$id/qr-credentials'
+      preLoaderRoute: typeof ApiMembersIdQrCredentialsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qr-credentials/$id/regenerate': {
+      id: '/api/qr-credentials/$id/regenerate'
+      path: '/api/qr-credentials/$id/regenerate'
+      fullPath: '/api/qr-credentials/$id/regenerate'
+      preLoaderRoute: typeof ApiQrCredentialsIdRegenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qr-credentials/$id/revoke': {
+      id: '/api/qr-credentials/$id/revoke'
+      path: '/api/qr-credentials/$id/revoke'
+      fullPath: '/api/qr-credentials/$id/revoke'
+      preLoaderRoute: typeof ApiQrCredentialsIdRevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
+  AppAccessDevicesRoute: typeof AppAccessDevicesRoute
+  AppAccessLogsRoute: typeof AppAccessLogsRoute
+  AppAccessPointsRoute: typeof AppAccessPointsRoute
+  AppAccessPoliciesRoute: typeof AppAccessPoliciesRoute
   AppAccountChangePasswordRoute: typeof AppAccountChangePasswordRoute
   AppApprovalsPoliciesRoute: typeof AppApprovalsPoliciesRoute
+  AppAttendanceCorrectionsRoute: typeof AppAttendanceCorrectionsRoute
   AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
@@ -1244,8 +1608,13 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
+  AppAccessDevicesRoute: AppAccessDevicesRoute,
+  AppAccessLogsRoute: AppAccessLogsRoute,
+  AppAccessPointsRoute: AppAccessPointsRoute,
+  AppAccessPoliciesRoute: AppAccessPoliciesRoute,
   AppAccountChangePasswordRoute: AppAccountChangePasswordRoute,
   AppApprovalsPoliciesRoute: AppApprovalsPoliciesRoute,
+  AppAttendanceCorrectionsRoute: AppAttendanceCorrectionsRoute,
   AppAuditPermissionsRoute: AppAuditPermissionsRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
@@ -1296,6 +1665,18 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface ApiAttendanceIdRouteChildren {
+  ApiAttendanceIdCancelRoute: typeof ApiAttendanceIdCancelRoute
+}
+
+const ApiAttendanceIdRouteChildren: ApiAttendanceIdRouteChildren = {
+  ApiAttendanceIdCancelRoute: ApiAttendanceIdCancelRoute,
+}
+
+const ApiAttendanceIdRouteWithChildren = ApiAttendanceIdRoute._addFileChildren(
+  ApiAttendanceIdRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AccountSuspendedRoute: AccountSuspendedRoute,
@@ -1310,6 +1691,18 @@ const rootRouteChildren: RootRouteChildren = {
   InvitationsAcceptRoute: InvitationsAcceptRoute,
   RegisterRequestStatusRoute: RegisterRequestStatusRoute,
   RegisterRequestIndexRoute: RegisterRequestIndexRoute,
+  ApiAttendanceIdRoute: ApiAttendanceIdRouteWithChildren,
+  ApiAttendanceCheckInRoute: ApiAttendanceCheckInRoute,
+  ApiAttendanceCheckOutRoute: ApiAttendanceCheckOutRoute,
+  ApiAttendanceReportsRoute: ApiAttendanceReportsRoute,
+  ApiAttendanceScanRoute: ApiAttendanceScanRoute,
+  ApiAttendanceIndexRoute: ApiAttendanceIndexRoute,
+  ApiAttendanceDevicesIdRoute: ApiAttendanceDevicesIdRoute,
+  ApiMembersIdAttendanceRoute: ApiMembersIdAttendanceRoute,
+  ApiMembersIdQrCredentialsRoute: ApiMembersIdQrCredentialsRoute,
+  ApiQrCredentialsIdRegenerateRoute: ApiQrCredentialsIdRegenerateRoute,
+  ApiQrCredentialsIdRevokeRoute: ApiQrCredentialsIdRevokeRoute,
+  ApiAttendanceDevicesIndexRoute: ApiAttendanceDevicesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

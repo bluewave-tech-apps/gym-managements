@@ -10,8 +10,12 @@ function baseInput(overrides: Partial<AccessEvaluationInput> = {}): AccessEvalua
     branchId: BRANCH_A,
     branchToday: "2026-12-22",
     entryMethod: "qr",
+    credentialMode: "dynamic",
     credentialFound: true,
     credentialStatus: "active",
+    credentialExpired: false,
+    credentialReplayed: false,
+    credentialBadFormat: false,
     member: { status: "active", registrationBranchId: BRANCH_A },
     subscription: {
       status: "active",
@@ -25,67 +29,113 @@ function baseInput(overrides: Partial<AccessEvaluationInput> = {}): AccessEvalua
     },
     orgMultiBranchMode: "all_branches",
     todayVisitsCount: 0,
+    now: new Date("2026-12-22T10:00:00.000Z"),
     ...overrides,
   };
 }
 
-describe("10-step membership access evaluator", () => {
+describe("membership access evaluator", () => {
   it("allows valid active member with paid active subscription", () => {
     const res = evaluateMembershipAccess(baseInput());
     expect(res.allowed).toBe(true);
+    expect(res.decision).toBe("ALLOWED");
+    expect(res.canonicalCode).toBeNull();
     expect(res.denialReasonCode).toBeNull();
   });
 
-  it("denies forged and revoked QR credentials", () => {
+  it("denies forged, revoked, expired, and replayed QR credentials", () => {
     expect(evaluateMembershipAccess(baseInput({ credentialFound: false })).denialReasonCode).toBe(
       "invalid_credential",
     );
-    expect(evaluateMembershipAccess(baseInput({ credentialStatus: "revoked" })).denialReasonCode).toBe(
-      "credential_revoked",
+    expect(evaluateMembershipAccess(baseInput({ credentialBadFormat: true })).canonicalCode).toBe(
+      "INVALID_QR",
+    );
+    expect(evaluateMembershipAccess(baseInput({ credentialStatus: "revoked" })).canonicalCode).toBe(
+      "REVOKED_CREDENTIAL",
+    );
+    expect(evaluateMembershipAccess(baseInput({ credentialExpired: true })).canonicalCode).toBe(
+      "EXPIRED_CREDENTIAL",
+    );
+    expect(evaluateMembershipAccess(baseInput({ credentialReplayed: true })).canonicalCode).toBe(
+      "REPLAYED_CREDENTIAL",
     );
   });
 
-  it("denies blocked/suspended member, unpaid, future, expired, and frozen subscriptions", () => {
+  it("enforces policy toggles (static/dynamic disabled, attendance disabled, requireActiveSubscription)", () => {
+    expect(
+      evaluateMembershipAccess(baseInput({ policy: { attendanceEnabled: false } })).canonicalCode,
+    ).toBe("ATTENDANCE_DISABLED");
+    expect(
+      evaluateMembershipAccess(baseInput({ policy: { qrCheckinEnabled: false } })).canonicalCode,
+    ).toBe("QR_CHECKIN_DISABLED");
+    expect(
+      evaluateMembershipAccess(
+        baseInput({ credentialMode: "static", policy: { allowStaticQr: false } }),
+      ).canonicalCode,
+    ).toBe("STATIC_QR_DISABLED");
+    expect(
+      evaluateMembershipAccess(
+        baseInput({ credentialMode: "dynamic", policy: { allowDynamicQr: false } }),
+      ).canonicalCode,
+    ).toBe("DYNAMIC_QR_DISABLED");
+    expect(
+      evaluateMembershipAccess(
+        baseInput({ subscription: null, policy: { requireActiveSubscription: false } }),
+      ).allowed,
+    ).toBe(true);
+    expect(
+      evaluateMembershipAccess(
+        baseInput({ subscription: null, policy: { requireActiveSubscription: true } }),
+      ).canonicalCode,
+    ).toBe("NO_ACTIVE_SUBSCRIPTION");
+  });
+
+  it("denies blocked/suspended/inactive member, unpaid, future, expired, cancelled, and frozen subscriptions", () => {
     expect(
       evaluateMembershipAccess(baseInput({ member: { status: "blocked", registrationBranchId: BRANCH_A } }))
         .denialReasonCode,
     ).toBe("member_blocked");
     expect(
-      evaluateMembershipAccess(
-        baseInput({
-          subscription: { ...baseInput().subscription!, paymentStatus: "pending" },
-        }),
-      ).denialReasonCode,
-    ).toBe("payment_incomplete");
+      evaluateMembershipAccess(baseInput({ member: { status: "suspended", registrationBranchId: BRANCH_A } }))
+        .canonicalCode,
+    ).toBe("SUSPENDED_MEMBER");
+    expect(
+      evaluateMembershipAccess(baseInput({ member: { status: "inactive", registrationBranchId: BRANCH_A } }))
+        .canonicalCode,
+    ).toBe("INACTIVE_MEMBER");
     expect(
       evaluateMembershipAccess(
-        baseInput({
-          subscription: { ...baseInput().subscription!, startDate: "2026-12-25", status: "scheduled" },
-        }),
+        baseInput({ subscription: { ...baseInput().subscription!, paymentStatus: "pending" } }),
+      ).canonicalCode,
+    ).toBe("PAYMENT_REQUIREMENT_NOT_MET");
+    expect(
+      evaluateMembershipAccess(
+        baseInput({ subscription: { ...baseInput().subscription!, startDate: "2026-12-25", status: "scheduled" } }),
       ).denialReasonCode,
     ).toBe("subscription_not_started");
     expect(
       evaluateMembershipAccess(
-        baseInput({
-          subscription: { ...baseInput().subscription!, endDate: "2026-12-20" },
-        }),
-      ).denialReasonCode,
-    ).toBe("subscription_expired");
+        baseInput({ subscription: { ...baseInput().subscription!, endDate: "2026-12-20" } }),
+      ).canonicalCode,
+    ).toBe("EXPIRED_SUBSCRIPTION");
     expect(
       evaluateMembershipAccess(
-        baseInput({
-          subscription: { ...baseInput().subscription!, status: "frozen" },
-        }),
-      ).denialReasonCode,
-    ).toBe("subscription_frozen");
+        baseInput({ subscription: { ...baseInput().subscription!, status: "frozen" } }),
+      ).canonicalCode,
+    ).toBe("FROZEN_SUBSCRIPTION");
+    expect(
+      evaluateMembershipAccess(
+        baseInput({ subscription: { ...baseInput().subscription!, status: "cancelled" } }),
+      ).canonicalCode,
+    ).toBe("CANCELLED_SUBSCRIPTION");
   });
 
-  it("enforces org & plan branch restrictions and daily visit limits", () => {
+  it("enforces branch access restrictions, allowed hours, and daily visit limits", () => {
     expect(
       evaluateMembershipAccess(
         baseInput({ branchId: BRANCH_B, orgMultiBranchMode: "home_branch_only" }),
-      ).denialReasonCode,
-    ).toBe("branch_not_allowed");
+      ).canonicalCode,
+    ).toBe("BRANCH_NOT_ALLOWED");
     expect(
       evaluateMembershipAccess(
         baseInput({
@@ -96,15 +146,60 @@ describe("10-step membership access evaluator", () => {
             allowedAccessBranchIds: [BRANCH_A],
           },
         }),
-      ).denialReasonCode,
-    ).toBe("branch_not_allowed");
+      ).canonicalCode,
+    ).toBe("BRANCH_NOT_ALLOWED");
+    expect(
+      evaluateMembershipAccess(
+        baseInput({
+          branchLocalTimeHHMM: "07:00",
+          subscription: {
+            ...baseInput().subscription!,
+            allowedHoursStart: "09:00",
+            allowedHoursEnd: "17:00",
+          },
+        }),
+      ).canonicalCode,
+    ).toBe("OUTSIDE_ALLOWED_HOURS");
     expect(
       evaluateMembershipAccess(
         baseInput({
           subscription: { ...baseInput().subscription!, dailyVisitLimit: 1 },
           todayVisitsCount: 1,
         }),
-      ).denialReasonCode,
-    ).toBe("daily_visit_limit_reached");
+      ).canonicalCode,
+    ).toBe("ENTITLEMENT_EXHAUSTED");
+  });
+
+  it("prevents duplicate check-ins within configured interval and flags open sessions", () => {
+    const dup = evaluateMembershipAccess(
+      baseInput({
+        lastCheckInAt: new Date("2026-12-22T09:57:00.000Z"),
+        now: new Date("2026-12-22T10:00:00.000Z"),
+        policy: { duplicateWindowMinutes: 5 },
+      }),
+    );
+    expect(dup.allowed).toBe(false);
+    expect(dup.canonicalCode).toBe("DUPLICATE_CHECKIN");
+    expect(dup.denialReasonMessageAr).toBeTruthy();
+
+    const warnDup = evaluateMembershipAccess(
+      baseInput({
+        lastCheckInAt: new Date("2026-12-22T09:58:00.000Z"),
+        now: new Date("2026-12-22T10:00:00.000Z"),
+        policy: { duplicateWindowMinutes: 5, duplicateEntryPolicy: "warn" },
+      }),
+    );
+    expect(warnDup.decision).toBe("MANUAL_REVIEW_REQUIRED");
+
+    const open = evaluateMembershipAccess(
+      baseInput({
+        hasOpenSession: true,
+        lastCheckInAt: new Date("2026-12-22T08:00:00.000Z"),
+        now: new Date("2026-12-22T10:00:00.000Z"),
+      }),
+    );
+    expect(open.allowed).toBe(false);
+    expect(open.decision).toBe("ALREADY_CHECKED_IN");
+    expect(open.canonicalCode).toBe("ALREADY_CHECKED_IN");
   });
 });

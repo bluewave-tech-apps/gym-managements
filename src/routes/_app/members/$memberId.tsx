@@ -14,6 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MemberAvatarUploader } from "@/features/members/components/member-avatar-uploader";
 import { MemberQrCardDialog } from "@/features/members/components/member-qr-card";
+import {
+  MemberAttendanceSummaryPanel,
+  MemberQrCredentialsPanel,
+} from "@/features/members/components/member-qr-attendance-panels";
 import { MemberStatusDialog } from "@/features/members/components/member-status-dialog";
 import {
   MemberAddressesPanel,
@@ -71,7 +75,7 @@ function MemberProfilePage() {
     return <ErrorState error={profileQ.error ?? new Error("Member not found")} onRetry={() => void profileQ.refetch()} />;
   }
 
-  const { member, permissions, currentSubscription, subscriptions, payments, attendance, activityTimeline } =
+  const { member, permissions, currentSubscription, subscriptions, payments, activityTimeline } =
     profileQ.data;
 
   return (
@@ -171,6 +175,7 @@ function MemberProfilePage() {
             {permissions.canViewAttendance ? (
               <TabsTrigger value="attendance">{t("members.tab.attendance", "Attendance")}</TabsTrigger>
             ) : null}
+            <TabsTrigger value="qr">{t("members.tab.qr", "QR Credentials")}</TabsTrigger>
             {permissions.canViewPayments ? (
               <TabsTrigger value="payments">{t("members.tab.payments", "Payments")}</TabsTrigger>
             ) : null}
@@ -298,23 +303,18 @@ function MemberProfilePage() {
 
           {permissions.canViewAttendance ? (
             <TabsContent value="attendance">
-              <Card>
-                <CardHeader><CardTitle className="text-base">Attendance History (Read-Only)</CardTitle></CardHeader>
-                <CardContent className="space-y-2">
-                  {attendance.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No attendance records found.</p>
-                  ) : (
-                    attendance.map((a) => (
-                      <div key={a.id} className="flex items-center justify-between rounded-md border p-2.5 text-sm">
-                        <span>{a.branchName} · {a.entryMethod}</span>
-                        <span className="text-xs text-muted-foreground">{formatLocaleDateTime(a.checkInAt, locale)}</span>
-                      </div>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
+              <MemberAttendanceSummaryPanel memberId={memberId} />
             </TabsContent>
           ) : null}
+
+          <TabsContent value="qr">
+            <MemberQrCredentialsPanel
+              memberId={memberId}
+              memberName={member.fullName}
+              memberNumber={member.memberNumber}
+              branchName={member.registrationBranchName}
+            />
+          </TabsContent>
 
           {permissions.canViewPayments ? (
             <TabsContent value="payments">

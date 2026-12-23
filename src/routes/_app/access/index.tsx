@@ -1,8 +1,18 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CheckCircle2, QrCode, Search, ShieldAlert, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  History,
+  QrCode,
+  Search,
+  Settings2,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
 import { PermissionGuard, ProtectedRoute } from "@/components/auth/permission-guard";
@@ -30,12 +40,17 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { CameraQrScanner } from "@/features/access/components/camera-qr-scanner";
 import { membersListQueryOptions } from "@/features/members/queries";
+import { useAttendanceRealtime } from "@/hooks/use-attendance-realtime";
 import { useAuthorization } from "@/hooks/use-permission";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   listAccessAttemptsFn,
+  listAccessDevicesFn,
+  listAccessPointsFn,
   overrideAccessAndCheckInFn,
   validateMembershipAccessFn,
 } from "@/server/functions/access";
@@ -53,60 +68,48 @@ interface AttemptRow {
   memberNumber: string | null;
   entryMethod: string;
   accessResult: string;
+  decision: string | null;
   denialReasonCode: string | null;
   denialReasonMessage: string | null;
+  denialReasonMessageAr: string | null;
+  deviceName: string | null;
   evaluatedAt: string;
 }
 
-const attemptColumns: ColumnDef<AttemptRow>[] = [
-  {
-    accessorKey: "evaluatedAt",
-    header: "Time",
-    cell: ({ row }) => new Date(row.original.evaluatedAt).toLocaleTimeString(),
-  },
-  {
-    accessorKey: "memberName",
-    header: "Member",
-    cell: ({ row }) =>
-      row.original.memberName
-        ? `${row.original.memberName} (${row.original.memberNumber})`
-        : "Unknown / Forged QR",
-  },
-  { accessorKey: "branchName", header: "Branch" },
-  {
-    accessorKey: "entryMethod",
-    header: "Method",
-    cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.entryMethod.replace("_", " ")}</Badge>,
-  },
-  {
-    accessorKey: "accessResult",
-    header: "Result",
-    cell: ({ row }) => (
-      <Badge variant={row.original.accessResult === "allowed" ? "default" : "destructive"} className="capitalize">
-        {row.original.accessResult}
-      </Badge>
-    ),
-  },
-  {
-    accessorKey: "denialReasonMessage",
-    header: "Reason",
-    cell: ({ row }) => row.original.denialReasonMessage ?? "—",
-  },
-];
-
 function AccessScannerPage() {
   const auth = useAuthorization();
+  const { locale } = useI18n();
   const queryClient = useQueryClient();
 
   const [branchId, setBranchId] = React.useState(auth.accessibleBranches[0]?.id ?? "");
+  const [accessPointId, setAccessPointId] = React.useState<string>("none");
+  const [deviceId, setDeviceId] = React.useState<string>("none");
+  const [scanMode, setScanMode] = React.useState<"auto" | "check_in" | "check_out">("auto");
   const [qrInput, setQrInput] = React.useState("");
   const [memberSearch, setMemberSearch] = React.useState("");
   const [autoCheckIn, setAutoCheckIn] = React.useState(true);
   const [overrideOpen, setOverrideOpen] = React.useState(false);
   const [overrideMemberId, setOverrideMemberId] = React.useState("");
   const [overrideReason, setOverrideReason] = React.useState("");
+  const [networkError, setNetworkError] = React.useState<string | null>(null);
 
   const effectiveBranchId = branchId || auth.accessibleBranches[0]?.id || "";
+  useAttendanceRealtime(auth.organizationId, effectiveBranchId, Boolean(effectiveBranchId));
+
+  const canCheckIn =
+    auth.hasPermission("attendance.check_in") || auth.hasPermission("attendance.checkin");
+
+  const pointsQuery = useQuery({
+    queryKey: membershipKeys.access.points({ branchId: effectiveBranchId }),
+    queryFn: () => listAccessPointsFn({ data: { branchId: effectiveBranchId || null } }),
+    enabled: Boolean(effectiveBranchId),
+  });
+
+  const devicesQuery = useQuery({
+    queryKey: membershipKeys.access.devices({ branchId: effectiveBranchId }),
+    queryFn: () => listAccessDevicesFn({ data: { branchId: effectiveBranchId || null } }),
+    enabled: Boolean(effectiveBranchId),
+  });
 
   const membersQuery = useQuery({
     ...membersListQueryOptions({ query: memberSearch.trim() || undefined, page: 1, pageSize: 10 }),
@@ -115,7 +118,8 @@ function AccessScannerPage() {
 
   const attemptsQuery = useQuery({
     queryKey: membershipKeys.access.attempts({ branchId: effectiveBranchId }),
-    queryFn: () => listAccessAttemptsFn({ data: { branchId: effectiveBranchId || null, page: 1, pageSize: 20 } }),
+    queryFn: () =>
+      listAccessAttemptsFn({ data: { branchId: effectiveBranchId || null, page: 1, pageSize: 20 } }),
   });
 
   const refreshLogs = async () => {
@@ -127,22 +131,37 @@ function AccessScannerPage() {
 
   const validateMutation = useMutation({
     mutationFn: validateMembershipAccessFn,
+    onMutate: () => setNetworkError(null),
     onSuccess: async (res) => {
       setQrInput("");
       await refreshLogs();
       if (res.result === "allowed") {
-        if (res.duplicateOpenSession) {
-          toast.warning("Access allowed, but member already has an open check-in session.");
+        if (res.actionPerformed === "check_out") {
+          toast.success("Member checked out successfully");
         } else {
           toast.success(
             res.attendanceRecordId ? "Access Allowed — Checked In" : "Access Allowed",
           );
         }
+      } else if (res.decision === "ALREADY_CHECKED_IN" || res.denialReasonCode === "DUPLICATE_CHECKIN") {
+        toast.warning(
+          locale === "ar"
+            ? (res.denialReasonMessageAr ?? res.denialReasonMessage ?? "Already checked in")
+            : (res.denialReasonMessage ?? "Already checked in"),
+        );
       } else {
-        toast.error(res.denialReasonMessage ?? "Access Denied");
+        toast.error(
+          locale === "ar"
+            ? (res.denialReasonMessageAr ?? res.denialReasonMessage ?? "Access Denied")
+            : (res.denialReasonMessage ?? "Access Denied"),
+        );
       }
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => {
+      const msg = getErrorMessage(err);
+      setNetworkError(msg);
+      toast.error(msg);
+    },
   });
 
   const checkInMutation = useMutation({
@@ -165,74 +184,216 @@ function AccessScannerPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
+  const submitQr = React.useCallback(
+    (token: string) => {
+      if (!effectiveBranchId || !token.trim() || validateMutation.isPending) return;
+      validateMutation.mutate({
+        data: {
+          branchId: effectiveBranchId,
+          accessPointId: accessPointId !== "none" ? accessPointId : null,
+          deviceId: deviceId !== "none" ? deviceId : null,
+          entryMethod: "qr",
+          qrToken: token.trim(),
+          scanMode,
+          autoCheckIn: autoCheckIn && canCheckIn,
+          requestId: crypto.randomUUID(),
+          idempotencyKey: `scan-${crypto.randomUUID()}`,
+        },
+      });
+    },
+    [effectiveBranchId, accessPointId, deviceId, scanMode, autoCheckIn, canCheckIn, validateMutation],
+  );
+
+  const attemptColumns: ColumnDef<AttemptRow>[] = [
+    {
+      accessorKey: "evaluatedAt",
+      header: "Time",
+      cell: ({ row }) => new Date(row.original.evaluatedAt).toLocaleTimeString(),
+    },
+    {
+      accessorKey: "memberName",
+      header: "Member",
+      cell: ({ row }) =>
+        row.original.memberName
+          ? `${row.original.memberName} (${row.original.memberNumber})`
+          : "Unknown / Forged QR",
+    },
+    { accessorKey: "branchName", header: "Branch" },
+    {
+      accessorKey: "entryMethod",
+      header: "Method",
+      cell: ({ row }) => (
+        <Badge variant="outline" className="capitalize">
+          {row.original.entryMethod.replace("_", " ")}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "deviceName",
+      header: "Device",
+      cell: ({ row }) => row.original.deviceName ?? "—",
+    },
+    {
+      accessorKey: "accessResult",
+      header: "Decision",
+      cell: ({ row }) => {
+        const d = row.original.decision;
+        const variant =
+          row.original.accessResult === "allowed"
+            ? "default"
+            : d === "ALREADY_CHECKED_IN" || d === "MANUAL_REVIEW_REQUIRED"
+              ? "secondary"
+              : "destructive";
+        return (
+          <Badge variant={variant} className="capitalize">
+            {(d ?? row.original.accessResult).replace(/_/g, " ").toLowerCase()}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: "denialReasonMessage",
+      header: "Reason",
+      cell: ({ row }) =>
+        (locale === "ar"
+          ? row.original.denialReasonMessageAr ?? row.original.denialReasonMessage
+          : row.original.denialReasonMessage) ?? "—",
+    },
+  ];
+
   const decision = validateMutation.data;
 
   return (
     <ProtectedRoute permission="membership_access.validate" screenCode="SCR-ACC-01">
       <div className="space-y-6">
         <PageHeader
-          title="Access Validation & Scanner"
-          description="Fast front-desk QR validation and manual member search backed by the same 10-step engine."
+          title="QR Attendance Scanner"
+          description="Live camera, USB scanner, and manual member validation backed by the atomic Access Eligibility Engine."
           actions={
-            <div className="flex items-center gap-3">
-              <Select value={effectiveBranchId} onValueChange={setBranchId}>
-                <SelectTrigger className="w-48">
-                  <SelectValue placeholder="Select branch" />
-                </SelectTrigger>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/access/devices">
+                  <Cpu className="size-4" aria-hidden="true" />
+                  Devices
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/access/logs">
+                  <History className="size-4" aria-hidden="true" />
+                  Scan Logs
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/access/policies">
+                  <Settings2 className="size-4" aria-hidden="true" />
+                  Policies
+                </Link>
+              </Button>
+            </div>
+          }
+        />
+
+        {/* Branch / Access Point / Device / Mode Bar */}
+        <Card>
+          <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="space-y-1">
+              <Label className="text-xs">Branch</Label>
+              <Select value={effectiveBranchId} onValueChange={(v) => { setBranchId(v); setAccessPointId("none"); setDeviceId("none"); }}>
+                <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
                 <SelectContent>
                   {auth.accessibleBranches.map((b) => (
                     <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <div className="flex items-center gap-2 text-sm">
-                <Switch
-                  id="acc-auto-ci"
-                  checked={autoCheckIn && auth.hasPermission("attendance.check_in")}
-                  disabled={!auth.hasPermission("attendance.check_in")}
-                  onCheckedChange={setAutoCheckIn}
-                />
-                <Label htmlFor="acc-auto-ci">Auto check-in</Label>
-              </div>
             </div>
-          }
-        />
+            <div className="space-y-1">
+              <Label className="text-xs">Access Point</Label>
+              <Select value={accessPointId} onValueChange={setAccessPointId}>
+                <SelectTrigger><SelectValue placeholder="Optional gate" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Any / Front Desk</SelectItem>
+                  {(pointsQuery.data ?? []).map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.direction})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Scanner Device</Label>
+              <Select value={deviceId} onValueChange={setDeviceId}>
+                <SelectTrigger><SelectValue placeholder="Optional device" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Browser Session</SelectItem>
+                  {(devicesQuery.data ?? []).map((d) => (
+                    <SelectItem key={d.id} value={d.id}>{d.name} ({d.deviceCode})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Scan Mode</Label>
+              <Select value={scanMode} onValueChange={(v) => setScanMode(v as "auto" | "check_in" | "check_out")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Auto (In / Out)</SelectItem>
+                  <SelectItem value="check_in">Check-In Only</SelectItem>
+                  <SelectItem value="check_out">Check-Out Only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-end gap-2 pb-1">
+              <Switch
+                id="acc-auto-ci"
+                checked={autoCheckIn && canCheckIn}
+                disabled={!canCheckIn}
+                onCheckedChange={setAutoCheckIn}
+              />
+              <Label htmlFor="acc-auto-ci" className="text-xs">Auto check-in</Label>
+            </div>
+          </CardContent>
+        </Card>
+
+        {networkError ? (
+          <Card className="border-destructive/50 bg-destructive/5">
+            <CardContent className="flex items-center gap-2 py-3 text-sm text-destructive">
+              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+              <span>{networkError}</span>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <QrCode className="size-4" aria-hidden="true" />
-                Scan QR Credential
+                Scan QR Credential (Camera or USB)
               </CardTitle>
               <CardDescription>
-                USB scanner input or pasted opaque token (`gml_…`). Zero PII decoded on client.
+                Supports dynamic HMAC tokens (`gmd_v1.…`) and static cards (`gml_…`). Zero PII decoded on client.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <CameraQrScanner
+                disabled={!effectiveBranchId || validateMutation.isPending}
+                onScan={submitQr}
+              />
               <form
                 className="flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!effectiveBranchId || !qrInput.trim()) return;
-                  validateMutation.mutate({
-                    data: {
-                      branchId: effectiveBranchId,
-                      entryMethod: "qr",
-                      qrToken: qrInput.trim(),
-                      autoCheckIn: autoCheckIn && auth.hasPermission("attendance.check_in"),
-                    },
-                  });
+                  submitQr(qrInput);
                 }}
               >
                 <Input
                   autoFocus
-                  placeholder="Scan or enter QR token…"
+                  placeholder="Scan with USB wedge or paste QR token…"
                   value={qrInput}
                   onChange={(e) => setQrInput(e.target.value)}
                 />
-                <Button type="submit" disabled={validateMutation.isPending || !effectiveBranchId}>
-                  Validate
+                <Button type="submit" disabled={validateMutation.isPending || !effectiveBranchId || !qrInput.trim()}>
+                  {validateMutation.isPending ? "Checking…" : "Validate"}
                 </Button>
               </form>
             </CardContent>
@@ -244,7 +405,7 @@ function AccessScannerPage() {
                 <Search className="size-4" aria-hidden="true" />
                 Manual Member Search
               </CardTitle>
-              <CardDescription>Runs the exact same 10-step eligibility rules.</CardDescription>
+              <CardDescription>Runs the exact same authoritative Access Eligibility Engine.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Input
@@ -271,9 +432,14 @@ function AccessScannerPage() {
                             validateMutation.mutate({
                               data: {
                                 branchId: effectiveBranchId,
+                                accessPointId: accessPointId !== "none" ? accessPointId : null,
+                                deviceId: deviceId !== "none" ? deviceId : null,
                                 entryMethod: "manual_search",
                                 memberId: m.id,
-                                autoCheckIn: autoCheckIn && auth.hasPermission("attendance.check_in"),
+                                scanMode,
+                                autoCheckIn: autoCheckIn && canCheckIn,
+                                requestId: crypto.randomUUID(),
+                                idempotencyKey: `manual-${crypto.randomUUID()}`,
                               },
                             })
                           }
@@ -301,47 +467,85 @@ function AccessScannerPage() {
           </Card>
         </div>
 
+        {/* Rich Decision Result Card */}
         {decision ? (
           <Card
             className={
               decision.result === "allowed"
-                ? "border-emerald-500/50 bg-emerald-500/5"
-                : "border-destructive/50 bg-destructive/5"
+                ? "border-emerald-500/60 bg-emerald-500/5"
+                : decision.decision === "ALREADY_CHECKED_IN" || decision.denialReasonCode === "DUPLICATE_CHECKIN"
+                  ? "border-amber-500/60 bg-amber-500/5"
+                  : "border-destructive/60 bg-destructive/5"
             }
           >
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                {decision.result === "allowed" ? (
-                  <CheckCircle2 className="size-6 text-emerald-600" aria-hidden="true" />
-                ) : (
-                  <XCircle className="size-6 text-destructive" aria-hidden="true" />
-                )}
-                {decision.result === "allowed" ? "Access Allowed" : "Access Denied"}
-              </CardTitle>
-              {decision.denialReasonMessage ? (
-                <CardDescription className="text-destructive font-medium">
-                  {decision.denialReasonMessage}
-                </CardDescription>
-              ) : null}
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-4 text-sm">
-              <div className="space-y-1">
-                {decision.member ? (
-                  <div>
-                    <strong>{decision.member.fullName}</strong> ({decision.member.memberNumber}) · Member status:{" "}
-                    <span className="capitalize">{decision.member.status}</span>
-                  </div>
-                ) : (
-                  <div className="text-muted-foreground">No member matched (security event logged).</div>
-                )}
-                {decision.subscription ? (
-                  <div className="text-muted-foreground">
-                    Plan: {decision.subscription.planName} ({decision.subscription.startDate} → {decision.subscription.endDate})
-                  </div>
+            <CardContent className="flex flex-wrap items-center justify-between gap-4 py-5">
+              <div className="flex items-start gap-4">
+                {decision.member?.photoUrl ? (
+                  <img
+                    src={decision.member.photoUrl}
+                    alt={decision.member.fullName}
+                    className="size-16 rounded-full border object-cover"
+                  />
                 ) : null}
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {decision.result === "allowed" ? (
+                      <CheckCircle2 className="size-6 text-emerald-600" aria-hidden="true" />
+                    ) : decision.decision === "ALREADY_CHECKED_IN" || decision.denialReasonCode === "DUPLICATE_CHECKIN" ? (
+                      <AlertTriangle className="size-6 text-amber-600" aria-hidden="true" />
+                    ) : (
+                      <XCircle className="size-6 text-destructive" aria-hidden="true" />
+                    )}
+                    <h3 className="text-lg font-bold">
+                      {decision.result === "allowed"
+                        ? decision.actionPerformed === "check_out"
+                          ? "Checked Out"
+                          : "Access Allowed"
+                        : decision.decision === "ALREADY_CHECKED_IN"
+                          ? "Already Checked In"
+                          : "Access Denied"}
+                    </h3>
+                    {decision.denialReasonCode ? (
+                      <Badge variant="outline" className="font-mono text-xs">{decision.denialReasonCode}</Badge>
+                    ) : null}
+                  </div>
+
+                  {decision.denialReasonMessage ? (
+                    <div className="text-sm font-medium">
+                      <p>{decision.denialReasonMessage}</p>
+                      {decision.denialReasonMessageAr ? (
+                        <p dir="rtl" className="text-muted-foreground">{decision.denialReasonMessageAr}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {decision.member ? (
+                    <p className="text-sm">
+                      <strong>{decision.member.fullName}</strong> ({decision.member.memberNumber}) · Status:{" "}
+                      <span className="capitalize">{decision.member.status}</span>
+                      {decision.member.homeBranchName ? ` · Home: ${decision.member.homeBranchName}` : ""}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No member matched (security event logged).</p>
+                  )}
+
+                  {decision.subscription ? (
+                    <p className="text-xs text-muted-foreground">
+                      Plan: <strong>{decision.subscription.planName}</strong> · Status:{" "}
+                      <span className="capitalize">{decision.subscription.status}</span> · Valid:{" "}
+                      {decision.subscription.startDate} → {decision.subscription.endDate}
+                    </p>
+                  ) : null}
+
+                  <p className="text-xs text-muted-foreground">
+                    Branch: {decision.branch.name} · Server time: {new Date(decision.evaluatedAt).toLocaleString()}
+                  </p>
+                </div>
               </div>
 
-              {decision.result === "allowed" && !decision.attendanceRecordId && !decision.duplicateOpenSession ? (
+              {decision.result === "allowed" &&
+              decision.actionPerformed === "validate_only" &&
+              !decision.duplicateOpenSession ? (
                 <PermissionGuard permission="attendance.check_in">
                   <Button
                     disabled={checkInMutation.isPending}
@@ -356,7 +560,7 @@ function AccessScannerPage() {
         ) : null}
 
         <div className="space-y-3">
-          <h2 className="text-base font-semibold">Recent Access Attempts</h2>
+          <h2 className="text-base font-semibold">Recent Scan Attempts</h2>
           <DataTable
             columns={attemptColumns}
             data={attemptsQuery.data?.items ?? []}

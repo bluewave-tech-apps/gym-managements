@@ -90,11 +90,20 @@ export const membershipKeys = {
   access: {
     all: () => entityKey("membership_access"),
     attempts: (params?: unknown) => ["membership_access", "attempts", params] as const,
+    points: (params?: unknown) => ["membership_access", "points", params ?? {}] as const,
+    devices: (params?: unknown) => ["membership_access", "devices", params ?? {}] as const,
+    policies: (branchId?: string | null) => ["membership_access", "policies", branchId ?? "org_default"] as const,
   },
   attendance: {
     all: () => entityKey("attendance"),
     list: (params?: unknown) => listKey("attendance", params),
+    detail: (id: string) => detailKey("attendance", id),
     dailyReport: (params?: unknown) => ["attendance", "daily_report", params] as const,
+    analytics: (params?: unknown) => ["attendance", "analytics", params ?? {}] as const,
+    staleSessions: (params?: unknown) => ["attendance", "stale_sessions", params ?? {}] as const,
+    corrections: (params?: unknown) => ["attendance", "corrections", params ?? {}] as const,
+    memberSummary: (memberId: string) => ["attendance", "member_summary", memberId] as const,
+    memberQrCredentials: (memberId: string) => ["qr_credentials", "member", memberId] as const,
   },
   reports: {
     all: () => entityKey("membership_reports"),
