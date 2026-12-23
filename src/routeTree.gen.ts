@@ -36,9 +36,14 @@ import { Route as AppAttendanceCorrectionsRouteImport } from './routes/_app/atte
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppAuditPermissionsRouteImport } from './routes/_app/audit/permissions'
 import { Route as AppBranchesIndexRouteImport } from './routes/_app/branches/index'
+import { Route as AppCashReconciliationRouteImport } from './routes/_app/cash/reconciliation'
+import { Route as AppCashRegistersRouteImport } from './routes/_app/cash/registers'
+import { Route as AppDiscountsIndexRouteImport } from './routes/_app/discounts/index'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees/index'
 import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/employees/invitations'
 import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
+import { Route as AppInvoicesIndexRouteImport } from './routes/_app/invoices/index'
+import { Route as AppInvoicesInvoiceIdRouteImport } from './routes/_app/invoices/$invoiceId'
 import { Route as AppMembersIndexRouteImport } from './routes/_app/members/index'
 import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members/$memberId'
 import { Route as AppMembersDashboardRouteImport } from './routes/_app/members/dashboard'
@@ -53,14 +58,24 @@ import { Route as AppMembershipPlansNewRouteImport } from './routes/_app/members
 import { Route as AppOrganizationIndexRouteImport } from './routes/_app/organization/index'
 import { Route as AppPaymentsIndexRouteImport } from './routes/_app/payments/index'
 import { Route as AppPaymentsPaymentIdRouteImport } from './routes/_app/payments/$paymentId'
+import { Route as AppPaymentsNewRouteImport } from './routes/_app/payments/new'
+import { Route as AppPaymentsOverviewRouteImport } from './routes/_app/payments/overview'
+import { Route as AppPaymentsVerificationsRouteImport } from './routes/_app/payments/verifications'
 import { Route as AppRbacEffectiveRouteImport } from './routes/_app/rbac/effective'
 import { Route as AppRbacMatrixRouteImport } from './routes/_app/rbac/matrix'
 import { Route as AppRbacOverridesRouteImport } from './routes/_app/rbac/overrides'
 import { Route as AppRbacPermissionsRouteImport } from './routes/_app/rbac/permissions'
 import { Route as AppRbacRolesRouteImport } from './routes/_app/rbac/roles'
+import { Route as AppReceiptsIndexRouteImport } from './routes/_app/receipts/index'
+import { Route as AppReceiptsReceiptIdRouteImport } from './routes/_app/receipts/$receiptId'
+import { Route as AppRefundsIndexRouteImport } from './routes/_app/refunds/index'
+import { Route as AppRefundsApprovalsRouteImport } from './routes/_app/refunds/approvals'
+import { Route as AppReportsFinancialRouteImport } from './routes/_app/reports/financial'
 import { Route as AppReportsMembershipsRouteImport } from './routes/_app/reports/memberships'
 import { Route as AppSecurityEventsRouteImport } from './routes/_app/security/events'
 import { Route as AppSecuritySuspiciousRouteImport } from './routes/_app/security/suspicious'
+import { Route as AppSettingsFinancialRouteImport } from './routes/_app/settings/financial'
+import { Route as AppSettingsFinancialIntegrationsRouteImport } from './routes/_app/settings/financial-integrations'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
 import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
 import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_app/subscriptions/$subscriptionId'
@@ -74,6 +89,8 @@ import { Route as ApiAttendanceCheckOutRouteImport } from './routes/api/attendan
 import { Route as ApiAttendanceReportsRouteImport } from './routes/api/attendance/reports'
 import { Route as ApiAttendanceScanRouteImport } from './routes/api/attendance/scan'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
+import { Route as AppCashShiftsIndexRouteImport } from './routes/_app/cash/shifts/index'
+import { Route as AppCashShiftsShiftIdRouteImport } from './routes/_app/cash/shifts/$shiftId'
 import { Route as AppMembersMemberIdEditRouteImport } from './routes/_app/members/$memberId_.edit'
 import { Route as AppSubscriptionsCancellationsIndexRouteImport } from './routes/_app/subscriptions/cancellations/index'
 import { Route as AppSubscriptionsCancellationsRequestIdRouteImport } from './routes/_app/subscriptions/cancellations/$requestId'
@@ -224,6 +241,21 @@ const AppBranchesIndexRoute = AppBranchesIndexRouteImport.update({
   path: '/branches/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCashReconciliationRoute = AppCashReconciliationRouteImport.update({
+  id: '/cash/reconciliation',
+  path: '/cash/reconciliation',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCashRegistersRoute = AppCashRegistersRouteImport.update({
+  id: '/cash/registers',
+  path: '/cash/registers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDiscountsIndexRoute = AppDiscountsIndexRouteImport.update({
+  id: '/discounts/',
+  path: '/discounts/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
   id: '/employees/',
   path: '/employees/',
@@ -237,6 +269,16 @@ const AppEmployeesInvitationsRoute = AppEmployeesInvitationsRouteImport.update({
 const AppEmployeesRequestsRoute = AppEmployeesRequestsRouteImport.update({
   id: '/employees/requests',
   path: '/employees/requests',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInvoicesIndexRoute = AppInvoicesIndexRouteImport.update({
+  id: '/invoices/',
+  path: '/invoices/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInvoicesInvoiceIdRoute = AppInvoicesInvoiceIdRouteImport.update({
+  id: '/invoices/$invoiceId',
+  path: '/invoices/$invoiceId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMembersIndexRoute = AppMembersIndexRouteImport.update({
@@ -310,6 +352,22 @@ const AppPaymentsPaymentIdRoute = AppPaymentsPaymentIdRouteImport.update({
   path: '/payments/$paymentId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPaymentsNewRoute = AppPaymentsNewRouteImport.update({
+  id: '/payments/new',
+  path: '/payments/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPaymentsOverviewRoute = AppPaymentsOverviewRouteImport.update({
+  id: '/payments/overview',
+  path: '/payments/overview',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPaymentsVerificationsRoute =
+  AppPaymentsVerificationsRouteImport.update({
+    id: '/payments/verifications',
+    path: '/payments/verifications',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppRbacEffectiveRoute = AppRbacEffectiveRouteImport.update({
   id: '/rbac/effective',
   path: '/rbac/effective',
@@ -335,6 +393,31 @@ const AppRbacRolesRoute = AppRbacRolesRouteImport.update({
   path: '/rbac/roles',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReceiptsIndexRoute = AppReceiptsIndexRouteImport.update({
+  id: '/receipts/',
+  path: '/receipts/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReceiptsReceiptIdRoute = AppReceiptsReceiptIdRouteImport.update({
+  id: '/receipts/$receiptId',
+  path: '/receipts/$receiptId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRefundsIndexRoute = AppRefundsIndexRouteImport.update({
+  id: '/refunds/',
+  path: '/refunds/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRefundsApprovalsRoute = AppRefundsApprovalsRouteImport.update({
+  id: '/refunds/approvals',
+  path: '/refunds/approvals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsFinancialRoute = AppReportsFinancialRouteImport.update({
+  id: '/reports/financial',
+  path: '/reports/financial',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportsMembershipsRoute = AppReportsMembershipsRouteImport.update({
   id: '/reports/memberships',
   path: '/reports/memberships',
@@ -350,6 +433,17 @@ const AppSecuritySuspiciousRoute = AppSecuritySuspiciousRouteImport.update({
   path: '/security/suspicious',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsFinancialRoute = AppSettingsFinancialRouteImport.update({
+  id: '/settings/financial',
+  path: '/settings/financial',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsFinancialIntegrationsRoute =
+  AppSettingsFinancialIntegrationsRouteImport.update({
+    id: '/settings/financial-integrations',
+    path: '/settings/financial-integrations',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
   id: '/settings/organization',
   path: '/settings/organization',
@@ -415,6 +509,16 @@ const ApiAttendanceScanRoute = ApiAttendanceScanRouteImport.update({
 const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
   id: '/account/mfa/setup',
   path: '/account/mfa/setup',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCashShiftsIndexRoute = AppCashShiftsIndexRouteImport.update({
+  id: '/cash/shifts/',
+  path: '/cash/shifts/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCashShiftsShiftIdRoute = AppCashShiftsShiftIdRouteImport.update({
+  id: '/cash/shifts/$shiftId',
+  path: '/cash/shifts/$shiftId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMembersMemberIdEditRoute = AppMembersMemberIdEditRouteImport.update({
@@ -514,8 +618,11 @@ export interface FileRoutesByFullPath {
   '/approvals/policies': typeof AppApprovalsPoliciesRoute
   '/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/audit/permissions': typeof AppAuditPermissionsRoute
+  '/cash/reconciliation': typeof AppCashReconciliationRoute
+  '/cash/registers': typeof AppCashRegistersRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/invoices/$invoiceId': typeof AppInvoicesInvoiceIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/members/dashboard': typeof AppMembersDashboardRoute
   '/members/duplicates': typeof AppMembersDuplicatesRoute
@@ -526,14 +633,22 @@ export interface FileRoutesByFullPath {
   '/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
   '/membership-plans/new': typeof AppMembershipPlansNewRoute
   '/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
+  '/payments/new': typeof AppPaymentsNewRoute
+  '/payments/overview': typeof AppPaymentsOverviewRoute
+  '/payments/verifications': typeof AppPaymentsVerificationsRoute
   '/rbac/effective': typeof AppRbacEffectiveRoute
   '/rbac/matrix': typeof AppRbacMatrixRoute
   '/rbac/overrides': typeof AppRbacOverridesRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
+  '/receipts/$receiptId': typeof AppReceiptsReceiptIdRoute
+  '/refunds/approvals': typeof AppRefundsApprovalsRoute
+  '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/memberships': typeof AppReportsMembershipsRoute
   '/security/events': typeof AppSecurityEventsRoute
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
+  '/settings/financial': typeof AppSettingsFinancialRoute
+  '/settings/financial-integrations': typeof AppSettingsFinancialIntegrationsRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
@@ -548,15 +663,20 @@ export interface FileRoutesByFullPath {
   '/attendance/': typeof AppAttendanceIndexRoute
   '/audit/': typeof AppAuditIndexRoute
   '/branches/': typeof AppBranchesIndexRoute
+  '/discounts/': typeof AppDiscountsIndexRoute
   '/employees/': typeof AppEmployeesIndexRoute
+  '/invoices/': typeof AppInvoicesIndexRoute
   '/members/': typeof AppMembersIndexRoute
   '/membership-plans/': typeof AppMembershipPlansIndexRoute
   '/organization/': typeof AppOrganizationIndexRoute
   '/payments/': typeof AppPaymentsIndexRoute
+  '/receipts/': typeof AppReceiptsIndexRoute
+  '/refunds/': typeof AppRefundsIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/trainers/': typeof AppTrainersIndexRoute
   '/api/attendance/': typeof ApiAttendanceIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
+  '/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
   '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
@@ -566,6 +686,7 @@ export interface FileRoutesByFullPath {
   '/api/members/$id/qr-credentials': typeof ApiMembersIdQrCredentialsRoute
   '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
   '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
+  '/cash/shifts/': typeof AppCashShiftsIndexRoute
   '/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
   '/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
@@ -593,8 +714,11 @@ export interface FileRoutesByTo {
   '/approvals/policies': typeof AppApprovalsPoliciesRoute
   '/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/audit/permissions': typeof AppAuditPermissionsRoute
+  '/cash/reconciliation': typeof AppCashReconciliationRoute
+  '/cash/registers': typeof AppCashRegistersRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
+  '/invoices/$invoiceId': typeof AppInvoicesInvoiceIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/members/dashboard': typeof AppMembersDashboardRoute
   '/members/duplicates': typeof AppMembersDuplicatesRoute
@@ -605,14 +729,22 @@ export interface FileRoutesByTo {
   '/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
   '/membership-plans/new': typeof AppMembershipPlansNewRoute
   '/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
+  '/payments/new': typeof AppPaymentsNewRoute
+  '/payments/overview': typeof AppPaymentsOverviewRoute
+  '/payments/verifications': typeof AppPaymentsVerificationsRoute
   '/rbac/effective': typeof AppRbacEffectiveRoute
   '/rbac/matrix': typeof AppRbacMatrixRoute
   '/rbac/overrides': typeof AppRbacOverridesRoute
   '/rbac/permissions': typeof AppRbacPermissionsRoute
   '/rbac/roles': typeof AppRbacRolesRoute
+  '/receipts/$receiptId': typeof AppReceiptsReceiptIdRoute
+  '/refunds/approvals': typeof AppRefundsApprovalsRoute
+  '/reports/financial': typeof AppReportsFinancialRoute
   '/reports/memberships': typeof AppReportsMembershipsRoute
   '/security/events': typeof AppSecurityEventsRoute
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
+  '/settings/financial': typeof AppSettingsFinancialRoute
+  '/settings/financial-integrations': typeof AppSettingsFinancialIntegrationsRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
@@ -627,15 +759,20 @@ export interface FileRoutesByTo {
   '/attendance': typeof AppAttendanceIndexRoute
   '/audit': typeof AppAuditIndexRoute
   '/branches': typeof AppBranchesIndexRoute
+  '/discounts': typeof AppDiscountsIndexRoute
   '/employees': typeof AppEmployeesIndexRoute
+  '/invoices': typeof AppInvoicesIndexRoute
   '/members': typeof AppMembersIndexRoute
   '/membership-plans': typeof AppMembershipPlansIndexRoute
   '/organization': typeof AppOrganizationIndexRoute
   '/payments': typeof AppPaymentsIndexRoute
+  '/receipts': typeof AppReceiptsIndexRoute
+  '/refunds': typeof AppRefundsIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
   '/trainers': typeof AppTrainersIndexRoute
   '/api/attendance': typeof ApiAttendanceIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
+  '/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
   '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
@@ -645,6 +782,7 @@ export interface FileRoutesByTo {
   '/api/members/$id/qr-credentials': typeof ApiMembersIdQrCredentialsRoute
   '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
   '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
+  '/cash/shifts': typeof AppCashShiftsIndexRoute
   '/subscriptions/cancellations': typeof AppSubscriptionsCancellationsIndexRoute
   '/subscriptions/freezes': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes': typeof AppSubscriptionsGuestPassesIndexRoute
@@ -674,8 +812,11 @@ export interface FileRoutesById {
   '/_app/approvals/policies': typeof AppApprovalsPoliciesRoute
   '/_app/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/_app/audit/permissions': typeof AppAuditPermissionsRoute
+  '/_app/cash/reconciliation': typeof AppCashReconciliationRoute
+  '/_app/cash/registers': typeof AppCashRegistersRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
+  '/_app/invoices/$invoiceId': typeof AppInvoicesInvoiceIdRoute
   '/_app/members/$memberId': typeof AppMembersMemberIdRoute
   '/_app/members/dashboard': typeof AppMembersDashboardRoute
   '/_app/members/duplicates': typeof AppMembersDuplicatesRoute
@@ -686,14 +827,22 @@ export interface FileRoutesById {
   '/_app/membership-plans/$planId': typeof AppMembershipPlansPlanIdRoute
   '/_app/membership-plans/new': typeof AppMembershipPlansNewRoute
   '/_app/payments/$paymentId': typeof AppPaymentsPaymentIdRoute
+  '/_app/payments/new': typeof AppPaymentsNewRoute
+  '/_app/payments/overview': typeof AppPaymentsOverviewRoute
+  '/_app/payments/verifications': typeof AppPaymentsVerificationsRoute
   '/_app/rbac/effective': typeof AppRbacEffectiveRoute
   '/_app/rbac/matrix': typeof AppRbacMatrixRoute
   '/_app/rbac/overrides': typeof AppRbacOverridesRoute
   '/_app/rbac/permissions': typeof AppRbacPermissionsRoute
   '/_app/rbac/roles': typeof AppRbacRolesRoute
+  '/_app/receipts/$receiptId': typeof AppReceiptsReceiptIdRoute
+  '/_app/refunds/approvals': typeof AppRefundsApprovalsRoute
+  '/_app/reports/financial': typeof AppReportsFinancialRoute
   '/_app/reports/memberships': typeof AppReportsMembershipsRoute
   '/_app/security/events': typeof AppSecurityEventsRoute
   '/_app/security/suspicious': typeof AppSecuritySuspiciousRoute
+  '/_app/settings/financial': typeof AppSettingsFinancialRoute
+  '/_app/settings/financial-integrations': typeof AppSettingsFinancialIntegrationsRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
   '/_app/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
   '/_app/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
@@ -708,15 +857,20 @@ export interface FileRoutesById {
   '/_app/attendance/': typeof AppAttendanceIndexRoute
   '/_app/audit/': typeof AppAuditIndexRoute
   '/_app/branches/': typeof AppBranchesIndexRoute
+  '/_app/discounts/': typeof AppDiscountsIndexRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
+  '/_app/invoices/': typeof AppInvoicesIndexRoute
   '/_app/members/': typeof AppMembersIndexRoute
   '/_app/membership-plans/': typeof AppMembershipPlansIndexRoute
   '/_app/organization/': typeof AppOrganizationIndexRoute
   '/_app/payments/': typeof AppPaymentsIndexRoute
+  '/_app/receipts/': typeof AppReceiptsIndexRoute
+  '/_app/refunds/': typeof AppRefundsIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
   '/_app/trainers/': typeof AppTrainersIndexRoute
   '/api/attendance/': typeof ApiAttendanceIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
+  '/_app/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/_app/members/$memberId_/edit': typeof AppMembersMemberIdEditRoute
   '/_app/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
   '/_app/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
@@ -726,6 +880,7 @@ export interface FileRoutesById {
   '/api/members/$id/qr-credentials': typeof ApiMembersIdQrCredentialsRoute
   '/api/qr-credentials/$id/regenerate': typeof ApiQrCredentialsIdRegenerateRoute
   '/api/qr-credentials/$id/revoke': typeof ApiQrCredentialsIdRevokeRoute
+  '/_app/cash/shifts/': typeof AppCashShiftsIndexRoute
   '/_app/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
   '/_app/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/_app/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
@@ -755,8 +910,11 @@ export interface FileRouteTypes {
     | '/approvals/policies'
     | '/attendance/corrections'
     | '/audit/permissions'
+    | '/cash/reconciliation'
+    | '/cash/registers'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/invoices/$invoiceId'
     | '/members/$memberId'
     | '/members/dashboard'
     | '/members/duplicates'
@@ -767,14 +925,22 @@ export interface FileRouteTypes {
     | '/membership-plans/$planId'
     | '/membership-plans/new'
     | '/payments/$paymentId'
+    | '/payments/new'
+    | '/payments/overview'
+    | '/payments/verifications'
     | '/rbac/effective'
     | '/rbac/matrix'
     | '/rbac/overrides'
     | '/rbac/permissions'
     | '/rbac/roles'
+    | '/receipts/$receiptId'
+    | '/refunds/approvals'
+    | '/reports/financial'
     | '/reports/memberships'
     | '/security/events'
     | '/security/suspicious'
+    | '/settings/financial'
+    | '/settings/financial-integrations'
     | '/settings/organization'
     | '/subscriptions/$subscriptionId'
     | '/subscriptions/dashboard'
@@ -789,15 +955,20 @@ export interface FileRouteTypes {
     | '/attendance/'
     | '/audit/'
     | '/branches/'
+    | '/discounts/'
     | '/employees/'
+    | '/invoices/'
     | '/members/'
     | '/membership-plans/'
     | '/organization/'
     | '/payments/'
+    | '/receipts/'
+    | '/refunds/'
     | '/subscriptions/'
     | '/trainers/'
     | '/api/attendance/'
     | '/account/mfa/setup'
+    | '/cash/shifts/$shiftId'
     | '/members/$memberId/edit'
     | '/subscriptions/cancellations/$requestId'
     | '/subscriptions/freezes/$freezeId'
@@ -807,6 +978,7 @@ export interface FileRouteTypes {
     | '/api/members/$id/qr-credentials'
     | '/api/qr-credentials/$id/regenerate'
     | '/api/qr-credentials/$id/revoke'
+    | '/cash/shifts/'
     | '/subscriptions/cancellations/'
     | '/subscriptions/freezes/'
     | '/subscriptions/guest-passes/'
@@ -834,8 +1006,11 @@ export interface FileRouteTypes {
     | '/approvals/policies'
     | '/attendance/corrections'
     | '/audit/permissions'
+    | '/cash/reconciliation'
+    | '/cash/registers'
     | '/employees/invitations'
     | '/employees/requests'
+    | '/invoices/$invoiceId'
     | '/members/$memberId'
     | '/members/dashboard'
     | '/members/duplicates'
@@ -846,14 +1021,22 @@ export interface FileRouteTypes {
     | '/membership-plans/$planId'
     | '/membership-plans/new'
     | '/payments/$paymentId'
+    | '/payments/new'
+    | '/payments/overview'
+    | '/payments/verifications'
     | '/rbac/effective'
     | '/rbac/matrix'
     | '/rbac/overrides'
     | '/rbac/permissions'
     | '/rbac/roles'
+    | '/receipts/$receiptId'
+    | '/refunds/approvals'
+    | '/reports/financial'
     | '/reports/memberships'
     | '/security/events'
     | '/security/suspicious'
+    | '/settings/financial'
+    | '/settings/financial-integrations'
     | '/settings/organization'
     | '/subscriptions/$subscriptionId'
     | '/subscriptions/dashboard'
@@ -868,15 +1051,20 @@ export interface FileRouteTypes {
     | '/attendance'
     | '/audit'
     | '/branches'
+    | '/discounts'
     | '/employees'
+    | '/invoices'
     | '/members'
     | '/membership-plans'
     | '/organization'
     | '/payments'
+    | '/receipts'
+    | '/refunds'
     | '/subscriptions'
     | '/trainers'
     | '/api/attendance'
     | '/account/mfa/setup'
+    | '/cash/shifts/$shiftId'
     | '/members/$memberId/edit'
     | '/subscriptions/cancellations/$requestId'
     | '/subscriptions/freezes/$freezeId'
@@ -886,6 +1074,7 @@ export interface FileRouteTypes {
     | '/api/members/$id/qr-credentials'
     | '/api/qr-credentials/$id/regenerate'
     | '/api/qr-credentials/$id/revoke'
+    | '/cash/shifts'
     | '/subscriptions/cancellations'
     | '/subscriptions/freezes'
     | '/subscriptions/guest-passes'
@@ -914,8 +1103,11 @@ export interface FileRouteTypes {
     | '/_app/approvals/policies'
     | '/_app/attendance/corrections'
     | '/_app/audit/permissions'
+    | '/_app/cash/reconciliation'
+    | '/_app/cash/registers'
     | '/_app/employees/invitations'
     | '/_app/employees/requests'
+    | '/_app/invoices/$invoiceId'
     | '/_app/members/$memberId'
     | '/_app/members/dashboard'
     | '/_app/members/duplicates'
@@ -926,14 +1118,22 @@ export interface FileRouteTypes {
     | '/_app/membership-plans/$planId'
     | '/_app/membership-plans/new'
     | '/_app/payments/$paymentId'
+    | '/_app/payments/new'
+    | '/_app/payments/overview'
+    | '/_app/payments/verifications'
     | '/_app/rbac/effective'
     | '/_app/rbac/matrix'
     | '/_app/rbac/overrides'
     | '/_app/rbac/permissions'
     | '/_app/rbac/roles'
+    | '/_app/receipts/$receiptId'
+    | '/_app/refunds/approvals'
+    | '/_app/reports/financial'
     | '/_app/reports/memberships'
     | '/_app/security/events'
     | '/_app/security/suspicious'
+    | '/_app/settings/financial'
+    | '/_app/settings/financial-integrations'
     | '/_app/settings/organization'
     | '/_app/subscriptions/$subscriptionId'
     | '/_app/subscriptions/dashboard'
@@ -948,15 +1148,20 @@ export interface FileRouteTypes {
     | '/_app/attendance/'
     | '/_app/audit/'
     | '/_app/branches/'
+    | '/_app/discounts/'
     | '/_app/employees/'
+    | '/_app/invoices/'
     | '/_app/members/'
     | '/_app/membership-plans/'
     | '/_app/organization/'
     | '/_app/payments/'
+    | '/_app/receipts/'
+    | '/_app/refunds/'
     | '/_app/subscriptions/'
     | '/_app/trainers/'
     | '/api/attendance/'
     | '/_app/account/mfa/setup'
+    | '/_app/cash/shifts/$shiftId'
     | '/_app/members/$memberId_/edit'
     | '/_app/subscriptions/cancellations/$requestId'
     | '/_app/subscriptions/freezes/$freezeId'
@@ -966,6 +1171,7 @@ export interface FileRouteTypes {
     | '/api/members/$id/qr-credentials'
     | '/api/qr-credentials/$id/regenerate'
     | '/api/qr-credentials/$id/revoke'
+    | '/_app/cash/shifts/'
     | '/_app/subscriptions/cancellations/'
     | '/_app/subscriptions/freezes/'
     | '/_app/subscriptions/guest-passes/'
@@ -1191,6 +1397,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBranchesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/cash/reconciliation': {
+      id: '/_app/cash/reconciliation'
+      path: '/cash/reconciliation'
+      fullPath: '/cash/reconciliation'
+      preLoaderRoute: typeof AppCashReconciliationRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cash/registers': {
+      id: '/_app/cash/registers'
+      path: '/cash/registers'
+      fullPath: '/cash/registers'
+      preLoaderRoute: typeof AppCashRegistersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/discounts/': {
+      id: '/_app/discounts/'
+      path: '/discounts'
+      fullPath: '/discounts/'
+      preLoaderRoute: typeof AppDiscountsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/employees/': {
       id: '/_app/employees/'
       path: '/employees'
@@ -1210,6 +1437,20 @@ declare module '@tanstack/react-router' {
       path: '/employees/requests'
       fullPath: '/employees/requests'
       preLoaderRoute: typeof AppEmployeesRequestsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/invoices/': {
+      id: '/_app/invoices/'
+      path: '/invoices'
+      fullPath: '/invoices/'
+      preLoaderRoute: typeof AppInvoicesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/invoices/$invoiceId': {
+      id: '/_app/invoices/$invoiceId'
+      path: '/invoices/$invoiceId'
+      fullPath: '/invoices/$invoiceId'
+      preLoaderRoute: typeof AppInvoicesInvoiceIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/members/': {
@@ -1310,6 +1551,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPaymentsPaymentIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/payments/new': {
+      id: '/_app/payments/new'
+      path: '/payments/new'
+      fullPath: '/payments/new'
+      preLoaderRoute: typeof AppPaymentsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payments/overview': {
+      id: '/_app/payments/overview'
+      path: '/payments/overview'
+      fullPath: '/payments/overview'
+      preLoaderRoute: typeof AppPaymentsOverviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payments/verifications': {
+      id: '/_app/payments/verifications'
+      path: '/payments/verifications'
+      fullPath: '/payments/verifications'
+      preLoaderRoute: typeof AppPaymentsVerificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/rbac/effective': {
       id: '/_app/rbac/effective'
       path: '/rbac/effective'
@@ -1345,6 +1607,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRbacRolesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/receipts/': {
+      id: '/_app/receipts/'
+      path: '/receipts'
+      fullPath: '/receipts/'
+      preLoaderRoute: typeof AppReceiptsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/receipts/$receiptId': {
+      id: '/_app/receipts/$receiptId'
+      path: '/receipts/$receiptId'
+      fullPath: '/receipts/$receiptId'
+      preLoaderRoute: typeof AppReceiptsReceiptIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/refunds/': {
+      id: '/_app/refunds/'
+      path: '/refunds'
+      fullPath: '/refunds/'
+      preLoaderRoute: typeof AppRefundsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/refunds/approvals': {
+      id: '/_app/refunds/approvals'
+      path: '/refunds/approvals'
+      fullPath: '/refunds/approvals'
+      preLoaderRoute: typeof AppRefundsApprovalsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/financial': {
+      id: '/_app/reports/financial'
+      path: '/reports/financial'
+      fullPath: '/reports/financial'
+      preLoaderRoute: typeof AppReportsFinancialRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/reports/memberships': {
       id: '/_app/reports/memberships'
       path: '/reports/memberships'
@@ -1364,6 +1661,20 @@ declare module '@tanstack/react-router' {
       path: '/security/suspicious'
       fullPath: '/security/suspicious'
       preLoaderRoute: typeof AppSecuritySuspiciousRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/financial': {
+      id: '/_app/settings/financial'
+      path: '/settings/financial'
+      fullPath: '/settings/financial'
+      preLoaderRoute: typeof AppSettingsFinancialRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/financial-integrations': {
+      id: '/_app/settings/financial-integrations'
+      path: '/settings/financial-integrations'
+      fullPath: '/settings/financial-integrations'
+      preLoaderRoute: typeof AppSettingsFinancialIntegrationsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/organization': {
@@ -1455,6 +1766,20 @@ declare module '@tanstack/react-router' {
       path: '/account/mfa/setup'
       fullPath: '/account/mfa/setup'
       preLoaderRoute: typeof AppAccountMfaSetupRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cash/shifts/': {
+      id: '/_app/cash/shifts/'
+      path: '/cash/shifts'
+      fullPath: '/cash/shifts/'
+      preLoaderRoute: typeof AppCashShiftsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cash/shifts/$shiftId': {
+      id: '/_app/cash/shifts/$shiftId'
+      path: '/cash/shifts/$shiftId'
+      fullPath: '/cash/shifts/$shiftId'
+      preLoaderRoute: typeof AppCashShiftsShiftIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/members/$memberId_/edit': {
@@ -1561,8 +1886,11 @@ interface AppRouteChildren {
   AppApprovalsPoliciesRoute: typeof AppApprovalsPoliciesRoute
   AppAttendanceCorrectionsRoute: typeof AppAttendanceCorrectionsRoute
   AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
+  AppCashReconciliationRoute: typeof AppCashReconciliationRoute
+  AppCashRegistersRoute: typeof AppCashRegistersRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
+  AppInvoicesInvoiceIdRoute: typeof AppInvoicesInvoiceIdRoute
   AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
   AppMembersDashboardRoute: typeof AppMembersDashboardRoute
   AppMembersDuplicatesRoute: typeof AppMembersDuplicatesRoute
@@ -1573,14 +1901,22 @@ interface AppRouteChildren {
   AppMembershipPlansPlanIdRoute: typeof AppMembershipPlansPlanIdRoute
   AppMembershipPlansNewRoute: typeof AppMembershipPlansNewRoute
   AppPaymentsPaymentIdRoute: typeof AppPaymentsPaymentIdRoute
+  AppPaymentsNewRoute: typeof AppPaymentsNewRoute
+  AppPaymentsOverviewRoute: typeof AppPaymentsOverviewRoute
+  AppPaymentsVerificationsRoute: typeof AppPaymentsVerificationsRoute
   AppRbacEffectiveRoute: typeof AppRbacEffectiveRoute
   AppRbacMatrixRoute: typeof AppRbacMatrixRoute
   AppRbacOverridesRoute: typeof AppRbacOverridesRoute
   AppRbacPermissionsRoute: typeof AppRbacPermissionsRoute
   AppRbacRolesRoute: typeof AppRbacRolesRoute
+  AppReceiptsReceiptIdRoute: typeof AppReceiptsReceiptIdRoute
+  AppRefundsApprovalsRoute: typeof AppRefundsApprovalsRoute
+  AppReportsFinancialRoute: typeof AppReportsFinancialRoute
   AppReportsMembershipsRoute: typeof AppReportsMembershipsRoute
   AppSecurityEventsRoute: typeof AppSecurityEventsRoute
   AppSecuritySuspiciousRoute: typeof AppSecuritySuspiciousRoute
+  AppSettingsFinancialRoute: typeof AppSettingsFinancialRoute
+  AppSettingsFinancialIntegrationsRoute: typeof AppSettingsFinancialIntegrationsRoute
   AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
   AppSubscriptionsSubscriptionIdRoute: typeof AppSubscriptionsSubscriptionIdRoute
   AppSubscriptionsDashboardRoute: typeof AppSubscriptionsDashboardRoute
@@ -1590,17 +1926,23 @@ interface AppRouteChildren {
   AppAttendanceIndexRoute: typeof AppAttendanceIndexRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
   AppBranchesIndexRoute: typeof AppBranchesIndexRoute
+  AppDiscountsIndexRoute: typeof AppDiscountsIndexRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
+  AppInvoicesIndexRoute: typeof AppInvoicesIndexRoute
   AppMembersIndexRoute: typeof AppMembersIndexRoute
   AppMembershipPlansIndexRoute: typeof AppMembershipPlansIndexRoute
   AppOrganizationIndexRoute: typeof AppOrganizationIndexRoute
   AppPaymentsIndexRoute: typeof AppPaymentsIndexRoute
+  AppReceiptsIndexRoute: typeof AppReceiptsIndexRoute
+  AppRefundsIndexRoute: typeof AppRefundsIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
   AppTrainersIndexRoute: typeof AppTrainersIndexRoute
   AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
+  AppCashShiftsShiftIdRoute: typeof AppCashShiftsShiftIdRoute
   AppMembersMemberIdEditRoute: typeof AppMembersMemberIdEditRoute
   AppSubscriptionsCancellationsRequestIdRoute: typeof AppSubscriptionsCancellationsRequestIdRoute
   AppSubscriptionsFreezesFreezeIdRoute: typeof AppSubscriptionsFreezesFreezeIdRoute
+  AppCashShiftsIndexRoute: typeof AppCashShiftsIndexRoute
   AppSubscriptionsCancellationsIndexRoute: typeof AppSubscriptionsCancellationsIndexRoute
   AppSubscriptionsFreezesIndexRoute: typeof AppSubscriptionsFreezesIndexRoute
   AppSubscriptionsGuestPassesIndexRoute: typeof AppSubscriptionsGuestPassesIndexRoute
@@ -1616,8 +1958,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppApprovalsPoliciesRoute: AppApprovalsPoliciesRoute,
   AppAttendanceCorrectionsRoute: AppAttendanceCorrectionsRoute,
   AppAuditPermissionsRoute: AppAuditPermissionsRoute,
+  AppCashReconciliationRoute: AppCashReconciliationRoute,
+  AppCashRegistersRoute: AppCashRegistersRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
+  AppInvoicesInvoiceIdRoute: AppInvoicesInvoiceIdRoute,
   AppMembersMemberIdRoute: AppMembersMemberIdRoute,
   AppMembersDashboardRoute: AppMembersDashboardRoute,
   AppMembersDuplicatesRoute: AppMembersDuplicatesRoute,
@@ -1628,14 +1973,22 @@ const AppRouteChildren: AppRouteChildren = {
   AppMembershipPlansPlanIdRoute: AppMembershipPlansPlanIdRoute,
   AppMembershipPlansNewRoute: AppMembershipPlansNewRoute,
   AppPaymentsPaymentIdRoute: AppPaymentsPaymentIdRoute,
+  AppPaymentsNewRoute: AppPaymentsNewRoute,
+  AppPaymentsOverviewRoute: AppPaymentsOverviewRoute,
+  AppPaymentsVerificationsRoute: AppPaymentsVerificationsRoute,
   AppRbacEffectiveRoute: AppRbacEffectiveRoute,
   AppRbacMatrixRoute: AppRbacMatrixRoute,
   AppRbacOverridesRoute: AppRbacOverridesRoute,
   AppRbacPermissionsRoute: AppRbacPermissionsRoute,
   AppRbacRolesRoute: AppRbacRolesRoute,
+  AppReceiptsReceiptIdRoute: AppReceiptsReceiptIdRoute,
+  AppRefundsApprovalsRoute: AppRefundsApprovalsRoute,
+  AppReportsFinancialRoute: AppReportsFinancialRoute,
   AppReportsMembershipsRoute: AppReportsMembershipsRoute,
   AppSecurityEventsRoute: AppSecurityEventsRoute,
   AppSecuritySuspiciousRoute: AppSecuritySuspiciousRoute,
+  AppSettingsFinancialRoute: AppSettingsFinancialRoute,
+  AppSettingsFinancialIntegrationsRoute: AppSettingsFinancialIntegrationsRoute,
   AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
   AppSubscriptionsSubscriptionIdRoute: AppSubscriptionsSubscriptionIdRoute,
   AppSubscriptionsDashboardRoute: AppSubscriptionsDashboardRoute,
@@ -1645,18 +1998,24 @@ const AppRouteChildren: AppRouteChildren = {
   AppAttendanceIndexRoute: AppAttendanceIndexRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
   AppBranchesIndexRoute: AppBranchesIndexRoute,
+  AppDiscountsIndexRoute: AppDiscountsIndexRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
+  AppInvoicesIndexRoute: AppInvoicesIndexRoute,
   AppMembersIndexRoute: AppMembersIndexRoute,
   AppMembershipPlansIndexRoute: AppMembershipPlansIndexRoute,
   AppOrganizationIndexRoute: AppOrganizationIndexRoute,
   AppPaymentsIndexRoute: AppPaymentsIndexRoute,
+  AppReceiptsIndexRoute: AppReceiptsIndexRoute,
+  AppRefundsIndexRoute: AppRefundsIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
   AppTrainersIndexRoute: AppTrainersIndexRoute,
   AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
+  AppCashShiftsShiftIdRoute: AppCashShiftsShiftIdRoute,
   AppMembersMemberIdEditRoute: AppMembersMemberIdEditRoute,
   AppSubscriptionsCancellationsRequestIdRoute:
     AppSubscriptionsCancellationsRequestIdRoute,
   AppSubscriptionsFreezesFreezeIdRoute: AppSubscriptionsFreezesFreezeIdRoute,
+  AppCashShiftsIndexRoute: AppCashShiftsIndexRoute,
   AppSubscriptionsCancellationsIndexRoute:
     AppSubscriptionsCancellationsIndexRoute,
   AppSubscriptionsFreezesIndexRoute: AppSubscriptionsFreezesIndexRoute,

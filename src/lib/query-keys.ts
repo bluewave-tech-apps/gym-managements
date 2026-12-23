@@ -117,3 +117,46 @@ export const membershipKeys = {
     definitions: () => ["notification_definitions"] as const,
   },
 } as const;
+
+export const financeKeys = {
+  overview: (params?: unknown) => ["finance", "overview", params ?? {}] as const,
+  verifications: (params?: unknown) => ["finance", "verifications", params ?? {}] as const,
+  invoices: {
+    all: () => ["invoices"] as const,
+    list: (params?: unknown) => listKey("invoices", params),
+    detail: (id: string) => detailKey("invoices", id),
+  },
+  receipts: {
+    all: () => ["receipts"] as const,
+    list: (params?: unknown) => listKey("receipts", params),
+    detail: (id: string) => detailKey("receipts", id),
+  },
+  refunds: {
+    all: () => ["refunds"] as const,
+    list: (params?: unknown) => listKey("refunds", params),
+    approvals: (params?: unknown) => ["refunds", "approvals", params ?? {}] as const,
+    detail: (id: string) => detailKey("refunds", id),
+  },
+  cashRegisters: {
+    all: () => ["cash_registers"] as const,
+    list: (params?: unknown) => listKey("cash_registers", params),
+  },
+  cashShifts: {
+    all: () => ["cash_shifts"] as const,
+    list: (params?: unknown) => listKey("cash_shifts", params),
+    detail: (id: string) => detailKey("cash_shifts", id),
+    active: (branchId?: string | null) => ["cash_shifts", "active", branchId ?? "all"] as const,
+  },
+  reconciliations: {
+    all: () => ["cash_reconciliations"] as const,
+    list: (params?: unknown) => listKey("cash_reconciliations", params),
+  },
+  discounts: {
+    all: () => ["discounts"] as const,
+    list: (params?: unknown) => listKey("discounts", params),
+    usage: (id: string) => ["discounts", "detail", id, "usage"] as const,
+  },
+  settings: () => ["financial_settings"] as const,
+  reports: (reportType: string, params?: unknown) => ["financial_reports", reportType, params ?? {}] as const,
+  integrations: (params?: unknown) => ["financial_integrations", params ?? {}] as const,
+} as const;

@@ -39,6 +39,103 @@ export async function executeApprovedRequest(
 
   try {
     switch (requestType) {
+      case "refunds.approve": {
+        const refundRequestId = String(payload.refundRequestId ?? input.entityId ?? "");
+        if (!refundRequestId) {
+          return { handled: true, executionStatus: "execution_failed", executionError: "Missing refundRequestId." };
+        }
+        const req = await tx.refund_requests.findFirst({
+          where: { id: refundRequestId, organization_id: organizationId },
+        });
+        if (!req) {
+          return { handled: true, executionStatus: "execution_failed", executionError: "Refund request not found." };
+        }
+        if (req.status === "pending_approval" || req.status === "requested") {
+          await tx.refund_requests.update({
+            where: { id: req.id },
+            data: {
+              status: "approved",
+              decided_by: approverUserId,
+              decided_at: now,
+              decision_notes: input.comments ?? "Approved via approval workflow",
+            },
+          });
+          await tx.notifications.createMany({
+            data: [
+              {
+                organization_id: organizationId,
+                branch_id: req.branch_id,
+                definition_code: "refund.approved",
+                member_id: req.member_id,
+                recipient_user_id: req.requested_by,
+                entity_type: "refund_request",
+                entity_id: req.id,
+                channel: "in_app",
+                payload: { request_number: req.request_number },
+                dedupe_key: `refund.approved:${req.id}`,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
+        await logAuditEvent(
+          {
+            organizationId,
+            branchId: input.branchId,
+            actorUserId: approverUserId,
+            action: "refund_request.approved_via_workflow",
+            entityType: "refund_request",
+            entityId: refundRequestId,
+            approvalRequestId: requestId,
+            ...input.requestMeta,
+          },
+          tx,
+        );
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "cash_reconciliation.approve": {
+        const reconciliationId = String(payload.reconciliationId ?? "");
+        if (reconciliationId) {
+          await tx.$queryRaw`
+            SELECT * FROM app_security.decide_cash_reconciliation(
+              ${organizationId}::uuid,
+              ${reconciliationId}::uuid,
+              'approve'::text,
+              ${approverUserId}::uuid,
+              ${input.comments ?? "Approved via approval workflow"}::text
+            )
+          `;
+        }
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "cash_adjustment.approve": {
+        const shiftId = String(payload.shiftId ?? input.entityId ?? "");
+        const direction = payload.direction === "out" ? "out" : "in";
+        const amount = String(payload.amount ?? "0");
+        const reason = String(payload.reason ?? input.comments ?? "Approved cash adjustment");
+        const idempotencyKey = payload.idempotencyKey ? String(payload.idempotencyKey) : `cash_adj:${requestId}`;
+        if (shiftId) {
+          await tx.$queryRaw`
+            SELECT * FROM app_security.record_cash_shift_movement(
+              ${organizationId}::uuid,
+              ${shiftId}::uuid,
+              'adjustment'::text,
+              ${direction}::text,
+              ${amount}::numeric,
+              ${reason}::text,
+              ${approverUserId}::uuid,
+              ${approverUserId}::uuid,
+              ${requestId}::uuid,
+              ${idempotencyKey}::text,
+              ${input.requestMeta?.requestId ?? null}::text
+            )
+          `;
+        }
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
       case "payments.refund": {
         const paymentId = String(payload.paymentId ?? "");
         const amount = String(payload.amount ?? "0");

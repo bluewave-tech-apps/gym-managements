@@ -16,7 +16,20 @@ export function paymentsListQueryOptions(params: {
   branchId?: string | null;
   memberId?: string;
   subscriptionId?: string;
-  status?: "pending" | "completed" | "failed" | "refunded" | "cancelled";
+  status?:
+    | "pending"
+    | "awaiting_verification"
+    | "completed"
+    | "failed"
+    | "rejected"
+    | "refunded"
+    | "cancelled";
+  paymentMethodId?: string;
+  search?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: "payment_date" | "amount" | "payment_number" | "status";
+  sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 } = {}) {
@@ -29,6 +42,12 @@ export function paymentsListQueryOptions(params: {
           memberId: params.memberId,
           subscriptionId: params.subscriptionId,
           status: params.status,
+          paymentMethodId: params.paymentMethodId,
+          search: params.search || undefined,
+          dateFrom: params.dateFrom || undefined,
+          dateTo: params.dateTo || undefined,
+          sortBy: params.sortBy ?? "payment_date",
+          sortDir: params.sortDir ?? "desc",
           page: params.page ?? 1,
           pageSize: params.pageSize ?? 25,
         },

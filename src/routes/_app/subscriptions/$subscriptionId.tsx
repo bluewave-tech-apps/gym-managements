@@ -156,8 +156,10 @@ function SubscriptionDetailPage() {
               </Button>
               {sub.status === "pending_payment" && sub.pricing ? (
                 <PermissionGuard permission="payments.create">
-                  <Button size="sm" onClick={() => setPayOpen(true)}>
-                    Record Full Payment
+                  <Button asChild size="sm">
+                    <Link to="/payments/new" search={{ subscriptionId: sub.id }}>
+                      Record Full Payment
+                    </Link>
                   </Button>
                 </PermissionGuard>
               ) : null}

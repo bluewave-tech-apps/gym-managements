@@ -445,7 +445,18 @@ export const getAccessPolicyFn = createServerFn({ method: "GET" })
   });
 
 export const upsertAccessPolicyFn = createServerFn({ method: "POST" })
-  .validator((input: unknown) => accessPolicyUpdateSchema.parse(input))
+  .validator((input: unknown) => {
+    const parsed = accessPolicyUpdateSchema.safeParse(input);
+    if (!parsed.success) {
+      const { fieldErrors, formErrors } = parsed.error.flatten();
+      const firstIssue = parsed.error.issues[0];
+      const summary = firstIssue
+        ? `${firstIssue.path.join(".") || "Policy"}: ${firstIssue.message}`
+        : (formErrors[0] ?? "Invalid access policy settings.");
+      throw AppError.validation(summary, fieldErrors);
+    }
+    return parsed.data;
+  })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);

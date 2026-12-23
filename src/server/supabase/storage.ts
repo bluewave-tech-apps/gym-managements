@@ -4,9 +4,18 @@ import { getSupabaseAdmin } from "./admin";
 
 export const MEMBER_AVATAR_BUCKET = "member-avatars";
 export const MEMBER_DOCUMENT_BUCKET = "member-documents";
+export const PAYMENT_PROOF_BUCKET = "payment-proofs";
 
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+export const PAYMENT_PROOF_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const ALLOWED_PAYMENT_PROOF_MIMES = new Map<string, string>([
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+  ["application/pdf", "pdf"],
+]);
 
 const ALLOWED_AVATAR_MIMES = new Map<string, string>([
   ["image/jpeg", "jpg"],
@@ -176,6 +185,45 @@ export function validateMemberUpload(
   return { safeFileName, extension, mimeType: normalizedMime, bytes };
 }
 
+export function validatePaymentProofUpload(
+  fileName: string,
+  mimeType: string,
+  bytes: Uint8Array,
+): ValidatedUpload {
+  const safeFileName = sanitizeOriginalFileName(fileName);
+  assertSafeExtension(safeFileName);
+
+  const normalizedMime = mimeType.trim().toLowerCase();
+  const extension = ALLOWED_PAYMENT_PROOF_MIMES.get(normalizedMime);
+  if (!extension) {
+    throw new AppError(
+      ErrorCodes.VALIDATION,
+      `Unsupported proof file format (${normalizedMime}). Allowed: JPEG, PNG, WebP, PDF.`,
+    );
+  }
+  if (bytes.byteLength === 0 || bytes.byteLength > PAYMENT_PROOF_MAX_BYTES) {
+    throw new AppError(ErrorCodes.VALIDATION, "Proof file size must be between 1 byte and 10 MB.");
+  }
+  if (!matchesMagicBytes(normalizedMime, bytes)) {
+    throw new AppError(
+      ErrorCodes.VALIDATION,
+      "Proof file signature does not match the declared file type.",
+    );
+  }
+  return { safeFileName, extension, mimeType: normalizedMime, bytes };
+}
+
+export function buildPaymentProofPath(
+  orgId: string,
+  subscriptionId: string,
+  extension: string,
+): string {
+  const safeOrg = orgId.replace(/[^a-f0-9-]/gi, "");
+  const safeSub = subscriptionId.replace(/[^a-f0-9-]/gi, "");
+  const safeExt = extension.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  return `${safeOrg}/${safeSub}/${crypto.randomUUID()}.${safeExt}`;
+}
+
 export function buildMemberObjectPath(
   orgId: string,
   memberId: string,
@@ -187,8 +235,13 @@ export function buildMemberObjectPath(
   return `${safeOrg}/${safeMember}/${crypto.randomUUID()}.${safeExt}`;
 }
 
+type PrivateStorageBucket =
+  | typeof MEMBER_AVATAR_BUCKET
+  | typeof MEMBER_DOCUMENT_BUCKET
+  | typeof PAYMENT_PROOF_BUCKET;
+
 export async function uploadPrivateMemberFile(params: {
-  bucket: typeof MEMBER_AVATAR_BUCKET | typeof MEMBER_DOCUMENT_BUCKET;
+  bucket: PrivateStorageBucket;
   objectPath: string;
   bytes: Uint8Array;
   mimeType: string;
@@ -212,7 +265,7 @@ export async function uploadPrivateMemberFile(params: {
 }
 
 export async function createPrivateSignedUrl(
-  bucket: typeof MEMBER_AVATAR_BUCKET | typeof MEMBER_DOCUMENT_BUCKET,
+  bucket: PrivateStorageBucket,
   objectPath: string | null | undefined,
   expiresInSeconds = 300,
 ): Promise<string | null> {
@@ -229,7 +282,7 @@ export async function createPrivateSignedUrl(
 }
 
 export async function removePrivateMemberFile(
-  bucket: typeof MEMBER_AVATAR_BUCKET | typeof MEMBER_DOCUMENT_BUCKET,
+  bucket: PrivateStorageBucket,
   objectPath: string,
 ): Promise<void> {
   const admin = getSupabaseAdmin();

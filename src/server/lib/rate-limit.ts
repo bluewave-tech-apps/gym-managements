@@ -61,4 +61,7 @@ export const RATE_LIMITS = {
   guestPassVerify: { capacity: 60, windowMs: 60_000 },
   paymentRecord: { capacity: 30, windowMs: 60_000 },
   memberSearch: { capacity: 60, windowMs: 60_000 },
+  proofUpload: { capacity: 20, windowMs: 60_000 },
+  financialExport: { capacity: 10, windowMs: 5 * 60_000 },
+  refundRequest: { capacity: 20, windowMs: 60_000 },
 } as const;

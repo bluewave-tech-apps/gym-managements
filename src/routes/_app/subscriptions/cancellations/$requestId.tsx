@@ -61,7 +61,11 @@ function CancellationApprovalPage() {
   const refundMutation = useMutation({
     mutationFn: refundPaymentFn,
     onSuccess: async (res) => {
-      toast.success(res.status === "refunded" ? "Refund executed" : "Refund approval requested");
+      toast.success(
+        res.status === "approval_requested"
+          ? "Refund approval requested"
+          : "Refund request approved and ready to process",
+      );
       await invalidate();
     },
     onError: (err) => toast.error(getErrorMessage(err)),

@@ -56,7 +56,15 @@ export type SecurityEventType =
   | "attendance_device_updated"
   | "attendance_cancelled"
   | "attendance_corrected"
-  | "attendance_auto_closed";
+  | "attendance_auto_closed"
+  | "bank_transfer_sod_violation"
+  | "cash_shift_unauthorized_use"
+  | "cash_reconciliation_discrepancy"
+  | "cash_adjustment_created"
+  | "refund_policy_violation"
+  | "duplicate_transfer_reference"
+  | "invoice_voided"
+  | "financial_export";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 

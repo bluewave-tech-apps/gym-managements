@@ -171,6 +171,7 @@ async function computePreviewInternal(
     minAllowedPrice: activePrice.min_allowed_price.toFixed(2),
     discountAmount: input.discountAmount || Number(activePrice.default_discount_amount),
     taxRatePercent,
+    taxInclusive: activePrice.tax_inclusive,
     maxAutoDiscountPercent: Number(settings?.max_auto_discount_percent ?? 10),
   });
 

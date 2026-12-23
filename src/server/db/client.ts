@@ -8,6 +8,7 @@ if (typeof window !== "undefined") {
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
+  prismaClientCtor?: typeof PrismaClient;
 };
 
 function createPrismaClient(): PrismaClient {
@@ -26,8 +27,18 @@ function createPrismaClient(): PrismaClient {
  * server-resolved `organization_id` (and `branch_id` where applicable).
  */
 export function getPrisma(): PrismaClient {
-  if (!globalForPrisma.prisma) {
+  const isStaleDevClient =
+    process.env.NODE_ENV !== "production" &&
+    globalForPrisma.prisma !== undefined &&
+    globalForPrisma.prismaClientCtor !== PrismaClient;
+
+  if (!globalForPrisma.prisma || isStaleDevClient) {
+    if (isStaleDevClient && globalForPrisma.prisma) {
+      const stale = globalForPrisma.prisma;
+      void stale.$disconnect().catch(() => undefined);
+    }
     globalForPrisma.prisma = createPrismaClient();
+    globalForPrisma.prismaClientCtor = PrismaClient;
   }
   return globalForPrisma.prisma;
 }

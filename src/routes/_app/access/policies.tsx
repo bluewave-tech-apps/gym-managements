@@ -21,7 +21,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAuthorization } from "@/hooks/use-permission";
-import { getErrorMessage } from "@/lib/errors";
+import { accessPolicyUpdateSchema } from "@/features/access/schemas";
+import { AppError, getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   deleteBranchAccessPolicyOverrideFn,
@@ -35,6 +36,31 @@ export const Route = createFileRoute("/_app/access/policies")({
 });
 
 type PolicyState = Awaited<ReturnType<typeof getAccessPolicyFn>>;
+type PolicyNumericField =
+  | "dynamicQrTtlSeconds"
+  | "duplicateWindowMinutes"
+  | "autoCheckoutAfterHours"
+  | "staleSessionWarningHours"
+  | "failedAttemptAlertThreshold"
+  | "failedAttemptWindowMinutes";
+type PolicyDraft = Omit<PolicyState, PolicyNumericField> & {
+  [K in PolicyNumericField]: number | "";
+};
+
+const REQUIRED_NUMERIC_LABELS: Record<PolicyNumericField, string> = {
+  dynamicQrTtlSeconds: "Dynamic QR TTL (seconds)",
+  duplicateWindowMinutes: "Duplicate Window (minutes)",
+  autoCheckoutAfterHours: "Auto Check-Out After (hours)",
+  staleSessionWarningHours: "Stale Warning (hours)",
+  failedAttemptAlertThreshold: "Denial Alert Threshold",
+  failedAttemptWindowMinutes: "Alert Window (minutes)",
+};
+
+function parseNumericInput(raw: string): number | "" {
+  if (raw.trim() === "") return "";
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : "";
+}
 
 function AccessPoliciesPage() {
   const auth = useAuthorization();
@@ -47,9 +73,9 @@ function AccessPoliciesPage() {
     queryFn: () => getAccessPolicyFn({ data: { branchId } }),
   });
 
-  const [draft, setDraft] = React.useState<{ scope: string; value: PolicyState } | null>(null);
-  const form = draft && draft.scope === branchScope ? draft.value : (q.data ?? null);
-  const setForm: React.Dispatch<React.SetStateAction<PolicyState | null>> = React.useCallback(
+  const [draft, setDraft] = React.useState<{ scope: string; value: PolicyDraft } | null>(null);
+  const form: PolicyDraft | null = draft && draft.scope === branchScope ? draft.value : (q.data ?? null);
+  const setForm: React.Dispatch<React.SetStateAction<PolicyDraft | null>> = React.useCallback(
     (updater) => {
       setDraft((prev) => {
         const base = prev && prev.scope === branchScope ? prev.value : (q.data ?? null);
@@ -63,33 +89,45 @@ function AccessPoliciesPage() {
   const saveMutation = useMutation({
     mutationFn: () => {
       if (!form) throw new Error("Policy not loaded");
-      return upsertAccessPolicyFn({
-        data: {
-          branchId,
-          attendanceEnabled: form.attendanceEnabled,
-          qrCheckinEnabled: form.qrCheckinEnabled,
-          allowStaticQr: form.allowStaticQr,
-          allowDynamicQr: form.allowDynamicQr,
-          dynamicQrTtlSeconds: Number(form.dynamicQrTtlSeconds),
-          requireActiveSubscription: form.requireActiveSubscription,
-          blockFrozenSubscriptions: form.blockFrozenSubscriptions,
-          blockExpiredSubscriptions: form.blockExpiredSubscriptions,
-          duplicateEntryPolicy: form.duplicateEntryPolicy,
-          duplicateWindowMinutes: Number(form.duplicateWindowMinutes),
-          qrTtlMinutes: form.qrTtlMinutes ?? null,
-          manualCheckinEnabled: form.manualCheckinEnabled,
-          manualCheckoutEnabled: form.manualCheckoutEnabled,
-          requireCheckout: form.requireCheckout,
-          autoCheckoutEnabled: form.autoCheckoutEnabled,
-          autoCheckoutAfterHours: Number(form.autoCheckoutAfterHours),
-          enforceDeviceAuth: form.enforceDeviceAuth,
-          allowMultipleOpenSessions: form.allowMultipleOpenSessions,
-          staleSessionWarningHours: Number(form.staleSessionWarningHours),
-          attendanceTimezone: form.attendanceTimezone || null,
-          failedAttemptAlertThreshold: Number(form.failedAttemptAlertThreshold),
-          failedAttemptWindowMinutes: Number(form.failedAttemptWindowMinutes),
-        },
+      for (const [key, label] of Object.entries(REQUIRED_NUMERIC_LABELS) as [PolicyNumericField, string][]) {
+        if (typeof form[key] !== "number" || !Number.isFinite(form[key])) {
+          throw AppError.validation(`${label} must be a valid number.`);
+        }
+      }
+      const parsed = accessPolicyUpdateSchema.safeParse({
+        branchId,
+        attendanceEnabled: form.attendanceEnabled,
+        qrCheckinEnabled: form.qrCheckinEnabled,
+        allowStaticQr: form.allowStaticQr,
+        allowDynamicQr: form.allowDynamicQr,
+        dynamicQrTtlSeconds: form.dynamicQrTtlSeconds,
+        requireActiveSubscription: form.requireActiveSubscription,
+        blockFrozenSubscriptions: form.blockFrozenSubscriptions,
+        blockExpiredSubscriptions: form.blockExpiredSubscriptions,
+        duplicateEntryPolicy: form.duplicateEntryPolicy,
+        duplicateWindowMinutes: form.duplicateWindowMinutes,
+        qrTtlMinutes: form.qrTtlMinutes ?? null,
+        manualCheckinEnabled: form.manualCheckinEnabled,
+        manualCheckoutEnabled: form.manualCheckoutEnabled,
+        requireCheckout: form.requireCheckout,
+        autoCheckoutEnabled: form.autoCheckoutEnabled,
+        autoCheckoutAfterHours: form.autoCheckoutAfterHours,
+        enforceDeviceAuth: form.enforceDeviceAuth,
+        allowMultipleOpenSessions: form.allowMultipleOpenSessions,
+        staleSessionWarningHours: form.staleSessionWarningHours,
+        attendanceTimezone: form.attendanceTimezone || null,
+        failedAttemptAlertThreshold: form.failedAttemptAlertThreshold,
+        failedAttemptWindowMinutes: form.failedAttemptWindowMinutes,
       });
+      if (!parsed.success) {
+        const { fieldErrors, formErrors } = parsed.error.flatten();
+        const firstIssue = parsed.error.issues[0];
+        const summary = firstIssue
+          ? `${REQUIRED_NUMERIC_LABELS[firstIssue.path[0] as PolicyNumericField] ?? (firstIssue.path.join(".") || "Policy")}: ${firstIssue.message}`
+          : (formErrors[0] ?? "Invalid access policy settings.");
+        throw AppError.validation(summary, fieldErrors);
+      }
+      return upsertAccessPolicyFn({ data: parsed.data });
     },
     onSuccess: async () => {
       toast.success(branchId ? "Branch override saved" : "Organization attendance policy saved");
@@ -197,7 +235,10 @@ function AccessPoliciesPage() {
                     min={15}
                     max={600}
                     value={form.dynamicQrTtlSeconds}
-                    onChange={(e) => setForm({ ...form, dynamicQrTtlSeconds: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const next = parseNumericInput(e.target.value);
+                      setForm((prev) => (prev ? { ...prev, dynamicQrTtlSeconds: next } : prev));
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -205,7 +246,10 @@ function AccessPoliciesPage() {
                   <Input
                     placeholder="Branch timezone (e.g. Africa/Cairo)"
                     value={form.attendanceTimezone ?? ""}
-                    onChange={(e) => setForm({ ...form, attendanceTimezone: e.target.value || null })}
+                    onChange={(e) => {
+                      const next = e.target.value || null;
+                      setForm((prev) => (prev ? { ...prev, attendanceTimezone: next } : prev));
+                    }}
                   />
                 </div>
               </div>
@@ -233,7 +277,10 @@ function AccessPoliciesPage() {
                     min={0}
                     max={1440}
                     value={form.duplicateWindowMinutes}
-                    onChange={(e) => setForm({ ...form, duplicateWindowMinutes: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const next = parseNumericInput(e.target.value);
+                      setForm((prev) => (prev ? { ...prev, duplicateWindowMinutes: next } : prev));
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -241,7 +288,9 @@ function AccessPoliciesPage() {
                   <Select
                     value={form.duplicateEntryPolicy}
                     onValueChange={(v) =>
-                      setForm({ ...form, duplicateEntryPolicy: v as PolicyState["duplicateEntryPolicy"] })
+                      setForm((prev) =>
+                        prev ? { ...prev, duplicateEntryPolicy: v as PolicyState["duplicateEntryPolicy"] } : prev,
+                      )
                     }
                   >
                     <SelectTrigger><SelectValue /></SelectTrigger>
@@ -259,7 +308,10 @@ function AccessPoliciesPage() {
                     min={1}
                     max={48}
                     value={form.autoCheckoutAfterHours}
-                    onChange={(e) => setForm({ ...form, autoCheckoutAfterHours: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const next = parseNumericInput(e.target.value);
+                      setForm((prev) => (prev ? { ...prev, autoCheckoutAfterHours: next } : prev));
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -269,7 +321,10 @@ function AccessPoliciesPage() {
                     min={1}
                     max={48}
                     value={form.staleSessionWarningHours}
-                    onChange={(e) => setForm({ ...form, staleSessionWarningHours: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const next = parseNumericInput(e.target.value);
+                      setForm((prev) => (prev ? { ...prev, staleSessionWarningHours: next } : prev));
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -279,7 +334,10 @@ function AccessPoliciesPage() {
                     min={2}
                     max={100}
                     value={form.failedAttemptAlertThreshold}
-                    onChange={(e) => setForm({ ...form, failedAttemptAlertThreshold: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const next = parseNumericInput(e.target.value);
+                      setForm((prev) => (prev ? { ...prev, failedAttemptAlertThreshold: next } : prev));
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -289,7 +347,10 @@ function AccessPoliciesPage() {
                     min={1}
                     max={1440}
                     value={form.failedAttemptWindowMinutes}
-                    onChange={(e) => setForm({ ...form, failedAttemptWindowMinutes: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const next = parseNumericInput(e.target.value);
+                      setForm((prev) => (prev ? { ...prev, failedAttemptWindowMinutes: next } : prev));
+                    }}
                   />
                 </div>
               </div>

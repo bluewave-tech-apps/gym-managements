@@ -41,6 +41,19 @@ describe("membership pricing", () => {
     expect(res.requiresDiscountApproval).toBe(true);
   });
 
+  it("extracts tax accurately when taxInclusive is true", () => {
+    const res = calculateSubscriptionPricing({
+      basePrice: "1140.00",
+      minAllowedPrice: "900.00",
+      discountAmount: "0.00",
+      taxRatePercent: 14,
+      taxInclusive: true,
+    });
+    expect(res.taxInclusive).toBe(true);
+    expect(res.taxAmount).toBe("140.00");
+    expect(res.finalPrice).toBe("1140.00");
+  });
+
   it("rejects negative or out-of-bounds pricing inputs", () => {
     expect(() =>
       calculateSubscriptionPricing({ basePrice: 100, minAllowedPrice: 120 }),

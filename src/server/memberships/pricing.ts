@@ -8,6 +8,7 @@ export interface PricingInput {
   minAllowedPrice: number | string;
   discountAmount?: number | string;
   taxRatePercent?: number | string;
+  taxInclusive?: boolean;
   maxAutoDiscountPercent?: number | string;
 }
 
@@ -17,6 +18,7 @@ export interface PricingResult {
   taxableSubtotal: string;
   taxAmount: string;
   finalPrice: string;
+  taxInclusive: boolean;
   discountPercent: number;
   belowMinAllowed: boolean;
   requiresDiscountApproval: boolean;
@@ -65,8 +67,17 @@ export function calculateSubscriptionPricing(input: PricingInput): PricingResult
   }
 
   const taxableSubtotalMinor = originalMinor - discountMinor;
-  const taxMinor = Math.round((taxableSubtotalMinor * taxRate) / 100);
-  const finalMinor = taxableSubtotalMinor + taxMinor;
+  const taxInclusive = Boolean(input.taxInclusive);
+  let taxMinor: number;
+  let finalMinor: number;
+  if (taxInclusive && taxRate > 0) {
+    const netExclTaxMinor = Math.round((taxableSubtotalMinor * 100) / (100 + taxRate));
+    taxMinor = taxableSubtotalMinor - netExclTaxMinor;
+    finalMinor = taxableSubtotalMinor;
+  } else {
+    taxMinor = Math.round((taxableSubtotalMinor * taxRate) / 100);
+    finalMinor = taxableSubtotalMinor + taxMinor;
+  }
 
   const discountPercent =
     originalMinor === 0 ? 0 : Math.round((discountMinor / originalMinor) * 10000) / 100;
@@ -77,6 +88,7 @@ export function calculateSubscriptionPricing(input: PricingInput): PricingResult
     taxableSubtotal: fromMinorUnits(taxableSubtotalMinor),
     taxAmount: fromMinorUnits(taxMinor),
     finalPrice: fromMinorUnits(finalMinor),
+    taxInclusive,
     discountPercent,
     belowMinAllowed: taxableSubtotalMinor < minAllowedMinor,
     requiresDiscountApproval: discountPercent > maxAutoDiscountPct,

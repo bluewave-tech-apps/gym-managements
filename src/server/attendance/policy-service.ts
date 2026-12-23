@@ -59,7 +59,61 @@ export const DEFAULT_ACCESS_POLICY: Omit<EffectiveAccessPolicy, "organizationId"
   orgMultiBranchMode: "all_branches",
 };
 
-function mapPolicyRow(
+const REQUIRED_POLICY_BOOL_COLUMNS = [
+  "attendance_enabled",
+  "qr_checkin_enabled",
+  "allow_static_qr",
+  "allow_dynamic_qr",
+  "require_active_subscription",
+  "block_frozen_subscriptions",
+  "block_expired_subscriptions",
+  "manual_checkin_enabled",
+  "manual_checkout_enabled",
+  "require_checkout",
+  "auto_checkout_enabled",
+  "enforce_device_auth",
+  "allow_multiple_open_sessions",
+] as const;
+
+const REQUIRED_POLICY_NUMBER_COLUMNS = [
+  "dynamic_qr_ttl_seconds",
+  "duplicate_window_minutes",
+  "auto_checkout_after_hours",
+  "stale_session_warning_hours",
+  "failed_attempt_alert_threshold",
+  "failed_attempt_window_minutes",
+] as const;
+
+const VALID_DUPLICATE_POLICIES = new Set(["block_open_session", "warn", "allow"]);
+
+function assertCompletePolicyRow(row: Record<string, unknown>): void {
+  const invalidFields: string[] = [];
+
+  for (const col of REQUIRED_POLICY_BOOL_COLUMNS) {
+    if (typeof row[col] !== "boolean") invalidFields.push(col);
+  }
+  for (const col of REQUIRED_POLICY_NUMBER_COLUMNS) {
+    const v = row[col];
+    if (typeof v !== "number" || !Number.isFinite(v)) invalidFields.push(col);
+  }
+  if (typeof row.duplicate_entry_policy !== "string" || !VALID_DUPLICATE_POLICIES.has(row.duplicate_entry_policy)) {
+    invalidFields.push("duplicate_entry_policy");
+  }
+  if (row.attendance_timezone !== null && typeof row.attendance_timezone !== "string") {
+    invalidFields.push("attendance_timezone");
+  }
+  if (row.qr_ttl_minutes !== null && (typeof row.qr_ttl_minutes !== "number" || !Number.isFinite(row.qr_ttl_minutes))) {
+    invalidFields.push("qr_ttl_minutes");
+  }
+
+  if (invalidFields.length > 0) {
+    throw AppError.internal(
+      `Access policy schema is out of sync (missing or invalid: ${invalidFields.join(", ")}). Ensure database migrations are applied, Prisma client is regenerated, and the server is restarted.`,
+    );
+  }
+}
+
+export function mapPolicyRow(
   orgId: string,
   row: {
     branch_id: string | null;
@@ -100,6 +154,7 @@ function mapPolicyRow(
       updatedAt: null,
     };
   }
+  assertCompletePolicyRow(row as unknown as Record<string, unknown>);
   return {
     organizationId: orgId,
     branchId: row.branch_id,
