@@ -200,7 +200,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                   <SelectContent>
                     {(plansQuery.data?.items ?? []).map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        {p.name} — {p.basePrice} {p.currencyCode} ({p.durationValue} {p.durationUnit})
+                        {p.name} — {p.priceLabel} ({p.durationLabel})
                       </SelectItem>
                     ))}
                   </SelectContent>

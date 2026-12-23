@@ -178,22 +178,31 @@ INSERT INTO public.members (id, organization_id, registration_branch_id, member_
   ('50000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'WALK-A1', 'Walkin', 'Member', '+201001112233', 'active'),
   ('50000000-0000-4000-8000-000000000020', '20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', 'WALK-B1', 'Other', 'Tenant', '+201009998877', 'active');
 
-INSERT INTO public.membership_plans (id, organization_id, plan_code, name, base_price, min_allowed_price, duration_value, duration_unit) VALUES
-  ('90000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'TEST-1M', 'Test Month', 1000.00, 800.00, 1, 'months'),
-  ('90000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'TEST-1M', 'Org B Month', 1000.00, 800.00, 1, 'months');
+INSERT INTO public.membership_plans (id, organization_id, plan_code, name, plan_type, status) VALUES
+  ('90000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'TEST-1M', 'Test Month', 'standard', 'draft'),
+  ('90000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'TEST-1M', 'Org B Month', 'standard', 'draft');
+
+INSERT INTO public.membership_plan_versions (
+  id, organization_id, membership_plan_id, version_number, status, name_snapshot, duration_value, duration_unit
+) VALUES
+  ('90100000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001', 1, 'published', 'Test Month', 1, 'months'),
+  ('90100000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '90000000-0000-4000-8000-000000000002', 1, 'published', 'Org B Month', 1, 'months');
+
+UPDATE public.membership_plans SET current_published_version_id = '90100000-0000-4000-8000-000000000001', status = 'active' WHERE id = '90000000-0000-4000-8000-000000000001';
+UPDATE public.membership_plans SET current_published_version_id = '90100000-0000-4000-8000-000000000002', status = 'active' WHERE id = '90000000-0000-4000-8000-000000000002';
 
 INSERT INTO public.membership_subscriptions (
-  id, organization_id, subscription_number, member_id, plan_id, branch_id,
+  id, organization_id, subscription_number, member_id, plan_id, plan_version_id, branch_id,
   start_date, original_end_date, end_date, duration_snapshot, plan_snapshot,
   original_price, discount_amount, tax_amount, final_price, currency_code,
   payment_status, status
 ) VALUES
   ('91000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'SUB-A1',
-   '50000000-0000-4000-8000-000000000010', '90000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
+   '50000000-0000-4000-8000-000000000010', '90000000-0000-4000-8000-000000000001', '90100000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
    CURRENT_DATE, CURRENT_DATE + 29, CURRENT_DATE + 29, '{}'::jsonb, '{}'::jsonb,
    1000.00, 0.00, 0.00, 1000.00, 'EGP', 'pending', 'pending_payment'),
   ('91000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'SUB-B1',
-   '50000000-0000-4000-8000-000000000020', '90000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003',
+   '50000000-0000-4000-8000-000000000020', '90000000-0000-4000-8000-000000000002', '90100000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003',
    CURRENT_DATE, CURRENT_DATE + 29, CURRENT_DATE + 29, '{}'::jsonb, '{}'::jsonb,
    1000.00, 0.00, 0.00, 1000.00, 'EGP', 'pending', 'pending_payment');
 

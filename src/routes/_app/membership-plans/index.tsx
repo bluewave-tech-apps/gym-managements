@@ -1,8 +1,8 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Copy, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
 import { PermissionGuard, ProtectedRoute } from "@/components/auth/permission-guard";
@@ -18,217 +18,236 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { plansListQueryOptions } from "@/features/membership-plans/queries";
+import { Switch } from "@/components/ui/switch";
+import { planSettingsQueryOptions, plansListQueryOptions } from "@/features/membership-plans/queries";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
-import { createBenefitTypeFn, type PlanSummaryRow } from "@/server/functions/membership-plans";
+import {
+  duplicatePlanFn,
+  type PlanSummaryRow,
+  updatePlanApprovalSettingFn,
+} from "@/server/functions/membership-plans";
 
 export const Route = createFileRoute("/_app/membership-plans/")({
   head: () => ({ meta: [{ title: `Membership Plans · ${APP_NAME}` }] }),
   component: MembershipPlansPage,
 });
 
-const columns: ColumnDef<PlanSummaryRow>[] = [
-  {
-    accessorKey: "planCode",
-    header: "Code",
-    cell: ({ row }) => (
-      <Link
-        to="/membership-plans/$planId"
-        params={{ planId: row.original.id }}
-        className="font-mono text-xs font-medium text-primary hover:underline"
-      >
-        {row.original.planCode}
-      </Link>
-    ),
-  },
-  {
-    accessorKey: "name",
-    header: "Plan Name",
-    cell: ({ row }) => (
-      <Link
-        to="/membership-plans/$planId"
-        params={{ planId: row.original.id }}
-        className="font-medium hover:underline"
-      >
-        {row.original.name}
-      </Link>
-    ),
-  },
-  {
-    id: "duration",
-    header: "Duration",
-    cell: ({ row }) => `${row.original.durationValue} ${row.original.durationUnit}`,
-  },
-  {
-    id: "price",
-    header: "Price",
-    cell: ({ row }) => `${row.original.basePrice} ${row.original.currencyCode}`,
-  },
-  {
-    accessorKey: "branchAvailabilityMode",
-    header: "Branches",
-    cell: ({ row }) =>
-      row.original.branchAvailabilityMode === "selected_branches"
-        ? `${row.original.branchesCount} selected`
-        : row.original.branchAvailabilityMode.replace(/_/g, " "),
-  },
-  {
-    accessorKey: "benefitsCount",
-    header: "Benefits",
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => (
-      <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">
-        {row.original.status}
-      </Badge>
-    ),
-  },
-];
-
 function MembershipPlansPage() {
   const queryClient = useQueryClient();
-  const [benefitDialogOpen, setBenefitDialogOpen] = React.useState(false);
-  const [btCode, setBtCode] = React.useState("");
-  const [btName, setBtName] = React.useState("");
-  const [btType, setBtType] = React.useState<"boolean" | "integer" | "decimal" | "text">("boolean");
-  const [btUnit, setBtUnit] = React.useState("");
+  const navigate = useNavigate();
+  const [dupTarget, setDupTarget] = React.useState<PlanSummaryRow | null>(null);
+  const [dupCode, setDupCode] = React.useState("");
+  const [dupName, setDupName] = React.useState("");
 
   const query = useQuery(plansListQueryOptions({ page: 1, pageSize: 50 }));
+  const settingsQuery = useQuery(planSettingsQueryOptions);
 
-  const createBenefitMutation = useMutation({
-    mutationFn: createBenefitTypeFn,
-    onSuccess: async () => {
-      toast.success("Custom benefit type added");
-      setBenefitDialogOpen(false);
-      setBtCode("");
-      setBtName("");
-      setBtUnit("");
-      await queryClient.invalidateQueries({ queryKey: membershipKeys.plans.benefitTypes() });
+  const toggleApprovalMutation = useMutation({
+    mutationFn: updatePlanApprovalSettingFn,
+    onSuccess: async (res) => {
+      toast.success(
+        res.requireMembershipPlanApproval
+          ? "Plan approval workflow enabled"
+          : "Plan approval workflow disabled (pending requests unaffected)",
+      );
+      await queryClient.invalidateQueries({ queryKey: [...membershipKeys.plans.all(), "settings"] });
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const duplicateMutation = useMutation({
+    mutationFn: duplicatePlanFn,
+    onSuccess: async (res) => {
+      toast.success("Plan duplicated into new draft");
+      setDupTarget(null);
+      await queryClient.invalidateQueries({ queryKey: membershipKeys.plans.all() });
+      await navigate({ to: "/membership-plans/$planId", params: { planId: res.id } });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const columns: ColumnDef<PlanSummaryRow>[] = [
+    {
+      accessorKey: "planCode",
+      header: "Code",
+      cell: ({ row }) => (
+        <Link
+          to="/membership-plans/$planId"
+          params={{ planId: row.original.id }}
+          className="font-mono text-xs font-medium text-primary hover:underline"
+        >
+          {row.original.planCode}
+        </Link>
+      ),
+    },
+    {
+      accessorKey: "name",
+      header: "Plan Name",
+      cell: ({ row }) => (
+        <div className="space-y-0.5">
+          <Link
+            to="/membership-plans/$planId"
+            params={{ planId: row.original.id }}
+            className="font-medium hover:underline"
+          >
+            {row.original.name}
+          </Link>
+          <div className="text-xs text-muted-foreground capitalize">
+            {row.original.planType.replace(/_/g, " ")}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "versions",
+      header: "Versions",
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {row.original.publishedVersionNumber != null ? (
+            <Badge variant="default">Pub v{row.original.publishedVersionNumber}</Badge>
+          ) : (
+            <Badge variant="outline">Unpublished</Badge>
+          )}
+          {row.original.hasPendingApproval && (
+            <Badge variant="secondary">Pending Approval</Badge>
+          )}
+          {row.original.latestVersionNumber !== row.original.publishedVersionNumber &&
+            row.original.latestVersionNumber != null && (
+              <Badge variant="outline">
+                v{row.original.latestVersionNumber} {row.original.latestVersionStatus}
+              </Badge>
+            )}
+        </div>
+      ),
+    },
+    { accessorKey: "durationLabel", header: "Duration" },
+    { accessorKey: "priceLabel", header: "Price" },
+    { accessorKey: "entitlementsCount", header: "Entitlements" },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => (
+        <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">
+          {row.original.status}
+        </Badge>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => (
+        <PermissionGuard permission="membership_plans.duplicate">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setDupTarget(row.original);
+              setDupCode(`${row.original.planCode}-COPY`);
+              setDupName(`${row.original.name} (Copy)`);
+            }}
+          >
+            <Copy className="size-4" aria-hidden="true" />
+          </Button>
+        </PermissionGuard>
+      ),
+    },
+  ];
 
   return (
     <ProtectedRoute permission="membership_plans.view" screenCode="SCR-PLN-01">
       <div className="space-y-6">
         <PageHeader
           title="Membership Plans"
-          description="Configure plans, pricing guardrails, durations, branch availability, and extensible benefit types."
+          description="Versioned plan builder with immutable snapshots, dynamic entitlements, policies, and approval workflow."
           actions={
-            <PermissionGuard permission="membership_plans.create">
-              <div className="flex items-center gap-2">
-                <Dialog open={benefitDialogOpen} onOpenChange={setBenefitDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      New Benefit Type
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Add Custom Benefit Type</DialogTitle>
-                      <DialogDescription>
-                        Available immediately inside all membership plan forms.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <form
-                      className="space-y-4"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        createBenefitMutation.mutate({
-                          data: {
-                            code: btCode.trim().toLowerCase(),
-                            name: btName.trim(),
-                            valueType: btType,
-                            unitLabel: btUnit.trim() || null,
-                          },
-                        });
-                      }}
-                    >
-                      <div className="space-y-1.5">
-                        <Label htmlFor="bt-code">Code</Label>
-                        <Input
-                          id="bt-code"
-                          placeholder="sauna_access"
-                          value={btCode}
-                          onChange={(e) => setBtCode(e.target.value.toLowerCase())}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="bt-name">Name</Label>
-                        <Input
-                          id="bt-name"
-                          placeholder="Sauna Access"
-                          value={btName}
-                          onChange={(e) => setBtName(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Value Type</Label>
-                        <Select value={btType} onValueChange={(v) => setBtType(v as typeof btType)}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="boolean">Yes / No (Boolean)</SelectItem>
-                            <SelectItem value="integer">Whole Number (Integer)</SelectItem>
-                            <SelectItem value="decimal">Decimal</SelectItem>
-                            <SelectItem value="text">Text</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="bt-unit">Unit Label (optional)</Label>
-                        <Input
-                          id="bt-unit"
-                          placeholder="sessions, passes, days"
-                          value={btUnit}
-                          onChange={(e) => setBtUnit(e.target.value)}
-                        />
-                      </div>
-                      <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setBenefitDialogOpen(false)}>
-                          Cancel
-                        </Button>
-                        <Button type="submit" disabled={createBenefitMutation.isPending}>
-                          {createBenefitMutation.isPending ? "Creating…" : "Create"}
-                        </Button>
-                      </DialogFooter>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+            <div className="flex flex-wrap items-center gap-3">
+              <PermissionGuard permission="settings.update">
+                <div className="flex items-center gap-2 rounded-md border px-3 py-1.5">
+                  <Label htmlFor="requirePlanApproval" className="text-xs whitespace-nowrap">
+                    Require Approval
+                  </Label>
+                  <Switch
+                    id="requirePlanApproval"
+                    disabled={toggleApprovalMutation.isPending || settingsQuery.isPending}
+                    checked={settingsQuery.data?.requireMembershipPlanApproval ?? false}
+                    onCheckedChange={(checked) =>
+                      toggleApprovalMutation.mutate({
+                        data: { requireMembershipPlanApproval: checked },
+                      })
+                    }
+                  />
+                </div>
+              </PermissionGuard>
+              <PermissionGuard permission="membership_plans.create">
                 <Button asChild size="sm">
                   <Link to="/membership-plans/new">
                     <Plus className="size-4" aria-hidden="true" />
                     New Plan
                   </Link>
                 </Button>
-              </div>
-            </PermissionGuard>
+              </PermissionGuard>
+            </div>
           }
         />
 
-        <DataTable
-          columns={columns}
-          data={query.data?.items ?? []}
-          isLoading={query.isPending}
-          emptyMessage="No membership plans configured yet."
-        />
+        {query.isError ? (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
+          <DataTable
+            columns={columns}
+            data={query.data?.items ?? []}
+            isLoading={query.isPending}
+            searchPlaceholder="Search plans by name or code..."
+          />
+        )}
+
+        <Dialog open={Boolean(dupTarget)} onOpenChange={(o) => !o && setDupTarget(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Duplicate Membership Plan</DialogTitle>
+              <DialogDescription>
+                Clone {dupTarget?.name} into a new draft plan (v1).
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <div className="space-y-1">
+                <Label>New Plan Code</Label>
+                <Input
+                  value={dupCode}
+                  onChange={(e) => setDupCode(e.target.value.toUpperCase())}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>New Plan Name</Label>
+                <Input value={dupName} onChange={(e) => setDupName(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDupTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={duplicateMutation.isPending || !dupCode || !dupName}
+                onClick={() =>
+                  dupTarget &&
+                  duplicateMutation.mutate({
+                    data: {
+                      sourcePlanId: dupTarget.id,
+                      newPlanCode: dupCode,
+                      newName: dupName,
+                    },
+                  })
+                }
+              >
+                Duplicate Plan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </ProtectedRoute>
   );

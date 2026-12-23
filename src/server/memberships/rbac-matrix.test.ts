@@ -115,4 +115,15 @@ describe("membership lifecycle RBAC matrix", () => {
     expect(evaluatePermission(member, "members.view")).toBe(false);
     expect(evaluatePermission(member, "payments.view")).toBe(false);
   });
+
+  it("isolates plan publish, approval, and audit permissions across roles", () => {
+    const recep = ctxFor("receptionist");
+    expect(evaluatePermission(recep, "membership_plans.publish")).toBe(false);
+    expect(evaluatePermission(recep, "membership_plans.approve")).toBe(false);
+    expect(evaluatePermission(recep, "membership_plans.view_audit")).toBe(false);
+
+    const trainer = ctxFor("trainer");
+    expect(evaluatePermission(trainer, "membership_plans.create_version")).toBe(false);
+    expect(evaluatePermission(trainer, "membership_plans.archive")).toBe(false);
+  });
 });

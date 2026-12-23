@@ -13,7 +13,9 @@ DECLARE
   v_branch_b uuid;
   v_member_id uuid;
   v_plan_id uuid;
+  v_plan_version_id uuid;
   v_benefit_guest_id uuid;
+  v_egp_id uuid;
   v_sub_id uuid;
   v_pay_method_id uuid;
   v_pay_id uuid;
@@ -33,6 +35,7 @@ BEGIN
   SELECT id INTO v_branch_b FROM public.branches WHERE organization_id = v_org_id AND status = 'active' AND id <> v_branch_a ORDER BY created_at LIMIT 1;
   SELECT id INTO v_actor_id FROM public.app_users ORDER BY created_at LIMIT 1;
   SELECT id INTO v_benefit_guest_id FROM public.membership_benefit_types WHERE code = 'guest_passes' AND organization_id IS NULL;
+  SELECT id INTO v_egp_id FROM public.currencies WHERE code = 'EGP';
   SELECT id INTO v_pay_method_id FROM public.payment_methods WHERE organization_id = v_org_id AND code = 'cash' LIMIT 1;
 
   IF v_org_id IS NULL OR v_branch_a IS NULL OR v_actor_id IS NULL OR v_pay_method_id IS NULL THEN
@@ -40,32 +43,48 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Create test member, plan, benefit, subscription, snapshot
+  -- Create test member, plan, version, price, entitlement, branch access, subscription, snapshot
   INSERT INTO public.members (organization_id, member_number, first_name, last_name, status, registration_branch_id, created_by)
   VALUES (v_org_id, v_mem_num, 'Test', 'Subscriber', 'active', v_branch_a, v_actor_id)
   RETURNING id INTO v_member_id;
 
-  INSERT INTO public.membership_plans (
-    organization_id, plan_code, name, base_price, min_allowed_price, currency_code,
-    duration_value, duration_unit, branch_availability_mode, status, created_by
+  INSERT INTO public.membership_plans (organization_id, plan_code, name, plan_type, status, created_by)
+  VALUES (v_org_id, v_plan_code, 'RLS Test Plan', 'standard', 'draft', v_actor_id)
+  RETURNING id INTO v_plan_id;
+
+  INSERT INTO public.membership_plan_versions (
+    organization_id, membership_plan_id, version_number, status, name_snapshot,
+    duration_value, duration_unit, branch_availability_mode, created_by
   ) VALUES (
-    v_org_id, v_plan_code, 'RLS Test Plan', 500.00, 400.00, 'EGP',
-    30, 'days', 'selected_branches', 'active', v_actor_id
-  ) RETURNING id INTO v_plan_id;
+    v_org_id, v_plan_id, 1, 'draft', 'RLS Test Plan',
+    30, 'days', 'selected_branches', v_actor_id
+  ) RETURNING id INTO v_plan_version_id;
 
-  INSERT INTO public.membership_plan_benefits (organization_id, plan_id, benefit_type_id, is_enabled, config_value)
-  VALUES (v_org_id, v_plan_id, v_benefit_guest_id, true, '{"value": 2}'::jsonb);
+  INSERT INTO public.membership_plan_prices (
+    organization_id, plan_version_id, currency_id, amount, min_allowed_price
+  ) VALUES (v_org_id, v_plan_version_id, v_egp_id, 500.00, 400.00);
 
-  INSERT INTO public.membership_plan_branches (organization_id, plan_id, branch_id, can_sell, can_access)
-  VALUES (v_org_id, v_plan_id, v_branch_a, true, true);
+  INSERT INTO public.membership_plan_entitlements (
+    organization_id, plan_version_id, benefit_type_id, is_enabled, is_unlimited, quantity, limit_type, config_value
+  ) VALUES (v_org_id, v_plan_version_id, v_benefit_guest_id, true, false, 2, 'limited', '{"value": 2}'::jsonb);
+
+  INSERT INTO public.membership_plan_branch_access (
+    organization_id, plan_version_id, branch_id, access_rule, can_sell, can_access
+  ) VALUES (v_org_id, v_plan_version_id, v_branch_a, 'allow', true, true);
+
+  INSERT INTO public.membership_plan_sales_channels (organization_id, plan_version_id, channel_code, is_enabled)
+  VALUES (v_org_id, v_plan_version_id, 'front_desk', true);
+
+  UPDATE public.membership_plan_versions SET status = 'published', published_by = v_actor_id, published_at = now() WHERE id = v_plan_version_id;
+  UPDATE public.membership_plans SET current_published_version_id = v_plan_version_id, status = 'active' WHERE id = v_plan_id;
 
   INSERT INTO public.membership_subscriptions (
-    organization_id, subscription_number, subscription_type, member_id, plan_id, branch_id,
+    organization_id, subscription_number, subscription_type, member_id, plan_id, plan_version_id, branch_id,
     start_date, scheduled_start_date, original_end_date, end_date,
     duration_snapshot, plan_snapshot, original_price, discount_amount, tax_amount, final_price,
     currency_code, payment_status, status, created_by
   ) VALUES (
-    v_org_id, v_sub_num, 'new', v_member_id, v_plan_id, v_branch_a,
+    v_org_id, v_sub_num, 'new', v_member_id, v_plan_id, v_plan_version_id, v_branch_a,
     v_today, v_today, v_end, v_end,
     '{"value":30,"unit":"days"}'::jsonb,
     jsonb_build_object('planCode', v_plan_code, 'name', 'RLS Test Plan', 'branchAvailabilityMode', 'selected_branches', 'allowedBranchIds', jsonb_build_array(v_branch_a)),

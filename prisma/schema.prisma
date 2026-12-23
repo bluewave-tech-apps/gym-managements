@@ -598,6 +598,14 @@ model app_users {
   membership_freezes_membership_freezes_approved_byToapp_users                                  membership_freezes[]                 @relation("membership_freezes_approved_byToapp_users")
   membership_freezes_membership_freezes_decided_byToapp_users                                   membership_freezes[]                 @relation("membership_freezes_decided_byToapp_users")
   membership_freezes_membership_freezes_requested_byToapp_users                                 membership_freezes[]                 @relation("membership_freezes_requested_byToapp_users")
+  membership_plan_approval_logs                                                                 membership_plan_approval_logs[]
+  membership_plan_approval_requests_membership_plan_approval_requests_decided_byToapp_users     membership_plan_approval_requests[]  @relation("membership_plan_approval_requests_decided_byToapp_users")
+  membership_plan_approval_requests_membership_plan_approval_requests_requested_byToapp_users   membership_plan_approval_requests[]  @relation("membership_plan_approval_requests_requested_byToapp_users")
+  membership_plan_audit_logs                                                                    membership_plan_audit_logs[]
+  membership_plan_publications                                                                  membership_plan_publications[]
+  membership_plan_versions_membership_plan_versions_approved_byToapp_users                      membership_plan_versions[]           @relation("membership_plan_versions_approved_byToapp_users")
+  membership_plan_versions_membership_plan_versions_created_byToapp_users                       membership_plan_versions[]           @relation("membership_plan_versions_created_byToapp_users")
+  membership_plan_versions_membership_plan_versions_published_byToapp_users                     membership_plan_versions[]           @relation("membership_plan_versions_published_byToapp_users")
   membership_plans_membership_plans_created_byToapp_users                                       membership_plans[]                   @relation("membership_plans_created_byToapp_users")
   membership_plans_membership_plans_updated_byToapp_users                                       membership_plans[]                   @relation("membership_plans_updated_byToapp_users")
   membership_settings                                                                           membership_settings[]
@@ -780,7 +788,7 @@ model audit_logs {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model branches {
   id                                                            String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id                                               String                               @db.Uuid
+  organization_id                                               String                               @unique(map: "uq_branches_one_main_per_org", where: raw("((is_main_branch = true) AND (archived_at IS NULL))")) @db.Uuid
   branch_code                                                   String
   name                                                          String
   phone                                                         String?
@@ -794,6 +802,7 @@ model branches {
   created_at                                                    DateTime                             @default(now()) @db.Timestamptz(6)
   updated_at                                                    DateTime                             @default(now()) @db.Timestamptz(6)
   operating_hours                                               Json                                 @default("{}")
+  is_main_branch                                                Boolean                              @default(false)
   access_devices                                                access_devices[]
   access_points                                                 access_points[]
   access_policies                                               access_policies?
@@ -820,7 +829,7 @@ model branches {
   members                                                       members[]
   membership_access_attempts                                    membership_access_attempts[]
   membership_freezes                                            membership_freezes[]
-  membership_plan_branches                                      membership_plan_branches[]
+  membership_plan_branch_access                                 membership_plan_branch_access[]
   membership_subscriptions                                      membership_subscriptions[]
   notifications                                                 notifications[]
   payment_refunds                                               payment_refunds[]
@@ -1091,131 +1100,145 @@ model organization_settings {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model organizations {
-  id                                 String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name                               String
-  legal_name                         String?
-  slug                               String                               @unique @db.Citext
-  email                              String?                              @db.Citext
-  phone                              String?
-  logo_url                           String?
-  timezone                           String                               @default("UTC")
-  currency_code                      String                               @default("USD") @db.Char(3)
-  status                             String                               @default("pending_setup")
-  status_reason                      String?
-  suspended_at                       DateTime?                            @db.Timestamptz(6)
-  archived_at                        DateTime?                            @db.Timestamptz(6)
-  created_at                         DateTime                             @default(now()) @db.Timestamptz(6)
-  updated_at                         DateTime                             @default(now()) @db.Timestamptz(6)
-  access_devices                     access_devices[]
-  access_points                      access_points[]
-  access_policies                    access_policies?
-  approval_policies                  approval_policies[]
-  approval_requests                  approval_requests[]
-  attendance_corrections             attendance_corrections[]
-  attendance_records                 attendance_records[]
-  audit_logs                         audit_logs[]
-  booking_policies                   booking_policies?
-  branches                           branches[]
-  class_attendance                   class_attendance[]
-  class_booking_events               class_booking_events[]
-  class_bookings                     class_bookings[]
-  class_cancellations                class_cancellations[]
-  class_categories                   class_categories[]
-  class_required_equipment           class_required_equipment[]
-  class_schedule_trainers            class_schedule_trainers[]
-  class_schedules                    class_schedules[]
-  class_session_equipment            class_session_equipment[]
-  class_session_trainers             class_session_trainers[]
-  class_sessions                     class_sessions[]
-  class_trainers                     class_trainers[]
-  class_types                        class_types[]
-  class_waitlist                     class_waitlist[]
-  classes                            classes[]
-  departments                        departments[]
-  employee_branch_assignments        employee_branch_assignments[]
-  employee_documents                 employee_documents[]
-  employee_registration_requests     employee_registration_requests[]
-  employee_shift_assignments         employee_shift_assignments[]
-  employee_status_history            employee_status_history[]
-  employees                          employees[]
-  employment_types                   employment_types[]
-  entitlement_usage_ledger           entitlement_usage_ledger[]
-  equipment_categories               equipment_categories[]
-  equipment_maintenance              equipment_maintenance[]
-  equipment_maintenance_logs         equipment_maintenance_logs[]
-  facilities                         facilities[]
-  facility_areas                     facility_areas[]
-  facility_availabilities            facility_availabilities[]
-  facility_equipment                 facility_equipment[]
-  facility_types                     facility_types[]
-  job_titles                         job_titles[]
-  member_addresses                   member_addresses[]
-  member_consents                    member_consents[]
-  member_contacts                    member_contacts[]
-  member_credentials                 member_credentials[]
-  member_document_types              member_document_types[]
-  member_documents                   member_documents[]
-  member_emergency_contacts          member_emergency_contacts[]
-  member_guardian_relationships      member_guardian_relationships[]
-  member_guardians                   member_guardians[]
-  member_import_jobs                 member_import_jobs[]
-  member_medical_profiles            member_medical_profiles[]
-  member_merges                      member_merges[]
-  member_notes                       member_notes[]
-  member_status_history              member_status_history[]
-  member_tag_assignments             member_tag_assignments[]
-  member_tags                        member_tags[]
-  members                            members[]
-  membership_access_attempts         membership_access_attempts[]
-  membership_benefit_types           membership_benefit_types[]
-  membership_freezes                 membership_freezes[]
-  membership_plan_benefits           membership_plan_benefits[]
-  membership_plan_branches           membership_plan_branches[]
-  membership_plans                   membership_plans[]
-  membership_settings                membership_settings?
-  membership_subscriptions           membership_subscriptions[]
-  notifications                      notifications[]
-  organization_member_sequences      organization_member_sequences?
-  organization_memberships           organization_memberships[]
-  organization_settings              organization_settings?
-  payment_methods                    payment_methods[]
-  payment_refunds                    payment_refunds[]
-  payments                           payments[]
-  roles                              roles[]
-  security_events                    security_events[]
-  session_status_history             session_status_history[]
-  shift_approvals                    shift_approvals[]
-  shift_attendance                   shift_attendance[]
-  shift_breaks                       shift_breaks[]
-  shift_change_requests              shift_change_requests[]
-  shift_schedules                    shift_schedules[]
-  shift_templates                    shift_templates[]
-  specializations                    specializations[]
-  subscription_benefit_snapshots     subscription_benefit_snapshots[]
-  subscription_branch_access         subscription_branch_access[]
-  subscription_cancellation_requests subscription_cancellation_requests[]
-  subscription_entitlement_balances  subscription_entitlement_balances[]
-  subscription_entitlements          subscription_entitlements[]
-  subscription_guest_passes          subscription_guest_passes[]
-  subscription_plan_snapshots        subscription_plan_snapshots[]
-  subscription_status_history        subscription_status_history[]
-  trainer_availabilities             trainer_availabilities[]
-  trainer_branch_assignments         trainer_branch_assignments[]
-  trainer_certifications             trainer_certifications[]
-  trainer_performance_records        trainer_performance_records[]
-  trainer_program_qualifications     trainer_program_qualifications[]
-  trainer_specializations            trainer_specializations[]
-  trainers                           trainers[]
-  training_levels                    training_levels[]
-  training_program_branches          training_program_branches[]
-  training_program_categories        training_program_categories[]
-  training_program_entitlements      training_program_entitlements[]
-  training_program_specializations   training_program_specializations[]
-  training_program_trainers          training_program_trainers[]
-  training_programs                  training_programs[]
-  user_invitations                   user_invitations[]
-  user_permission_overrides          user_permission_overrides[]
-  user_role_assignments              user_role_assignments[]
+  id                                  String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                String
+  legal_name                          String?
+  slug                                String                                @unique @db.Citext
+  email                               String?                               @db.Citext
+  phone                               String?
+  logo_url                            String?
+  timezone                            String                                @default("UTC")
+  currency_code                       String                                @default("USD") @db.Char(3)
+  status                              String                                @default("pending_setup")
+  status_reason                       String?
+  suspended_at                        DateTime?                             @db.Timestamptz(6)
+  archived_at                         DateTime?                             @db.Timestamptz(6)
+  created_at                          DateTime                              @default(now()) @db.Timestamptz(6)
+  updated_at                          DateTime                              @default(now()) @db.Timestamptz(6)
+  access_devices                      access_devices[]
+  access_points                       access_points[]
+  access_policies                     access_policies?
+  approval_policies                   approval_policies[]
+  approval_requests                   approval_requests[]
+  attendance_corrections              attendance_corrections[]
+  attendance_records                  attendance_records[]
+  audit_logs                          audit_logs[]
+  booking_policies                    booking_policies?
+  branches                            branches?
+  class_attendance                    class_attendance[]
+  class_booking_events                class_booking_events[]
+  class_bookings                      class_bookings[]
+  class_cancellations                 class_cancellations[]
+  class_categories                    class_categories[]
+  class_required_equipment            class_required_equipment[]
+  class_schedule_trainers             class_schedule_trainers[]
+  class_schedules                     class_schedules[]
+  class_session_equipment             class_session_equipment[]
+  class_session_trainers              class_session_trainers[]
+  class_sessions                      class_sessions[]
+  class_trainers                      class_trainers[]
+  class_types                         class_types[]
+  class_waitlist                      class_waitlist[]
+  classes                             classes[]
+  customer_types                      customer_types[]
+  departments                         departments[]
+  employee_branch_assignments         employee_branch_assignments[]
+  employee_documents                  employee_documents[]
+  employee_registration_requests      employee_registration_requests[]
+  employee_shift_assignments          employee_shift_assignments[]
+  employee_status_history             employee_status_history[]
+  employees                           employees[]
+  employment_types                    employment_types[]
+  entitlement_usage_ledger            entitlement_usage_ledger[]
+  equipment_categories                equipment_categories[]
+  equipment_maintenance               equipment_maintenance[]
+  equipment_maintenance_logs          equipment_maintenance_logs[]
+  facilities                          facilities[]
+  facility_areas                      facility_areas[]
+  facility_availabilities             facility_availabilities[]
+  facility_equipment                  facility_equipment[]
+  facility_types                      facility_types[]
+  job_titles                          job_titles[]
+  member_addresses                    member_addresses[]
+  member_consents                     member_consents[]
+  member_contacts                     member_contacts[]
+  member_credentials                  member_credentials[]
+  member_document_types               member_document_types[]
+  member_documents                    member_documents[]
+  member_emergency_contacts           member_emergency_contacts[]
+  member_guardian_relationships       member_guardian_relationships[]
+  member_guardians                    member_guardians[]
+  member_import_jobs                  member_import_jobs[]
+  member_medical_profiles             member_medical_profiles[]
+  member_merges                       member_merges[]
+  member_notes                        member_notes[]
+  member_status_history               member_status_history[]
+  member_tag_assignments              member_tag_assignments[]
+  member_tags                         member_tags[]
+  members                             members[]
+  membership_access_attempts          membership_access_attempts[]
+  membership_benefit_types            membership_benefit_types[]
+  membership_entitlement_categories   membership_entitlement_categories[]
+  membership_freezes                  membership_freezes[]
+  membership_plan_approval_logs       membership_plan_approval_logs[]
+  membership_plan_approval_requests   membership_plan_approval_requests[]
+  membership_plan_audit_logs          membership_plan_audit_logs[]
+  membership_plan_branch_access       membership_plan_branch_access[]
+  membership_plan_class_policies      membership_plan_class_policies[]
+  membership_plan_customer_types      membership_plan_customer_types[]
+  membership_plan_entitlements        membership_plan_entitlements[]
+  membership_plan_freeze_policies     membership_plan_freeze_policies[]
+  membership_plan_guest_pass_policies membership_plan_guest_pass_policies[]
+  membership_plan_prices              membership_plan_prices[]
+  membership_plan_publications        membership_plan_publications[]
+  membership_plan_restrictions        membership_plan_restrictions[]
+  membership_plan_sales_channels      membership_plan_sales_channels[]
+  membership_plan_versions            membership_plan_versions[]
+  membership_plans                    membership_plans[]
+  membership_settings                 membership_settings?
+  membership_subscriptions            membership_subscriptions[]
+  notifications                       notifications[]
+  organization_member_sequences       organization_member_sequences?
+  organization_memberships            organization_memberships[]
+  organization_settings               organization_settings?
+  payment_methods                     payment_methods[]
+  payment_refunds                     payment_refunds[]
+  payments                            payments[]
+  roles                               roles[]
+  security_events                     security_events[]
+  session_status_history              session_status_history[]
+  shift_approvals                     shift_approvals[]
+  shift_attendance                    shift_attendance[]
+  shift_breaks                        shift_breaks[]
+  shift_change_requests               shift_change_requests[]
+  shift_schedules                     shift_schedules[]
+  shift_templates                     shift_templates[]
+  specializations                     specializations[]
+  subscription_benefit_snapshots      subscription_benefit_snapshots[]
+  subscription_branch_access          subscription_branch_access[]
+  subscription_cancellation_requests  subscription_cancellation_requests[]
+  subscription_entitlement_balances   subscription_entitlement_balances[]
+  subscription_entitlements           subscription_entitlements[]
+  subscription_guest_passes           subscription_guest_passes[]
+  subscription_plan_snapshots         subscription_plan_snapshots[]
+  subscription_status_history         subscription_status_history[]
+  trainer_availabilities              trainer_availabilities[]
+  trainer_branch_assignments          trainer_branch_assignments[]
+  trainer_certifications              trainer_certifications[]
+  trainer_performance_records         trainer_performance_records[]
+  trainer_program_qualifications      trainer_program_qualifications[]
+  trainer_specializations             trainer_specializations[]
+  trainers                            trainers[]
+  training_levels                     training_levels[]
+  training_program_branches           training_program_branches[]
+  training_program_categories         training_program_categories[]
+  training_program_entitlements       training_program_entitlements[]
+  training_program_specializations    training_program_specializations[]
+  training_program_trainers           training_program_trainers[]
+  training_programs                   training_programs[]
+  user_invitations                    user_invitations[]
+  user_permission_overrides           user_permission_overrides[]
+  user_role_assignments               user_role_assignments[]
 
   @@index([created_at(sort: Desc)], map: "idx_organizations_created_at")
   @@index([status], map: "idx_organizations_status")
@@ -1572,33 +1595,36 @@ model membership_access_attempts {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model membership_benefit_types {
-  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id                String?                          @db.Uuid
-  code                           String                           @unique(map: "uq_benefit_types_system_code", where: raw("(organization_id IS NULL)"))
-  name                           String
-  description                    String?
-  value_type                     String
-  unit_label                     String?
-  is_system                      Boolean                          @default(false)
-  is_active                      Boolean                          @default(true)
-  sort_order                     Int                              @default(0)
-  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
-  updated_at                     DateTime                         @default(now()) @db.Timestamptz(6)
-  category                       String                           @default("service_access")
-  default_limit_type             String                           @default("limited")
-  default_reset_policy           String                           @default("never")
-  default_reset_anchor           String                           @default("subscription")
-  default_carry_forward_policy   String                           @default("none")
-  default_carry_forward_limit    Int?
-  default_freeze_behavior        String                           @default("pause_validity")
-  entitlement_usage_ledger       entitlement_usage_ledger[]
-  organizations                  organizations?                   @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  membership_plan_benefits       membership_plan_benefits[]
-  subscription_benefit_snapshots subscription_benefit_snapshots[]
-  subscription_entitlements      subscription_entitlements[]
-  training_program_entitlements  training_program_entitlements[]
+  id                                String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                   String?                            @db.Uuid
+  code                              String                             @unique(map: "uq_benefit_types_system_code", where: raw("(organization_id IS NULL)"))
+  name                              String
+  description                       String?
+  value_type                        String
+  unit_label                        String?
+  is_system                         Boolean                            @default(false)
+  is_active                         Boolean                            @default(true)
+  sort_order                        Int                                @default(0)
+  created_at                        DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at                        DateTime                           @default(now()) @db.Timestamptz(6)
+  category                          String                             @default("service_access")
+  default_limit_type                String                             @default("limited")
+  default_reset_policy              String                             @default("never")
+  default_reset_anchor              String                             @default("subscription")
+  default_carry_forward_policy      String                             @default("none")
+  default_carry_forward_limit       Int?
+  default_freeze_behavior           String                             @default("pause_validity")
+  category_id                       String?                            @db.Uuid
+  entitlement_usage_ledger          entitlement_usage_ledger[]
+  membership_entitlement_categories membership_entitlement_categories? @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+  organizations                     organizations?                     @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  membership_plan_entitlements      membership_plan_entitlements[]
+  subscription_benefit_snapshots    subscription_benefit_snapshots[]
+  subscription_entitlements         subscription_entitlements[]
+  training_program_entitlements     training_program_entitlements[]
 
   @@unique([organization_id, code], map: "uq_benefit_types_org_code", where: raw("(organization_id IS NOT NULL)"))
+  @@index([category_id], map: "idx_mbt_category_id", where: raw("(category_id IS NOT NULL)"))
   @@schema("public")
 }
 
@@ -1646,85 +1672,40 @@ model membership_freezes {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model membership_plan_benefits {
-  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id           String                      @db.Uuid
-  plan_id                   String                      @db.Uuid
-  benefit_type_id           String                      @db.Uuid
-  is_enabled                Boolean                     @default(true)
-  config_value              Json                        @default("{}")
-  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
-  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
-  limit_type                String?
-  reset_policy              String?
-  reset_anchor              String?
-  carry_forward_policy      String?
-  carry_forward_limit       Int?
-  freeze_behavior           String?
-  rules_json                Json                        @default("{}")
-  membership_benefit_types  membership_benefit_types    @relation(fields: [benefit_type_id], references: [id], onUpdate: NoAction)
-  organizations             organizations               @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  membership_plans          membership_plans            @relation(fields: [organization_id, plan_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpb_plan_fk")
-  subscription_entitlements subscription_entitlements[]
-
-  @@unique([plan_id, benefit_type_id], map: "mpb_plan_benefit_key")
-  @@index([organization_id, plan_id], map: "idx_membership_plan_benefits_org_plan")
-  @@schema("public")
-}
-
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model membership_plan_branches {
-  organization_id  String           @db.Uuid
-  plan_id          String           @db.Uuid
-  branch_id        String           @db.Uuid
-  can_sell         Boolean          @default(true)
-  can_access       Boolean          @default(true)
-  created_at       DateTime         @default(now()) @db.Timestamptz(6)
-  organizations    organizations    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  branches         branches         @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "mpbr_branch_fk")
-  membership_plans membership_plans @relation(fields: [organization_id, plan_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpbr_plan_fk")
-
-  @@id([plan_id, branch_id])
-  @@index([organization_id, branch_id], map: "idx_membership_plan_branches_org_branch")
-  @@schema("public")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model membership_plans {
-  id                                               String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id                                  String                        @db.Uuid
-  plan_code                                        String
-  name                                             String
-  description                                      String?
-  base_price                                       Decimal                       @db.Decimal(12, 2)
-  min_allowed_price                                Decimal                       @db.Decimal(12, 2)
-  default_discount_amount                          Decimal                       @default(0) @db.Decimal(12, 2)
-  currency_code                                    String                        @default("EGP") @db.Char(3)
-  tax_rate_percent                                 Decimal                       @default(0) @db.Decimal(5, 2)
-  duration_value                                   Int
-  duration_unit                                    String
-  start_date_policy                                String                        @default("selected_date")
-  allow_custom_duration                            Boolean                       @default(false)
-  branch_availability_mode                         String                        @default("all_branches")
-  status                                           String                        @default("active")
-  created_by                                       String?                       @db.Uuid
-  updated_by                                       String?                       @db.Uuid
-  created_at                                       DateTime                      @default(now()) @db.Timestamptz(6)
-  updated_at                                       DateTime                      @default(now()) @db.Timestamptz(6)
-  membership_plan_benefits                         membership_plan_benefits[]
-  membership_plan_branches                         membership_plan_branches[]
-  app_users_membership_plans_created_byToapp_users app_users?                    @relation("membership_plans_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
-  organizations                                    organizations                 @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  app_users_membership_plans_updated_byToapp_users app_users?                    @relation("membership_plans_updated_byToapp_users", fields: [updated_by], references: [id], onUpdate: NoAction)
-  membership_subscriptions                         membership_subscriptions[]
-  subscription_plan_snapshots                      subscription_plan_snapshots[]
+  id                                                                                                               String                              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                                                                  String                              @db.Uuid
+  plan_code                                                                                                        String
+  name                                                                                                             String
+  description                                                                                                      String?
+  status                                                                                                           String                              @default("draft")
+  created_by                                                                                                       String?                             @db.Uuid
+  updated_by                                                                                                       String?                             @db.Uuid
+  created_at                                                                                                       DateTime                            @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                                       DateTime                            @default(now()) @db.Timestamptz(6)
+  plan_type                                                                                                        String                              @default("standard")
+  current_published_version_id                                                                                     String?                             @db.Uuid
+  archived_at                                                                                                      DateTime?                           @db.Timestamptz(6)
+  membership_plan_approval_logs                                                                                    membership_plan_approval_logs[]
+  membership_plan_approval_requests                                                                                membership_plan_approval_requests[]
+  membership_plan_audit_logs                                                                                       membership_plan_audit_logs[]
+  membership_plan_publications                                                                                     membership_plan_publications[]
+  membership_plan_versions_membership_plan_versions_organization_id_membership_plan_idTomembership_plans           membership_plan_versions[]           @relation("membership_plan_versions_organization_id_membership_plan_idTomembership_plans")
+  app_users_membership_plans_created_byToapp_users                                                                 app_users?                          @relation("membership_plans_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations                                                                                                    organizations                       @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_membership_plans_updated_byToapp_users                                                                 app_users?                          @relation("membership_plans_updated_byToapp_users", fields: [updated_by], references: [id], onUpdate: NoAction)
+  membership_plan_versions_membership_plans_organization_id_current_published_version_idTomembership_plan_versions membership_plan_versions?           @relation("membership_plans_organization_id_current_published_version_idTomembership_plan_versions", fields: [organization_id, current_published_version_id], references: [organization_id, id], onUpdate: NoAction, map: "mp_current_published_version_fk")
+  membership_subscriptions                                                                                         membership_subscriptions[]
+  subscription_plan_snapshots                                                                                      subscription_plan_snapshots[]
 
   @@unique([organization_id, plan_code], map: "mp_org_code_key")
   @@unique([organization_id, id], map: "mp_org_id_key")
   @@index([organization_id, status], map: "idx_membership_plans_org_status")
+  @@index([current_published_version_id], map: "idx_mp_current_published_version", where: raw("(current_published_version_id IS NOT NULL)"))
+  @@index([organization_id, status], map: "idx_mp_org_status")
+  @@index([organization_id, plan_type], map: "idx_mp_org_type")
   @@schema("public")
 }
 
@@ -1772,6 +1753,7 @@ model membership_settings {
   require_cancellation_approval              Boolean       @default(true)
   low_entitlement_balance_threshold          Int           @default(2)
   guest_pass_code_prefix                     String        @default("GPS")
+  require_membership_plan_approval           Boolean       @default(false)
   organizations                              organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   app_users                                  app_users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
 
@@ -1816,6 +1798,7 @@ model membership_subscriptions {
   scheduled_start_date                                     DateTime?                           @db.Date
   actual_start_date                                        DateTime?                           @db.Date
   expired_at                                               DateTime?                           @db.Timestamptz(6)
+  plan_version_id                                          String?                             @db.Uuid
   attendance_records                                       attendance_records[]
   class_bookings                                           class_bookings[]
   entitlement_usage_ledger                                 entitlement_usage_ledger[]
@@ -1827,6 +1810,7 @@ model membership_subscriptions {
   branches                                                 branches                            @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "ms_branch_fk")
   members                                                  members                             @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "ms_member_fk")
   membership_plans                                         membership_plans                    @relation(fields: [organization_id, plan_id], references: [organization_id, id], onUpdate: NoAction, map: "ms_plan_fk")
+  membership_plan_versions                                 membership_plan_versions?           @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onUpdate: NoAction, map: "ms_plan_version_fk")
   membership_subscriptions                                 membership_subscriptions?           @relation("membership_subscriptionsTomembership_subscriptions", fields: [organization_id, renewed_from_subscription_id], references: [organization_id, id], onUpdate: NoAction, map: "ms_renewed_from_fk")
   other_membership_subscriptions                           membership_subscriptions[]          @relation("membership_subscriptionsTomembership_subscriptions")
   payment_refunds                                          payment_refunds[]
@@ -1846,6 +1830,7 @@ model membership_subscriptions {
   @@index([organization_id, branch_id, status], map: "idx_subs_org_branch_status")
   @@index([organization_id, member_id, status, end_date(sort: Desc)], map: "idx_subs_org_member_status")
   @@index([renewed_from_subscription_id], map: "idx_subs_renewed_from", where: raw("(renewed_from_subscription_id IS NOT NULL)"))
+  @@index([plan_version_id], map: "idx_ms_plan_version_id", where: raw("(plan_version_id IS NOT NULL)"))
   @@schema("public")
 }
 
@@ -3953,7 +3938,7 @@ model subscription_entitlements {
   updated_at                        DateTime                            @default(now()) @db.Timestamptz(6)
   entitlement_usage_ledger          entitlement_usage_ledger[]
   subscription_entitlement_balances subscription_entitlement_balances[]
-  membership_plan_benefits          membership_plan_benefits?           @relation(fields: [plan_entitlement_id], references: [id], onUpdate: NoAction, map: "se_plan_ent_fk")
+  membership_plan_benefits          membership_plan_entitlements?       @relation(fields: [plan_entitlement_id], references: [id], onUpdate: NoAction, map: "se_plan_ent_fk")
   membership_subscriptions          membership_subscriptions            @relation(fields: [organization_id, subscription_id], references: [organization_id, id], onUpdate: NoAction, map: "se_sub_fk")
   membership_benefit_types          membership_benefit_types            @relation(fields: [entitlement_definition_id], references: [id], onUpdate: NoAction)
   organizations                     organizations                       @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
@@ -4012,32 +3997,485 @@ model subscription_guest_passes {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model subscription_plan_snapshots {
-  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id          String                   @db.Uuid
-  subscription_id          String                   @unique(map: "sps_sub_unique") @db.Uuid
-  plan_id                  String                   @db.Uuid
+  id                       String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                    @db.Uuid
+  subscription_id          String                    @unique(map: "sps_sub_unique") @db.Uuid
+  plan_id                  String                    @db.Uuid
   plan_name                String
   plan_code                String
-  plan_version_number      Int                      @default(1)
+  plan_version_number      Int                       @default(1)
   duration_value           Int
   duration_unit            String
-  currency_code            String                   @db.Char(3)
-  base_price               Decimal                  @db.Decimal(12, 2)
-  discount_amount          Decimal                  @default(0) @db.Decimal(12, 2)
-  tax_amount               Decimal                  @default(0) @db.Decimal(12, 2)
-  tax_rate_percent         Decimal                  @default(0) @db.Decimal(5, 2)
-  final_amount             Decimal                  @db.Decimal(12, 2)
-  entitlements_snapshot    Json                     @default("[]")
-  restrictions_snapshot    Json                     @default("{}")
-  freeze_policy_snapshot   Json                     @default("{}")
-  branch_policy_snapshot   Json                     @default("{}")
-  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
-  membership_plans         membership_plans         @relation(fields: [organization_id, plan_id], references: [organization_id, id], onUpdate: NoAction, map: "sps_plan_fk")
-  membership_subscriptions membership_subscriptions @relation(fields: [organization_id, subscription_id], references: [organization_id, id], onUpdate: NoAction, map: "sps_sub_fk")
-  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  currency_code            String                    @db.Char(3)
+  base_price               Decimal                   @db.Decimal(12, 2)
+  discount_amount          Decimal                   @default(0) @db.Decimal(12, 2)
+  tax_amount               Decimal                   @default(0) @db.Decimal(12, 2)
+  tax_rate_percent         Decimal                   @default(0) @db.Decimal(5, 2)
+  final_amount             Decimal                   @db.Decimal(12, 2)
+  entitlements_snapshot    Json                      @default("[]")
+  restrictions_snapshot    Json                      @default("{}")
+  freeze_policy_snapshot   Json                      @default("{}")
+  branch_policy_snapshot   Json                      @default("{}")
+  created_at               DateTime                  @default(now()) @db.Timestamptz(6)
+  plan_version_id          String?                   @db.Uuid
+  membership_plans         membership_plans          @relation(fields: [organization_id, plan_id], references: [organization_id, id], onUpdate: NoAction, map: "sps_plan_fk")
+  membership_plan_versions membership_plan_versions? @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onUpdate: NoAction, map: "sps_plan_version_fk")
+  membership_subscriptions membership_subscriptions  @relation(fields: [organization_id, subscription_id], references: [organization_id, id], onUpdate: NoAction, map: "sps_sub_fk")
+  organizations            organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
 
   @@unique([organization_id, id], map: "sps_org_id_key")
   @@index([organization_id, subscription_id], map: "idx_sps_org_sub")
+  @@index([plan_version_id], map: "idx_sps_plan_version_id", where: raw("(plan_version_id IS NOT NULL)"))
+  @@unique([organization_id, subscription_id], map: "sps_org_sub_key")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model currencies {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                   String                   @unique @db.Char(3)
+  name                   String
+  symbol                 String
+  decimal_places         Int                      @default(2)
+  is_active              Boolean                  @default(true)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  membership_plan_prices membership_plan_prices[]
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model customer_types {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                String?                          @db.Uuid
+  code                           String
+  name                           String
+  description                    String?
+  is_system                      Boolean                          @default(false)
+  is_active                      Boolean                          @default(true)
+  sort_order                     Int                              @default(0)
+  created_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime                         @default(now()) @db.Timestamptz(6)
+  organizations                  organizations?                   @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  membership_plan_customer_types membership_plan_customer_types[]
+
+  @@index([organization_id, is_active], map: "idx_customer_types_org_active")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model membership_entitlement_categories {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String?                    @db.Uuid
+  code                     String
+  name                     String
+  description              String?
+  sort_order               Int                        @default(0)
+  is_system                Boolean                    @default(false)
+  is_active                Boolean                    @default(true)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  membership_benefit_types membership_benefit_types[]
+  organizations            organizations?             @relation(fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organization_id, is_active], map: "idx_mec_org_active")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_approval_logs {
+  id                                String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                   String                            @db.Uuid
+  approval_request_id               String                            @db.Uuid
+  membership_plan_id                String                            @db.Uuid
+  plan_version_id                   String                            @db.Uuid
+  actor_user_id                     String?                           @db.Uuid
+  action                            String
+  before_status                     String?
+  after_status                      String?
+  comments                          String?
+  created_at                        DateTime                          @default(now()) @db.Timestamptz(6)
+  app_users                         app_users?                        @relation(fields: [actor_user_id], references: [id], onUpdate: NoAction)
+  organizations                     organizations                     @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plans                  membership_plans                  @relation(fields: [organization_id, membership_plan_id], references: [organization_id, id], onUpdate: NoAction, map: "mpal_plan_fk")
+  membership_plan_approval_requests membership_plan_approval_requests @relation(fields: [organization_id, approval_request_id], references: [organization_id, id], onUpdate: NoAction, map: "mpal_request_fk")
+  membership_plan_versions          membership_plan_versions          @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onUpdate: NoAction, map: "mpal_version_fk")
+
+  @@index([approval_request_id, created_at], map: "idx_mpal_request_created")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_approval_requests {
+  id                                                                  String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                     String                          @db.Uuid
+  membership_plan_id                                                  String                          @db.Uuid
+  plan_version_id                                                     String                          @unique(map: "uq_mpar_one_pending_per_version", where: raw("(status = 'pending'::text)")) @db.Uuid
+  status                                                              String                          @default("pending")
+  requested_by                                                        String                          @db.Uuid
+  requested_at                                                        DateTime                        @default(now()) @db.Timestamptz(6)
+  request_comments                                                    String?
+  decided_by                                                          String?                         @db.Uuid
+  decided_at                                                          DateTime?                       @db.Timestamptz(6)
+  decision_comments                                                   String?
+  require_approval_snapshot                                           Boolean                         @default(true)
+  request_snapshot                                                    Json                            @default("{}")
+  created_at                                                          DateTime                        @default(now()) @db.Timestamptz(6)
+  updated_at                                                          DateTime                        @default(now()) @db.Timestamptz(6)
+  membership_plan_approval_logs                                       membership_plan_approval_logs[]
+  app_users_membership_plan_approval_requests_decided_byToapp_users   app_users?                      @relation("membership_plan_approval_requests_decided_byToapp_users", fields: [decided_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organizations                                                       organizations                   @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_membership_plan_approval_requests_requested_byToapp_users app_users                       @relation("membership_plan_approval_requests_requested_byToapp_users", fields: [requested_by], references: [id], onUpdate: NoAction)
+  membership_plans                                                    membership_plans                @relation(fields: [organization_id, membership_plan_id], references: [organization_id, id], onUpdate: NoAction, map: "mpar_plan_fk")
+  membership_plan_versions                                            membership_plan_versions        @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpar_version_fk")
+
+  @@unique([organization_id, id], map: "mpar_org_id_key")
+  @@index([organization_id, requested_at(sort: Desc)], map: "idx_mpar_org_pending", where: raw("(status = 'pending'::text)"))
+  @@index([plan_version_id], map: "idx_mpar_version_id")
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_audit_logs {
+  id                       String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                    @db.Uuid
+  membership_plan_id       String                    @db.Uuid
+  plan_version_id          String?                   @db.Uuid
+  actor_user_id            String?                   @db.Uuid
+  action                   String
+  entity_type              String
+  entity_id                String?                   @db.Uuid
+  before_data              Json?
+  after_data               Json?
+  reason                   String?
+  created_at               DateTime                  @default(now()) @db.Timestamptz(6)
+  app_users                app_users?                @relation(fields: [actor_user_id], references: [id], onUpdate: NoAction)
+  organizations            organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plans         membership_plans          @relation(fields: [organization_id, membership_plan_id], references: [organization_id, id], onUpdate: NoAction, map: "mpaud_plan_fk")
+  membership_plan_versions membership_plan_versions? @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onUpdate: NoAction, map: "mpaud_version_fk")
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_mpaud_org_created")
+  @@index([membership_plan_id, created_at(sort: Desc)], map: "idx_mpaud_plan_created")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_branch_access {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                   @db.Uuid
+  plan_version_id          String                   @db.Uuid
+  branch_id                String                   @db.Uuid
+  access_rule              String                   @default("allow")
+  can_sell                 Boolean                  @default(true)
+  can_access               Boolean                  @default(true)
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  branches                 branches                 @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "mpba_branch_fk")
+  membership_plan_versions membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpba_version_fk")
+
+  @@unique([plan_version_id, branch_id], map: "mpba_version_branch_key")
+  @@index([organization_id, branch_id], map: "idx_mpba_branch_id")
+  @@index([plan_version_id, branch_id], map: "idx_mpba_version_branch")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_class_policies {
+  id                            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id               String                   @db.Uuid
+  plan_version_id               String                   @unique(map: "mpcp_version_key") @db.Uuid
+  is_enabled                    Boolean                  @default(false)
+  consumption_mode              String                   @default("attendance_based")
+  no_show_consumes              Boolean                  @default(false)
+  late_cancel_consumes          Boolean                  @default(false)
+  max_bookings_per_day          Int?
+  max_bookings_per_week         Int?
+  advance_booking_days          Int?
+  cancellation_deadline_minutes Int?
+  allow_waitlist                Boolean                  @default(true)
+  notes                         String?
+  created_at                    DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                    DateTime                 @default(now()) @db.Timestamptz(6)
+  organizations                 organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions      membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpcp_version_fk")
+
+  @@unique([organization_id, plan_version_id], map: "mpcp_org_version_key")
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_customer_types {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                   @db.Uuid
+  plan_version_id          String                   @db.Uuid
+  customer_type_id         String                   @db.Uuid
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  customer_types           customer_types           @relation(fields: [customer_type_id], references: [id], onUpdate: NoAction)
+  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpct_version_fk")
+
+  @@unique([plan_version_id, customer_type_id], map: "mpct_version_customer_key")
+  @@index([customer_type_id], map: "idx_mpct_customer_type")
+  @@index([plan_version_id, customer_type_id], map: "idx_mpct_version_customer")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_entitlements {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id           String                      @db.Uuid
+  plan_version_id           String                      @db.Uuid
+  benefit_type_id           String                      @db.Uuid
+  is_enabled                Boolean                     @default(true)
+  is_optional               Boolean                     @default(false)
+  is_unlimited              Boolean                     @default(false)
+  quantity                  Int?
+  limit_type                String                      @default("limited")
+  reset_policy              String                      @default("never")
+  reset_anchor              String                      @default("subscription")
+  carry_forward_policy      String                      @default("none")
+  carry_forward_limit       Int?
+  freeze_behavior           String                      @default("pause_validity")
+  usage_rules               Json                        @default("{}")
+  config_value              Json                        @default("{}")
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  membership_benefit_types  membership_benefit_types    @relation(fields: [benefit_type_id], references: [id], onUpdate: NoAction)
+  organizations             organizations               @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions  membership_plan_versions    @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpe_version_fk")
+  subscription_entitlements subscription_entitlements[]
+
+  @@unique([organization_id, id], map: "mpe_org_id_key")
+  @@unique([plan_version_id, benefit_type_id], map: "mpe_version_benefit_key")
+  @@index([benefit_type_id], map: "idx_mpe_benefit_type")
+  @@index([plan_version_id, is_enabled], map: "idx_mpe_version_enabled")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_freeze_policies {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                   @db.Uuid
+  plan_version_id          String                   @unique(map: "mpfp_version_key") @db.Uuid
+  is_enabled               Boolean                  @default(false)
+  max_freeze_count         Int                      @default(0)
+  max_freeze_days          Int                      @default(0)
+  min_freeze_days          Int                      @default(0)
+  max_single_freeze_days   Int                      @default(0)
+  requires_approval        Boolean                  @default(true)
+  freeze_fee_amount        Decimal                  @default(0) @db.Decimal(12, 2)
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpfp_version_fk")
+
+  @@unique([organization_id, plan_version_id], map: "mpfp_org_version_key")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_guest_pass_policies {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                   @db.Uuid
+  plan_version_id          String                   @unique(map: "mpgpp_version_key") @db.Uuid
+  is_enabled               Boolean                  @default(false)
+  is_unlimited             Boolean                  @default(false)
+  quantity                 Int?
+  reset_policy             String                   @default("subscription_period")
+  max_per_guest_per_month  Int?
+  same_branch_only         Boolean                  @default(false)
+  requires_approval        Boolean                  @default(false)
+  guest_restrictions       Json                     @default("{}")
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpgpp_version_fk")
+
+  @@unique([organization_id, plan_version_id], map: "mpgpp_org_version_key")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_prices {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                   @db.Uuid
+  plan_version_id          String                   @db.Uuid
+  currency_id              String                   @db.Uuid
+  amount                   Decimal                  @db.Decimal(12, 2)
+  original_amount          Decimal?                 @db.Decimal(12, 2)
+  min_allowed_price        Decimal                  @default(0) @db.Decimal(12, 2)
+  default_discount_amount  Decimal                  @default(0) @db.Decimal(12, 2)
+  tax_rate_percent         Decimal                  @default(0) @db.Decimal(5, 2)
+  tax_inclusive            Boolean                  @default(false)
+  is_active                Boolean                  @default(true)
+  valid_from               DateTime                 @default(now()) @db.Timestamptz(6)
+  valid_until              DateTime?                @db.Timestamptz(6)
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  currencies               currencies               @relation(fields: [currency_id], references: [id], onUpdate: NoAction)
+  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpp_version_fk")
+
+  @@unique([organization_id, id], map: "mpp_org_id_key")
+  @@index([organization_id, currency_id], map: "idx_mpp_org_currency")
+  @@index([plan_version_id, currency_id], map: "idx_mpp_version_currency_active", where: raw("(is_active = true)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_publications {
+  id                                                                                                                            String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                                                                               String                    @db.Uuid
+  membership_plan_id                                                                                                            String                    @db.Uuid
+  plan_version_id                                                                                                               String                    @db.Uuid
+  previous_published_version_id                                                                                                 String?                   @db.Uuid
+  action                                                                                                                        String
+  published_by                                                                                                                  String?                   @db.Uuid
+  notes                                                                                                                         String?
+  snapshot                                                                                                                      Json                      @default("{}")
+  created_at                                                                                                                    DateTime                  @default(now()) @db.Timestamptz(6)
+  organizations                                                                                                                 organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users                                                                                                                     app_users?                @relation(fields: [published_by], references: [id], onUpdate: NoAction)
+  membership_plans                                                                                                              membership_plans          @relation(fields: [organization_id, membership_plan_id], references: [organization_id, id], onUpdate: NoAction, map: "mppub_plan_fk")
+  membership_plan_versions_membership_plan_publications_organization_id_previous_published_version_idTomembership_plan_versions membership_plan_versions? @relation("membership_plan_publications_organization_id_previous_published_version_idTomembership_plan_versions", fields: [organization_id, previous_published_version_id], references: [organization_id, id], onUpdate: NoAction, map: "mppub_prev_version_fk")
+  membership_plan_versions_membership_plan_publications_organization_id_plan_version_idTomembership_plan_versions               membership_plan_versions  @relation("membership_plan_publications_organization_id_plan_version_idTomembership_plan_versions", fields: [organization_id, plan_version_id], references: [organization_id, id], onUpdate: NoAction, map: "mppub_version_fk")
+
+  @@index([membership_plan_id, created_at(sort: Desc)], map: "idx_mppub_plan_created")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_restrictions {
+  id                                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                     String                   @db.Uuid
+  plan_version_id                     String                   @unique(map: "mpr_version_key") @db.Uuid
+  min_age                             Int?
+  max_age                             Int?
+  gender_restriction                  String                   @default("any")
+  max_active_subscriptions_per_member Int?
+  max_total_sales                     Int?
+  new_members_only                    Boolean                  @default(false)
+  allow_renewal                       Boolean                  @default(true)
+  allow_upgrade                       Boolean                  @default(true)
+  allow_downgrade                     Boolean                  @default(true)
+  purchase_window_start               DateTime?                @db.Timestamptz(6)
+  purchase_window_end                 DateTime?                @db.Timestamptz(6)
+  created_at                          DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                          DateTime                 @default(now()) @db.Timestamptz(6)
+  organizations                       organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions            membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpr_version_fk")
+
+  @@unique([organization_id, plan_version_id], map: "mpr_org_version_key")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_sales_channels {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id          String                   @db.Uuid
+  plan_version_id          String                   @db.Uuid
+  channel_code             String
+  is_enabled               Boolean                  @default(true)
+  available_from           DateTime?                @db.Timestamptz(6)
+  available_until          DateTime?                @db.Timestamptz(6)
+  created_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                 @default(now()) @db.Timestamptz(6)
+  organizations            organizations            @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  membership_plan_versions membership_plan_versions @relation(fields: [organization_id, plan_version_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpsc_version_fk")
+
+  @@unique([plan_version_id, channel_code], map: "mpsc_version_channel_key")
+  @@index([plan_version_id, channel_code], map: "idx_mpsc_version_enabled", where: raw("(is_enabled = true)"))
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model membership_plan_versions {
+  id                                                                                                                                String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                                                                                   String                               @db.Uuid
+  membership_plan_id                                                                                                                String                               @unique(map: "uq_mpv_one_published_per_plan", where: raw("(status = 'published'::text)")) @db.Uuid
+  version_number                                                                                                                    Int
+  status                                                                                                                            String                               @default("draft")
+  name_snapshot                                                                                                                     String
+  description_snapshot                                                                                                              String?
+  duration_value                                                                                                                    Int
+  duration_unit                                                                                                                     String
+  start_date_policy                                                                                                                 String                               @default("selected_date")
+  allow_custom_duration                                                                                                             Boolean                              @default(false)
+  branch_availability_mode                                                                                                          String                               @default("all_branches")
+  customer_eligibility_mode                                                                                                         String                               @default("all")
+  class_consumption_mode                                                                                                            String                               @default("attendance_based")
+  effective_from                                                                                                                    DateTime?                            @db.Timestamptz(6)
+  effective_until                                                                                                                   DateTime?                            @db.Timestamptz(6)
+  change_summary                                                                                                                    String?
+  created_by                                                                                                                        String?                              @db.Uuid
+  approved_by                                                                                                                       String?                              @db.Uuid
+  approved_at                                                                                                                       DateTime?                            @db.Timestamptz(6)
+  published_by                                                                                                                      String?                              @db.Uuid
+  published_at                                                                                                                      DateTime?                            @db.Timestamptz(6)
+  created_at                                                                                                                        DateTime                             @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                                                        DateTime                             @default(now()) @db.Timestamptz(6)
+  membership_plan_approval_logs                                                                                                     membership_plan_approval_logs[]
+  membership_plan_approval_requests                                                                                                 membership_plan_approval_requests[]
+  membership_plan_audit_logs                                                                                                        membership_plan_audit_logs[]
+  membership_plan_branch_access                                                                                                     membership_plan_branch_access[]
+  membership_plan_class_policies                                                                                                    membership_plan_class_policies[]
+  membership_plan_customer_types                                                                                                    membership_plan_customer_types[]
+  membership_plan_entitlements                                                                                                      membership_plan_entitlements[]
+  membership_plan_freeze_policies                                                                                                   membership_plan_freeze_policies[]
+  membership_plan_guest_pass_policies                                                                                               membership_plan_guest_pass_policies[]
+  membership_plan_prices                                                                                                            membership_plan_prices[]
+  membership_plan_publications_membership_plan_publications_organization_id_previous_published_version_idTomembership_plan_versions membership_plan_publications[]       @relation("membership_plan_publications_organization_id_previous_published_version_idTomembership_plan_versions")
+  membership_plan_publications_membership_plan_publications_organization_id_plan_version_idTomembership_plan_versions               membership_plan_publications[]       @relation("membership_plan_publications_organization_id_plan_version_idTomembership_plan_versions")
+  membership_plan_restrictions                                                                                                      membership_plan_restrictions[]
+  membership_plan_sales_channels                                                                                                    membership_plan_sales_channels[]
+  app_users_membership_plan_versions_approved_byToapp_users                                                                         app_users?                           @relation("membership_plan_versions_approved_byToapp_users", fields: [approved_by], references: [id], onUpdate: NoAction)
+  app_users_membership_plan_versions_created_byToapp_users                                                                          app_users?                           @relation("membership_plan_versions_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
+  organizations                                                                                                                     organizations                        @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_membership_plan_versions_published_byToapp_users                                                                        app_users?                           @relation("membership_plan_versions_published_byToapp_users", fields: [published_by], references: [id], onUpdate: NoAction)
+  membership_plans_membership_plan_versions_organization_id_membership_plan_idTomembership_plans                                    membership_plans                     @relation("membership_plan_versions_organization_id_membership_plan_idTomembership_plans", fields: [organization_id, membership_plan_id], references: [organization_id, id], onUpdate: NoAction, map: "mpv_plan_fk")
+  membership_plans_membership_plans_organization_id_current_published_version_idTomembership_plan_versions                          membership_plans[]                   @relation("membership_plans_organization_id_current_published_version_idTomembership_plan_versions")
+  membership_subscriptions                                                                                                          membership_subscriptions[]
+  subscription_plan_snapshots                                                                                                       subscription_plan_snapshots[]
+
+  @@unique([organization_id, id], map: "mpv_org_id_key")
+  @@unique([membership_plan_id, version_number], map: "mpv_plan_version_key")
+  @@index([organization_id, status], map: "idx_mpv_org_status")
+  @@index([membership_plan_id, version_number(sort: Desc)], map: "idx_mpv_plan_version_desc")
   @@schema("public")
 }
 

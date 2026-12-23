@@ -1,56 +1,93 @@
 import { describe, expect, it } from "vitest";
-import { createBenefitTypeSchema, createPlanSchema } from "./schemas";
+import {
+  createPlanSchema,
+  freezePolicyInputSchema,
+  planEntitlementInputSchema,
+  planPriceInputSchema,
+} from "./schemas";
 
-const BRANCH_ID = "11111111-1111-4111-8111-111111111111";
+const VALID_UUID = "11111111-1111-4111-8111-111111111111";
 
-describe("membership plans schemas", () => {
-  it("validates valid dynamic plans and custom benefit types", () => {
-    expect(
-      createBenefitTypeSchema.safeParse({
-        code: "sauna_access",
-        name: "Sauna Access",
-        valueType: "boolean",
-      }).success,
-    ).toBe(true);
-
-    expect(
-      createPlanSchema.safeParse({
-        planCode: "GOLD-1M",
-        name: "Gold Monthly",
-        basePrice: 1200,
-        minAllowedPrice: 900,
-        currencyCode: "EGP",
-        durationValue: 1,
-        durationUnit: "months",
-        branchAvailabilityMode: "selected_branches",
-        branches: [{ branchId: BRANCH_ID, canSell: true, canAccess: true }],
-      }).success,
-    ).toBe(true);
+describe("membership plans builder schemas", () => {
+  it("accepts a valid draft plan payload with price, entitlement, and front_desk channel", () => {
+    const parsed = createPlanSchema.safeParse({
+      planCode: "GOLD-1M",
+      planType: "standard",
+      name: "Gold Monthly",
+      durationValue: 1,
+      durationUnit: "months",
+      prices: [
+        {
+          currencyId: VALID_UUID,
+          amount: 1000,
+          minAllowedPrice: 800,
+          defaultDiscountAmount: 0,
+          taxRatePercent: 14,
+          taxInclusive: false,
+          isActive: true,
+        },
+      ],
+      entitlements: [
+        {
+          benefitTypeId: VALID_UUID,
+          limitType: "limited",
+          isUnlimited: false,
+          quantity: 8,
+        },
+      ],
+      salesChannels: [{ channelCode: "front_desk", isEnabled: true }],
+    });
+    expect(parsed.success).toBe(true);
   });
 
-  it("rejects minAllowedPrice > basePrice and selected_branches without branches", () => {
+  it("rejects minAllowedPrice exceeding amount", () => {
+    const parsed = planPriceInputSchema.safeParse({
+      currencyId: VALID_UUID,
+      amount: 500,
+      minAllowedPrice: 600,
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("enforces quantity consistency for limited vs unlimited entitlements", () => {
     expect(
-      createPlanSchema.safeParse({
-        planCode: "BAD-1",
-        name: "Invalid Price",
-        basePrice: 500,
-        minAllowedPrice: 600,
-        durationValue: 1,
-        durationUnit: "months",
+      planEntitlementInputSchema.safeParse({
+        benefitTypeId: VALID_UUID,
+        limitType: "unlimited",
+        isUnlimited: true,
+        quantity: 5,
       }).success,
     ).toBe(false);
 
     expect(
-      createPlanSchema.safeParse({
-        planCode: "BAD-2",
-        name: "Missing Branches",
-        basePrice: 500,
-        minAllowedPrice: 400,
-        durationValue: 1,
-        durationUnit: "months",
-        branchAvailabilityMode: "selected_branches",
-        branches: [],
+      planEntitlementInputSchema.safeParse({
+        benefitTypeId: VALID_UUID,
+        limitType: "limited",
+        isUnlimited: false,
+        quantity: null,
       }).success,
     ).toBe(false);
+  });
+
+  it("validates freeze policy duration bounds when enabled", () => {
+    expect(
+      freezePolicyInputSchema.safeParse({
+        isEnabled: true,
+        maxFreezeCount: 2,
+        maxFreezeDays: 20,
+        minFreezeDays: 10,
+        maxSingleFreezeDays: 25,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      freezePolicyInputSchema.safeParse({
+        isEnabled: true,
+        maxFreezeCount: 2,
+        maxFreezeDays: 30,
+        minFreezeDays: 5,
+        maxSingleFreezeDays: 15,
+      }).success,
+    ).toBe(true);
   });
 });

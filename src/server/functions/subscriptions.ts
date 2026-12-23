@@ -88,8 +88,24 @@ async function computePreviewInternal(
     prisma.membership_plans.findFirst({
       where: { id: input.planId, organization_id: orgId },
       include: {
-        membership_plan_benefits: { include: { membership_benefit_types: true } },
-        membership_plan_branches: true,
+        membership_plan_versions_membership_plans_organization_id_current_published_version_idTomembership_plan_versions: {
+          include: {
+            membership_plan_prices: {
+              where: { is_active: true },
+              include: { currencies: true },
+              orderBy: { valid_from: "desc" },
+            },
+            membership_plan_entitlements: {
+              include: { membership_benefit_types: true },
+            },
+            membership_plan_branch_access: true,
+            membership_plan_freeze_policies: true,
+            membership_plan_guest_pass_policies: true,
+            membership_plan_class_policies: true,
+            membership_plan_restrictions: true,
+            membership_plan_sales_channels: true,
+          },
+        },
       },
     }),
     prisma.branches.findFirst({
@@ -107,44 +123,68 @@ async function computePreviewInternal(
   if (plan.status !== "active") {
     throw AppError.validation("Selected membership plan is not active for new sales.");
   }
+  const version =
+    plan.membership_plan_versions_membership_plans_organization_id_current_published_version_idTomembership_plan_versions;
+  if (!version || version.status !== "published") {
+    throw AppError.validation("Selected membership plan has no published version available for sale.");
+  }
   if (!branch) throw AppError.notFound("Active branch");
 
-  if (plan.branch_availability_mode === "selected_branches") {
-    const canSell = plan.membership_plan_branches.some(
-      (br) => br.branch_id === branch.id && br.can_sell,
+  const activePrice = version.membership_plan_prices.find((p) => p.is_active) ?? version.membership_plan_prices[0];
+  if (!activePrice) {
+    throw AppError.validation(`Plan '${plan.name}' has no active price configured.`);
+  }
+
+  const frontDeskChannel = version.membership_plan_sales_channels.find((c) => c.channel_code === "front_desk");
+  if (version.membership_plan_sales_channels.length > 0 && (!frontDeskChannel || !frontDeskChannel.is_enabled)) {
+    throw AppError.validation(`Plan '${plan.name}' is not available for front-desk sales.`);
+  }
+
+  const excludedHere = version.membership_plan_branch_access.some(
+    (br) => br.branch_id === branch.id && br.access_rule === "exclude",
+  );
+  if (excludedHere) {
+    throw AppError.validation(`Plan '${plan.name}' is excluded at ${branch.name}.`);
+  }
+
+  if (version.branch_availability_mode === "selected_branches") {
+    const canSell = version.membership_plan_branch_access.some(
+      (br) => br.branch_id === branch.id && br.access_rule === "allow" && br.can_sell,
     );
     if (!canSell) {
       throw AppError.validation(`Plan '${plan.name}' is not available for sale at ${branch.name}.`);
     }
   }
 
-  const useCustom = Boolean(plan.allow_custom_duration && input.customDurationValue && input.customDurationUnit);
-  const durationValue = useCustom ? input.customDurationValue! : plan.duration_value;
-  const durationUnit = (useCustom ? input.customDurationUnit! : plan.duration_unit) as DurationUnit;
+  const useCustom = Boolean(version.allow_custom_duration && input.customDurationValue && input.customDurationUnit);
+  const durationValue = useCustom ? input.customDurationValue! : version.duration_value;
+  const durationUnit = (useCustom ? input.customDurationUnit! : version.duration_unit) as DurationUnit;
   const endDate = calculateEndDate(input.startDate, durationValue, durationUnit);
 
   const taxRatePercent =
-    Number(plan.tax_rate_percent) > 0
-      ? Number(plan.tax_rate_percent)
+    Number(activePrice.tax_rate_percent) > 0
+      ? Number(activePrice.tax_rate_percent)
       : Number(settings?.default_tax_rate_percent ?? 0);
 
   const pricing = calculateSubscriptionPricing({
-    basePrice: plan.base_price.toFixed(2),
-    minAllowedPrice: plan.min_allowed_price.toFixed(2),
-    discountAmount: input.discountAmount || Number(plan.default_discount_amount),
+    basePrice: activePrice.amount.toFixed(2),
+    minAllowedPrice: activePrice.min_allowed_price.toFixed(2),
+    discountAmount: input.discountAmount || Number(activePrice.default_discount_amount),
     taxRatePercent,
     maxAutoDiscountPercent: Number(settings?.max_auto_discount_percent ?? 10),
   });
 
   if (pricing.belowMinAllowed) {
     throw AppError.validation(
-      `Net price (${pricing.taxableSubtotal}) cannot be below plan minimum (${plan.min_allowed_price.toFixed(2)}).`,
+      `Net price (${pricing.taxableSubtotal}) cannot be below plan minimum (${activePrice.min_allowed_price.toFixed(2)}).`,
     );
   }
 
   return {
     member,
     plan,
+    version,
+    activePrice,
     branch,
     settings,
     durationValue,
@@ -153,8 +193,8 @@ async function computePreviewInternal(
     startDate: input.startDate,
     endDate,
     pricing,
-    currencyCode: plan.currency_code,
-    benefitsSnapshot: plan.membership_plan_benefits.map((b) => ({
+    currencyCode: activePrice.currencies.code,
+    benefitsSnapshot: version.membership_plan_entitlements.map((b) => ({
       benefitTypeId: b.benefit_type_id,
       benefitCode: b.membership_benefit_types.code,
       benefitName: b.membership_benefit_types.name,
@@ -163,8 +203,8 @@ async function computePreviewInternal(
       isEnabled: b.is_enabled,
       configValue: (b.config_value as JsonObject | null) ?? {},
     })),
-    allowedBranchIds: plan.membership_plan_branches
-      .filter((br) => br.can_access)
+    allowedBranchIds: version.membership_plan_branch_access
+      .filter((br) => br.access_rule === "allow" && br.can_access)
       .map((br) => br.branch_id),
   };
 }
@@ -463,6 +503,7 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
           subscription_type: data.subscriptionType,
           member_id: preview.member.id,
           plan_id: preview.plan.id,
+          plan_version_id: preview.version.id,
           branch_id: preview.branch.id,
           renewed_from_subscription_id: data.previousSubscriptionId ?? null,
           start_date: isoDateToUtcDate(preview.startDate),
@@ -473,13 +514,15 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
             value: preview.durationValue,
             unit: preview.durationUnit,
             isCustom: preview.isCustomDuration,
-            startDatePolicy: preview.plan.start_date_policy,
+            startDatePolicy: preview.version.start_date_policy,
             timezone: preview.branch.timezone,
           },
           plan_snapshot: {
             planCode: preview.plan.plan_code,
-            name: preview.plan.name,
-            branchAvailabilityMode: preview.plan.branch_availability_mode,
+            name: preview.version.name_snapshot,
+            planVersionId: preview.version.id,
+            planVersionNumber: preview.version.version_number,
+            branchAvailabilityMode: preview.version.branch_availability_mode,
             allowedBranchIds: preview.allowedBranchIds,
           },
           original_price: preview.pricing.originalPrice,
@@ -495,29 +538,33 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
         },
       });
 
+      const freezePolicy = preview.version.membership_plan_freeze_policies[0] ?? null;
+      const restrictions = preview.version.membership_plan_restrictions[0] ?? null;
+
       await tx.subscription_plan_snapshots.create({
         data: {
           organization_id: orgId,
           subscription_id: created.id,
           plan_id: preview.plan.id,
-          plan_name: preview.plan.name,
+          plan_version_id: preview.version.id,
+          plan_name: preview.version.name_snapshot,
           plan_code: preview.plan.plan_code,
-          plan_version_number: 1,
+          plan_version_number: preview.version.version_number,
           duration_value: preview.durationValue,
           duration_unit: preview.durationUnit,
           currency_code: preview.currencyCode,
           base_price: preview.pricing.originalPrice,
           discount_amount: preview.pricing.discountAmount,
           tax_amount: preview.pricing.taxAmount,
-          tax_rate_percent: Number(preview.plan.tax_rate_percent) > 0
-            ? Number(preview.plan.tax_rate_percent)
+          tax_rate_percent: Number(preview.activePrice.tax_rate_percent) > 0
+            ? Number(preview.activePrice.tax_rate_percent)
             : Number(preview.settings?.default_tax_rate_percent ?? 0),
           final_amount: preview.pricing.finalPrice,
           entitlements_snapshot: preview.benefitsSnapshot as unknown as Prisma.InputJsonValue,
-          restrictions_snapshot: {},
-          freeze_policy_snapshot: {},
+          restrictions_snapshot: (restrictions ?? {}) as unknown as Prisma.InputJsonValue,
+          freeze_policy_snapshot: (freezePolicy ?? {}) as unknown as Prisma.InputJsonValue,
           branch_policy_snapshot: {
-            branchAvailabilityMode: preview.plan.branch_availability_mode,
+            branchAvailabilityMode: preview.version.branch_availability_mode,
             allowedBranchIds: preview.allowedBranchIds,
           },
         },
@@ -665,6 +712,7 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
           subscription_type: "renewal",
           member_id: preview.member.id,
           plan_id: preview.plan.id,
+          plan_version_id: preview.version.id,
           branch_id: preview.branch.id,
           renewed_from_subscription_id: prev.id,
           start_date: isoDateToUtcDate(preview.startDate),
@@ -675,13 +723,15 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
             value: preview.durationValue,
             unit: preview.durationUnit,
             isCustom: preview.isCustomDuration,
-            startDatePolicy: preview.plan.start_date_policy,
+            startDatePolicy: preview.version.start_date_policy,
             timezone: preview.branch.timezone,
           },
           plan_snapshot: {
             planCode: preview.plan.plan_code,
-            name: preview.plan.name,
-            branchAvailabilityMode: preview.plan.branch_availability_mode,
+            name: preview.version.name_snapshot,
+            planVersionId: preview.version.id,
+            planVersionNumber: preview.version.version_number,
+            branchAvailabilityMode: preview.version.branch_availability_mode,
             allowedBranchIds: preview.allowedBranchIds,
           },
           original_price: preview.pricing.originalPrice,
@@ -697,29 +747,33 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
         },
       });
 
+      const renewalFreeze = preview.version.membership_plan_freeze_policies[0] ?? null;
+      const renewalRestrictions = preview.version.membership_plan_restrictions[0] ?? null;
+
       await tx.subscription_plan_snapshots.create({
         data: {
           organization_id: orgId,
           subscription_id: created.id,
           plan_id: preview.plan.id,
-          plan_name: preview.plan.name,
+          plan_version_id: preview.version.id,
+          plan_name: preview.version.name_snapshot,
           plan_code: preview.plan.plan_code,
-          plan_version_number: 1,
+          plan_version_number: preview.version.version_number,
           duration_value: preview.durationValue,
           duration_unit: preview.durationUnit,
           currency_code: preview.currencyCode,
           base_price: preview.pricing.originalPrice,
           discount_amount: preview.pricing.discountAmount,
           tax_amount: preview.pricing.taxAmount,
-          tax_rate_percent: Number(preview.plan.tax_rate_percent) > 0
-            ? Number(preview.plan.tax_rate_percent)
+          tax_rate_percent: Number(preview.activePrice.tax_rate_percent) > 0
+            ? Number(preview.activePrice.tax_rate_percent)
             : Number(preview.settings?.default_tax_rate_percent ?? 0),
           final_amount: preview.pricing.finalPrice,
           entitlements_snapshot: preview.benefitsSnapshot as unknown as Prisma.InputJsonValue,
-          restrictions_snapshot: {},
-          freeze_policy_snapshot: {},
+          restrictions_snapshot: (renewalRestrictions ?? {}) as unknown as Prisma.InputJsonValue,
+          freeze_policy_snapshot: (renewalFreeze ?? {}) as unknown as Prisma.InputJsonValue,
           branch_policy_snapshot: {
-            branchAvailabilityMode: preview.plan.branch_availability_mode,
+            branchAvailabilityMode: preview.version.branch_availability_mode,
             allowedBranchIds: preview.allowedBranchIds,
           },
         },
