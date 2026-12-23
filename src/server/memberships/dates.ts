@@ -146,3 +146,34 @@ export function isoDateToUtcDate(dateStr: string): Date {
   const { year, month, day } = parseIsoDate(dateStr);
   return new Date(Date.UTC(year, month - 1, day));
 }
+
+/** Convert an inclusive ISO end date to its half-open `endDateExclusive` (`endDate + 1`). */
+export function toExclusiveEndDate(inclusiveEndDate: string): string {
+  return addDays(inclusiveEndDate, 1);
+}
+
+/**
+ * Compute the UTC timestamp corresponding to `00:00:00` local time on `isoDate` in `timezone`.
+ * Fixes the UTC-midnight bug when counting branch-local daily visits.
+ */
+export function branchDayStartUtc(timezone: string, isoDate: string): Date {
+  const tz = timezone && timezone.trim().length > 0 ? timezone : "UTC";
+  const { year, month, day } = parseIsoDate(isoDate);
+  const utcGuess = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const parts = formatter.formatToParts(utcGuess);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const tzAsUtcMs = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  const offsetMs = tzAsUtcMs - utcGuess.getTime();
+  return new Date(utcGuess.getTime() - offsetMs);
+}

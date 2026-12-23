@@ -4,6 +4,8 @@
  */
 
 export type SubscriptionStatus =
+  | "draft"
+  | "pending_approval"
   | "pending_payment"
   | "scheduled"
   | "active"
@@ -12,14 +14,18 @@ export type SubscriptionStatus =
   | "cancelled"
   | "suspended";
 
+export type SubscriptionType = "new" | "renewal" | "upgrade" | "downgrade" | "replacement";
+
 export type PaymentStatus = "pending" | "completed" | "failed" | "refunded" | "cancelled";
 
 const ALLOWED_TRANSITIONS: Record<SubscriptionStatus, ReadonlySet<SubscriptionStatus>> = {
+  draft: new Set(["pending_approval", "pending_payment", "cancelled"]),
+  pending_approval: new Set(["pending_payment", "cancelled"]),
   pending_payment: new Set(["scheduled", "active", "cancelled"]),
   scheduled: new Set(["active", "suspended", "cancelled"]),
   active: new Set(["frozen", "expired", "suspended", "cancelled"]),
   frozen: new Set(["active", "suspended", "cancelled"]),
-  suspended: new Set(["active", "cancelled"]),
+  suspended: new Set(["active", "expired", "cancelled"]),
   expired: new Set(),
   cancelled: new Set(),
 };

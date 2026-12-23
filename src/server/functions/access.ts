@@ -9,7 +9,7 @@ import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { evaluateMembershipAccess } from "@/server/memberships/access-engine";
 import { hashQrToken, isLikelyQrToken } from "@/server/memberships/codes";
-import { todayInTimezone, toIsoDateString } from "@/server/memberships/dates";
+import { branchDayStartUtc, todayInTimezone, toIsoDateString } from "@/server/memberships/dates";
 import {
   listAccessAttemptsSchema,
   overrideAccessSchema,
@@ -94,21 +94,6 @@ export const validateMembershipAccessFn = createServerFn({ method: "POST" })
         })
       : null;
 
-    const latestSub = member
-      ? await prisma.membership_subscriptions.findFirst({
-          where: { organization_id: orgId, member_id: member.id },
-          include: {
-            membership_plans: { select: { name: true } },
-            subscription_benefit_snapshots: true,
-          },
-          orderBy: [
-            { status: "asc" }, // we sort properly in JS below
-            { end_date: "desc" },
-          ],
-          take: 10,
-        })
-      : null;
-
     // Fetch best candidate subscription (active > frozen > scheduled > pending_payment > expired)
     const allSubs = member
       ? await prisma.membership_subscriptions.findMany({
@@ -116,6 +101,10 @@ export const validateMembershipAccessFn = createServerFn({ method: "POST" })
           include: {
             membership_plans: { select: { name: true } },
             subscription_benefit_snapshots: true,
+            subscription_branch_access: {
+              where: { branch_id: branch.id },
+              take: 1,
+            },
           },
           orderBy: { end_date: "desc" },
           take: 15,
@@ -126,10 +115,10 @@ export const validateMembershipAccessFn = createServerFn({ method: "POST" })
     const pickedSub =
       allSubs
         .slice()
-        .sort((a, b) => PRIORITY.indexOf(a.status) - PRIORITY.indexOf(b.status))[0] ?? latestSub;
+        .sort((a, b) => PRIORITY.indexOf(a.status) - PRIORITY.indexOf(b.status))[0] ?? null;
 
     // Count branch-local today visits for daily visit limit check
-    const todayStartUtc = new Date(`${branchToday}T00:00:00.000Z`);
+    const todayStartUtc = branchDayStartUtc(branch.timezone, branchToday);
     const [todayVisitsCount, openSession] = member
       ? await Promise.all([
           prisma.attendance_records.count({
@@ -171,6 +160,15 @@ export const validateMembershipAccessFn = createServerFn({ method: "POST" })
             branchAvailabilityMode: planSnap.branchAvailabilityMode ?? "all_branches",
             allowedAccessBranchIds: Array.isArray(planSnap.allowedBranchIds) ? planSnap.allowedBranchIds : [],
             dailyVisitLimit: getDailyVisitLimit(pickedSub.subscription_benefit_snapshots),
+            materializedBranchAccess: pickedSub.subscription_branch_access[0]
+              ? {
+                  accessType: pickedSub.subscription_branch_access[0].access_type as "allowed" | "denied",
+                  validFrom: toIsoDateString(pickedSub.subscription_branch_access[0].valid_from),
+                  validUntilExclusive: toIsoDateString(
+                    pickedSub.subscription_branch_access[0].valid_until_exclusive,
+                  ),
+                }
+              : null,
           }
         : null,
       orgMultiBranchMode,

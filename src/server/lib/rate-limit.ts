@@ -55,6 +55,7 @@ export const RATE_LIMITS = {
   mfaVerify: { capacity: 8, windowMs: 10 * 60_000 },
   registrationRequest: { capacity: 5, windowMs: 60 * 60_000 },
   qrValidate: { capacity: 120, windowMs: 60_000 },
+  guestPassVerify: { capacity: 60, windowMs: 60_000 },
   paymentRecord: { capacity: 30, windowMs: 60_000 },
   memberSearch: { capacity: 60, windowMs: 60_000 },
 } as const;

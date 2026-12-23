@@ -39,6 +39,7 @@ import type { PaginatedResult } from "@/types/api";
 export interface SubscriptionSummaryRow {
   id: string;
   subscriptionNumber: string;
+  subscriptionType: string;
   memberId: string;
   memberNumber: string;
   memberName: string;
@@ -48,6 +49,7 @@ export interface SubscriptionSummaryRow {
   branchName: string;
   startDate: string;
   endDate: string;
+  endDateExclusive: string;
   finalPrice: string | null;
   currencyCode: string | null;
   paymentStatus: string;
@@ -201,6 +203,8 @@ export const listSubscriptionsFn = createServerFn({ method: "GET" })
       (await checkUserPermission(session.userId, orgId, "payments.view", data.branchId ?? null)).allowed;
 
     const prisma = getPrisma();
+    const org = await prisma.organizations.findUnique({ where: { id: orgId }, select: { timezone: true } });
+    const orgToday = todayInTimezone(org?.timezone ?? "UTC");
     const where: Prisma.membership_subscriptionsWhereInput = {
       organization_id: orgId,
       ...(data.branchId ? { branch_id: data.branchId } : {}),
@@ -211,7 +215,7 @@ export const listSubscriptionsFn = createServerFn({ method: "GET" })
         ? {
             status: "active",
             end_date: {
-              lte: isoDateToUtcDate(addDays(todayInTimezone("UTC"), data.expiringWithinDays)),
+              lte: isoDateToUtcDate(addDays(orgToday, data.expiringWithinDays)),
             },
           }
         : {}),
@@ -237,6 +241,7 @@ export const listSubscriptionsFn = createServerFn({ method: "GET" })
       items: rows.map((s) => ({
         id: s.id,
         subscriptionNumber: s.subscription_number,
+        subscriptionType: s.subscription_type,
         memberId: s.member_id,
         memberNumber: s.members.member_number,
         memberName: `${s.members.first_name} ${s.members.last_name}`.trim() || s.members.member_number,
@@ -246,6 +251,7 @@ export const listSubscriptionsFn = createServerFn({ method: "GET" })
         branchName: s.branches.name,
         startDate: toIsoDateString(s.start_date),
         endDate: toIsoDateString(s.end_date),
+        endDateExclusive: toIsoDateString(s.end_date_exclusive ?? addDays(toIsoDateString(s.end_date), 1)),
         finalPrice: canViewPayments ? s.final_price.toFixed(2) : null,
         currencyCode: canViewPayments ? s.currency_code : null,
         paymentStatus: s.payment_status,
@@ -439,15 +445,28 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
 
     const subNumber = generateReferenceCode(preview.settings?.subscription_code_prefix ?? "SUB");
 
+    const initialStatus = data.saveAsDraft
+      ? "draft"
+      : preview.pricing.requiresDiscountApproval
+        ? "pending_approval"
+        : "pending_payment";
+
+    if (data.subscriptionType !== "new" && !data.previousSubscriptionId) {
+      throw AppError.validation(`Subscription type '${data.subscriptionType}' requires a predecessor subscription.`);
+    }
+
     return prisma.$transaction(async (tx) => {
       const created = await tx.membership_subscriptions.create({
         data: {
           organization_id: orgId,
           subscription_number: subNumber,
+          subscription_type: data.subscriptionType,
           member_id: preview.member.id,
           plan_id: preview.plan.id,
           branch_id: preview.branch.id,
+          renewed_from_subscription_id: data.previousSubscriptionId ?? null,
           start_date: isoDateToUtcDate(preview.startDate),
+          scheduled_start_date: isoDateToUtcDate(preview.startDate),
           original_end_date: isoDateToUtcDate(preview.endDate),
           end_date: isoDateToUtcDate(preview.endDate),
           duration_snapshot: {
@@ -469,10 +488,38 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
           final_price: preview.pricing.finalPrice,
           currency_code: preview.currencyCode,
           payment_status: "pending",
-          status: "pending_payment",
+          status: initialStatus,
           idempotency_key: data.idempotencyKey,
           created_by: session.userId,
           updated_by: session.userId,
+        },
+      });
+
+      await tx.subscription_plan_snapshots.create({
+        data: {
+          organization_id: orgId,
+          subscription_id: created.id,
+          plan_id: preview.plan.id,
+          plan_name: preview.plan.name,
+          plan_code: preview.plan.plan_code,
+          plan_version_number: 1,
+          duration_value: preview.durationValue,
+          duration_unit: preview.durationUnit,
+          currency_code: preview.currencyCode,
+          base_price: preview.pricing.originalPrice,
+          discount_amount: preview.pricing.discountAmount,
+          tax_amount: preview.pricing.taxAmount,
+          tax_rate_percent: Number(preview.plan.tax_rate_percent) > 0
+            ? Number(preview.plan.tax_rate_percent)
+            : Number(preview.settings?.default_tax_rate_percent ?? 0),
+          final_amount: preview.pricing.finalPrice,
+          entitlements_snapshot: preview.benefitsSnapshot as unknown as Prisma.InputJsonValue,
+          restrictions_snapshot: {},
+          freeze_policy_snapshot: {},
+          branch_policy_snapshot: {
+            branchAvailabilityMode: preview.plan.branch_availability_mode,
+            allowedBranchIds: preview.allowedBranchIds,
+          },
         },
       });
 
@@ -496,8 +543,14 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
           organization_id: orgId,
           subscription_id: created.id,
           from_status: null,
-          to_status: "pending_payment",
-          reason: data.reason ?? "Subscription created; awaiting full payment",
+          to_status: initialStatus,
+          reason:
+            data.reason ??
+            (initialStatus === "draft"
+              ? "Subscription saved as draft"
+              : initialStatus === "pending_approval"
+                ? "Awaiting discount approval"
+                : "Subscription created; awaiting full payment"),
           source: "user",
           actor_user_id: session.userId,
         },
@@ -609,11 +662,13 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
         data: {
           organization_id: orgId,
           subscription_number: subNumber,
+          subscription_type: "renewal",
           member_id: preview.member.id,
           plan_id: preview.plan.id,
           branch_id: preview.branch.id,
           renewed_from_subscription_id: prev.id,
           start_date: isoDateToUtcDate(preview.startDate),
+          scheduled_start_date: isoDateToUtcDate(preview.startDate),
           original_end_date: isoDateToUtcDate(preview.endDate),
           end_date: isoDateToUtcDate(preview.endDate),
           duration_snapshot: {
@@ -639,6 +694,34 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
           idempotency_key: data.idempotencyKey,
           created_by: session.userId,
           updated_by: session.userId,
+        },
+      });
+
+      await tx.subscription_plan_snapshots.create({
+        data: {
+          organization_id: orgId,
+          subscription_id: created.id,
+          plan_id: preview.plan.id,
+          plan_name: preview.plan.name,
+          plan_code: preview.plan.plan_code,
+          plan_version_number: 1,
+          duration_value: preview.durationValue,
+          duration_unit: preview.durationUnit,
+          currency_code: preview.currencyCode,
+          base_price: preview.pricing.originalPrice,
+          discount_amount: preview.pricing.discountAmount,
+          tax_amount: preview.pricing.taxAmount,
+          tax_rate_percent: Number(preview.plan.tax_rate_percent) > 0
+            ? Number(preview.plan.tax_rate_percent)
+            : Number(preview.settings?.default_tax_rate_percent ?? 0),
+          final_amount: preview.pricing.finalPrice,
+          entitlements_snapshot: preview.benefitsSnapshot as unknown as Prisma.InputJsonValue,
+          restrictions_snapshot: {},
+          freeze_policy_snapshot: {},
+          branch_policy_snapshot: {
+            branchAvailabilityMode: preview.plan.branch_availability_mode,
+            allowedBranchIds: preview.allowedBranchIds,
+          },
         },
       });
 
@@ -956,6 +1039,12 @@ export const cancelSubscriptionFn = createServerFn({ method: "POST" })
     });
     if (!sub) throw AppError.notFound("Subscription");
 
+    if (["scheduled", "active", "frozen", "suspended"].includes(sub.status)) {
+      throw AppError.validation(
+        "Active or paid subscriptions must be cancelled through the Cancellation Request & Approval workflow.",
+      );
+    }
+
     await requirePermission(session, orgId, "subscriptions.cancel", sub.branch_id);
     assertValidTransition(sub.status as SubscriptionStatus, "cancelled", sub.payment_status as PaymentStatus);
 
@@ -1060,3 +1149,63 @@ export const runLifecycleTickFn = createServerFn({ method: "POST" }).handler(asy
   `;
   return rows[0]?.result ?? {};
 });
+
+export const getSubscriptionsDashboardFn = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z.object({ organizationId: z.string().uuid().optional(), branchId: z.string().uuid().nullable().optional() }).strict().parse(input ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    const branchId = data.branchId ?? null;
+    await requirePermission(session, orgId, "subscriptions.view", branchId);
+
+    const prisma = getPrisma();
+    const org = await prisma.organizations.findUnique({ where: { id: orgId }, select: { timezone: true } });
+    const settings = await prisma.membership_settings.findUnique({ where: { organization_id: orgId } });
+    const today = todayInTimezone(org?.timezone ?? "UTC");
+    const expiringCutoff = isoDateToUtcDate(addDays(today, settings?.expiring_soon_days ?? 7));
+    const bf = branchId ? { branch_id: branchId } : {};
+
+    const [
+      active,
+      scheduled,
+      frozen,
+      pendingPayment,
+      pendingApproval,
+      expiringSoon,
+      pendingFreezes,
+      pendingCancellations,
+      issuedGuestPasses,
+    ] = await Promise.all([
+      prisma.membership_subscriptions.count({ where: { organization_id: orgId, status: "active", ...bf } }),
+      prisma.membership_subscriptions.count({ where: { organization_id: orgId, status: "scheduled", ...bf } }),
+      prisma.membership_subscriptions.count({ where: { organization_id: orgId, status: "frozen", ...bf } }),
+      prisma.membership_subscriptions.count({ where: { organization_id: orgId, status: "pending_payment", ...bf } }),
+      prisma.membership_subscriptions.count({ where: { organization_id: orgId, status: "pending_approval", ...bf } }),
+      prisma.membership_subscriptions.count({
+        where: { organization_id: orgId, status: "active", end_date: { lte: expiringCutoff }, ...bf },
+      }),
+      prisma.membership_freezes.count({ where: { organization_id: orgId, status: "pending", ...bf } }),
+      prisma.subscription_cancellation_requests.count({
+        where: {
+          organization_id: orgId,
+          status: { in: ["requested", "under_review", "refund_pending", "cancellation_pending"] },
+          ...bf,
+        },
+      }),
+      prisma.subscription_guest_passes.count({ where: { organization_id: orgId, status: "issued" } }),
+    ]);
+
+    return {
+      active,
+      scheduled,
+      frozen,
+      pendingPayment,
+      pendingApproval,
+      expiringSoon,
+      pendingFreezes,
+      pendingCancellations,
+      issuedGuestPasses,
+    };
+  });

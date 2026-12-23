@@ -22,9 +22,12 @@ export const getMembershipDashboardFn = createServerFn({ method: "GET" })
     await requirePermission(session, orgId, "membership_reports.view", branchId);
 
     const prisma = getPrisma();
-    const settings = await prisma.membership_settings.findUnique({ where: { organization_id: orgId } });
+    const [org, settings] = await Promise.all([
+      prisma.organizations.findUnique({ where: { id: orgId }, select: { timezone: true } }),
+      prisma.membership_settings.findUnique({ where: { organization_id: orgId } }),
+    ]);
     const expiringDays = settings?.expiring_soon_days ?? 7;
-    const today = todayInTimezone("UTC");
+    const today = todayInTimezone(org?.timezone ?? "UTC");
     const todayStart = new Date(`${today}T00:00:00.000Z`);
 
     const canViewPayments =

@@ -33,6 +33,16 @@ import {
   FreezeSubscriptionDialog,
   RenewSubscriptionDialog,
 } from "@/features/subscriptions/components/renew-freeze-dialogs";
+import {
+  SubscriptionBranchAccessTab,
+  SubscriptionGuestPassesTab,
+} from "@/features/subscriptions/components/subscription-access-guest-tabs";
+import {
+  SubscriptionEntitlementsTab,
+  SubscriptionUsageTab,
+} from "@/features/subscriptions/components/subscription-entitlements-tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { requestCancellationFn } from "@/server/functions/cancellations";
 import { subscriptionDetailsQueryOptions } from "@/features/subscriptions/queries";
 import { useAuthorization } from "@/hooks/use-permission";
 import { getErrorMessage } from "@/lib/errors";
@@ -57,7 +67,7 @@ function SubscriptionDetailPage() {
 
   const [renewOpen, setRenewOpen] = React.useState(false);
   const [freezeOpen, setFreezeOpen] = React.useState(false);
-  const [reasonDialog, setReasonDialog] = React.useState<"cancel" | "suspend" | null>(null);
+  const [reasonDialog, setReasonDialog] = React.useState<"cancel" | "suspend" | "request_cancel" | null>(null);
   const [actionReason, setActionReason] = React.useState("");
   const [payOpen, setPayOpen] = React.useState(false);
   const [payMethodId, setPayMethodId] = React.useState("");
@@ -103,7 +113,12 @@ function SubscriptionDetailPage() {
   });
 
   const statusMutation = useMutation({
-    mutationFn: async (vars: { type: "cancel" | "suspend"; reason: string }) => {
+    mutationFn: async (vars: { type: "cancel" | "suspend" | "request_cancel"; reason: string }) => {
+      if (vars.type === "request_cancel") {
+        return requestCancellationFn({
+          data: { subscriptionId, reason: vars.reason, idempotencyKey: crypto.randomUUID() },
+        });
+      }
       if (vars.type === "cancel") {
         return cancelSubscriptionFn({ data: { subscriptionId, reason: vars.reason } });
       }
@@ -185,16 +200,50 @@ function SubscriptionDetailPage() {
                 </PermissionGuard>
               ) : null}
               {sub.status !== "cancelled" && sub.status !== "expired" ? (
-                <PermissionGuard permission="subscriptions.cancel">
-                  <Button size="sm" variant="destructive" onClick={() => setReasonDialog("cancel")}>
-                    Cancel
-                  </Button>
-                </PermissionGuard>
+                ["scheduled", "active", "frozen", "suspended"].includes(sub.status) ? (
+                  <PermissionGuard permission="subscription_cancellations.request">
+                    <Button size="sm" variant="destructive" onClick={() => setReasonDialog("request_cancel")}>
+                      Request Cancellation
+                    </Button>
+                  </PermissionGuard>
+                ) : (
+                  <PermissionGuard permission="subscriptions.cancel">
+                    <Button size="sm" variant="destructive" onClick={() => setReasonDialog("cancel")}>
+                      Cancel
+                    </Button>
+                  </PermissionGuard>
+                )
               ) : null}
             </div>
           }
         />
 
+        <Tabs defaultValue="overview" className="space-y-4">
+          <TabsList className="flex flex-wrap">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="entitlements">Entitlements</TabsTrigger>
+            <TabsTrigger value="usage">Usage Ledger</TabsTrigger>
+            <TabsTrigger value="branch-access">Branch Access</TabsTrigger>
+            <TabsTrigger value="guest-passes">Guest Passes</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="entitlements">
+            <SubscriptionEntitlementsTab subscriptionId={sub.id} branchId={sub.branch.id} />
+          </TabsContent>
+
+          <TabsContent value="usage">
+            <SubscriptionUsageTab subscriptionId={sub.id} />
+          </TabsContent>
+
+          <TabsContent value="branch-access">
+            <SubscriptionBranchAccessTab subscriptionId={sub.id} />
+          </TabsContent>
+
+          <TabsContent value="guest-passes">
+            <SubscriptionGuestPassesTab subscriptionId={sub.id} subscriptionStatus={sub.status} />
+          </TabsContent>
+
+          <TabsContent value="overview" className="space-y-4">
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader>
@@ -323,6 +372,9 @@ function SubscriptionDetailPage() {
           </CardContent>
         </Card>
 
+          </TabsContent>
+        </Tabs>
+
         <RenewSubscriptionDialog
           open={renewOpen}
           onOpenChange={setRenewOpen}
@@ -350,7 +402,7 @@ function SubscriptionDetailPage() {
             <DialogFooter>
               <Button variant="outline" onClick={() => setReasonDialog(null)}>Cancel</Button>
               <Button
-                variant={reasonDialog === "cancel" ? "destructive" : "default"}
+                variant={reasonDialog === "cancel" || reasonDialog === "request_cancel" ? "destructive" : "default"}
                 disabled={statusMutation.isPending || actionReason.trim().length < 3}
                 onClick={() =>
                   reasonDialog && statusMutation.mutate({ type: reasonDialog, reason: actionReason.trim() })

@@ -3,6 +3,8 @@ import { z } from "zod";
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format");
 
 export const subscriptionStatusEnum = z.enum([
+  "draft",
+  "pending_approval",
   "pending_payment",
   "scheduled",
   "active",
@@ -11,6 +13,8 @@ export const subscriptionStatusEnum = z.enum([
   "cancelled",
   "suspended",
 ]);
+
+export const subscriptionTypeEnum = z.enum(["new", "renewal", "upgrade", "downgrade", "replacement"]);
 
 export const previewSubscriptionSchema = z
   .object({
@@ -27,6 +31,9 @@ export const previewSubscriptionSchema = z
 
 export const createSubscriptionSchema = previewSubscriptionSchema
   .extend({
+    subscriptionType: subscriptionTypeEnum.default("new"),
+    previousSubscriptionId: z.string().uuid().optional(),
+    saveAsDraft: z.boolean().default(false),
     idempotencyKey: z.string().trim().min(8).max(120),
     reason: z.string().trim().max(500).optional(),
   })

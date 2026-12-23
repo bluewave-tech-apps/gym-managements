@@ -12,6 +12,7 @@ import {
   isSnapshotStale,
   type ApprovalStatus,
 } from "@/server/approvals/engine";
+import { executeApprovedRequest } from "@/server/approvals/executors";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { hashCanonicalJson } from "@/server/lib/security";
 import {
@@ -316,6 +317,39 @@ export const decideApprovalRequestFn = createServerFn({ method: "POST" })
             comments: executionError,
           },
         });
+      } else if (next.status === "approved") {
+        const execOutcome = await executeApprovedRequest(tx, {
+          organizationId: orgId,
+          requestId: request.id,
+          requestType: request.request_type,
+          branchId: request.branch_id,
+          entityId: request.entity_id,
+          payload: (request.request_payload as Record<string, unknown> | null) ?? {},
+          approverUserId: session.userId,
+          comments: data.comments ?? null,
+          requestMeta: meta,
+        });
+        if (execOutcome.handled) {
+          executionStatus = execOutcome.executionStatus;
+          executionError = execOutcome.executionError;
+          await tx.approval_requests.update({
+            where: { id: request.id },
+            data: {
+              execution_status: executionStatus,
+              execution_error: executionError,
+              executed_at: executionStatus === "executed" ? new Date() : null,
+            },
+          });
+          await tx.approval_actions.create({
+            data: {
+              approval_request_id: request.id,
+              action: executionStatus === "executed" ? "execute" : "execution_failed",
+              step_level: Math.max(1, next.nextLevel),
+              action_by: session.userId,
+              comments: executionError ?? `Executed ${request.request_type}`,
+            },
+          });
+        }
       }
 
       await logAuditEvent(
@@ -336,8 +370,8 @@ export const decideApprovalRequestFn = createServerFn({ method: "POST" })
       return {
         id: updated.id,
         status: updated.status,
-        executionStatus: updated.execution_status,
-        executionError: updated.execution_error,
+        executionStatus,
+        executionError,
       };
     });
   });

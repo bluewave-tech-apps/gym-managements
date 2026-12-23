@@ -1,0 +1,90 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Activity,
+  AlertTriangle,
+  CalendarClock,
+  Ban,
+  Snowflake,
+  Ticket,
+  Plus,
+} from "lucide-react";
+import { APP_NAME } from "@/config/app";
+import { PermissionGuard, ProtectedRoute } from "@/components/auth/permission-guard";
+import { ErrorState } from "@/components/shared/error-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { subscriptionsDashboardQueryOptions } from "@/features/subscriptions/queries";
+
+export const Route = createFileRoute("/_app/subscriptions/dashboard")({
+  head: () => ({ meta: [{ title: `Subscriptions Dashboard · ${APP_NAME}` }] }),
+  component: SubscriptionsDashboardPage,
+});
+
+function SubscriptionsDashboardPage() {
+  const query = useQuery(subscriptionsDashboardQueryOptions());
+
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+
+  const kpis = query.data
+    ? [
+        { label: "Active", value: query.data.active, icon: Activity, to: "/subscriptions" as const },
+        { label: "Scheduled", value: query.data.scheduled, icon: CalendarClock, to: "/subscriptions" as const },
+        { label: "Frozen", value: query.data.frozen, icon: Snowflake, to: "/subscriptions/freezes" as const },
+        { label: "Expiring Soon", value: query.data.expiringSoon, icon: AlertTriangle, to: "/subscriptions" as const },
+        { label: "Pending Payment", value: query.data.pendingPayment, icon: Activity, to: "/subscriptions" as const },
+        { label: "Pending Approvals", value: query.data.pendingApproval, icon: AlertTriangle, to: "/approvals" as const },
+        { label: "Pending Freezes", value: query.data.pendingFreezes, icon: Snowflake, to: "/subscriptions/freezes" as const },
+        { label: "Open Cancellations", value: query.data.pendingCancellations, icon: Ban, to: "/subscriptions/cancellations" as const },
+        { label: "Issued Guest Passes", value: query.data.issuedGuestPasses, icon: Ticket, to: "/subscriptions/guest-passes" as const },
+      ]
+    : [];
+
+  return (
+    <ProtectedRoute permission="subscriptions.view" screenCode="SCR-SUB-00">
+      <div className="space-y-6">
+        <PageHeader
+          title="Subscriptions Dashboard"
+          description="Live lifecycle health, approvals, freezes, cancellations, and guest pass utilization."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions">All Subscriptions</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/freezes">Freezes</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/cancellations">Cancellations</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/guest-passes">Guest Passes</Link></Button>
+              <PermissionGuard permission="subscriptions.create">
+                <Button asChild size="sm">
+                  <Link to="/subscriptions/new"><Plus className="size-4" aria-hidden="true" />New Subscription</Link>
+                </Button>
+              </PermissionGuard>
+            </div>
+          }
+        />
+
+        {query.isPending ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28 w-full" />)}
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {kpis.map((item) => (
+              <Link key={item.label} to={item.to} className="block transition-opacity hover:opacity-90">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">{item.label}</CardTitle>
+                    <item.icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-semibold tracking-tight">{item.value}</div>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </ProtectedRoute>
+  );
+}

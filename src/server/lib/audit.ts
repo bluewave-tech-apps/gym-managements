@@ -40,7 +40,15 @@ export type SecurityEventType =
   | "member_merged"
   | "member_exported"
   | "member_imported"
-  | "member_document_downloaded";
+  | "member_document_downloaded"
+  | "entitlement_adjusted"
+  | "entitlement_reversed"
+  | "guest_pass_invalid_attempt"
+  | "guest_pass_replay_attempt"
+  | "branch_access_overridden"
+  | "branch_access_recalculated"
+  | "cancellation_approved"
+  | "freeze_approved";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 

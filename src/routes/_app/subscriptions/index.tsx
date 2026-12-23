@@ -50,6 +50,15 @@ const columns: ColumnDef<SubscriptionSummaryRow>[] = [
     ),
   },
   { accessorKey: "memberName", header: "Member" },
+  {
+    accessorKey: "subscriptionType",
+    header: "Type",
+    cell: ({ row }) => (
+      <Badge variant="secondary" className="capitalize">
+        {row.original.subscriptionType}
+      </Badge>
+    ),
+  },
   { accessorKey: "planName", header: "Plan" },
   { accessorKey: "branchName", header: "Branch" },
   {
@@ -96,14 +105,20 @@ function SubscriptionsPage() {
           title="Subscriptions"
           description="Track member subscriptions, full-payment gates, freezes, renewals, and lifecycle status."
           actions={
-            <PermissionGuard permission="subscriptions.create">
-              <Button asChild size="sm">
-                <Link to="/subscriptions/new">
-                  <Plus className="size-4" aria-hidden="true" />
-                  New Subscription
-                </Link>
-              </Button>
-            </PermissionGuard>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/dashboard">Dashboard</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/freezes">Freezes</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/cancellations">Cancellations</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/guest-passes">Guest Passes</Link></Button>
+              <PermissionGuard permission="subscriptions.create">
+                <Button asChild size="sm">
+                  <Link to="/subscriptions/new">
+                    <Plus className="size-4" aria-hidden="true" />
+                    New Subscription
+                  </Link>
+                </Button>
+              </PermissionGuard>
+            </div>
           }
         />
 
@@ -114,6 +129,8 @@ function SubscriptionsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="draft">Draft</SelectItem>
+              <SelectItem value="pending_approval">Pending Approval</SelectItem>
               <SelectItem value="pending_payment">Pending Payment</SelectItem>
               <SelectItem value="scheduled">Scheduled</SelectItem>
               <SelectItem value="active">Active</SelectItem>

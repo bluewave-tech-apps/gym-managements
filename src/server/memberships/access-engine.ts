@@ -43,6 +43,11 @@ export interface AccessEvaluationInput {
     branchAvailabilityMode: "all_branches" | "selected_branches" | "home_branch_only";
     allowedAccessBranchIds: string[];
     dailyVisitLimit: number; // 0 = unlimited
+    materializedBranchAccess?: {
+      accessType: "allowed" | "denied";
+      validFrom: string;
+      validUntilExclusive: string;
+    } | null;
   } | null;
   orgMultiBranchMode: "all_branches" | "home_branch_only" | "selected_branches";
   todayVisitsCount: number;
@@ -125,19 +130,29 @@ export function evaluateMembershipAccess(input: AccessEvaluationInput): AccessEv
     return deny("subscription_expired", `Subscription expired on ${sub.endDate}.`);
   }
 
-  // 9. Branch access policy (org policy AND plan policy)
-  const homeBranchId = input.member.registrationBranchId ?? sub.branchId;
-  if (input.orgMultiBranchMode === "home_branch_only" && input.branchId !== homeBranchId) {
-    return deny("branch_not_allowed", "Organization policy restricts access to the member's home branch.");
-  }
-  if (sub.branchAvailabilityMode === "home_branch_only" && input.branchId !== homeBranchId) {
-    return deny("branch_not_allowed", "This plan permits access only at the home branch.");
-  }
-  if (
-    sub.branchAvailabilityMode === "selected_branches" &&
-    !sub.allowedAccessBranchIds.includes(input.branchId)
-  ) {
-    return deny("branch_not_allowed", "This plan does not grant access to this branch.");
+  // 9. Branch access policy (prefer materialized subscription_branch_access when present)
+  if (sub.materializedBranchAccess) {
+    if (
+      sub.materializedBranchAccess.accessType !== "allowed" ||
+      input.branchToday < sub.materializedBranchAccess.validFrom ||
+      input.branchToday >= sub.materializedBranchAccess.validUntilExclusive
+    ) {
+      return deny("branch_not_allowed", "Subscription branch access policy denies entry at this branch.");
+    }
+  } else {
+    const homeBranchId = input.member.registrationBranchId ?? sub.branchId;
+    if (input.orgMultiBranchMode === "home_branch_only" && input.branchId !== homeBranchId) {
+      return deny("branch_not_allowed", "Organization policy restricts access to the member's home branch.");
+    }
+    if (sub.branchAvailabilityMode === "home_branch_only" && input.branchId !== homeBranchId) {
+      return deny("branch_not_allowed", "This plan permits access only at the home branch.");
+    }
+    if (
+      sub.branchAvailabilityMode === "selected_branches" &&
+      !sub.allowedAccessBranchIds.includes(input.branchId)
+    ) {
+      return deny("branch_not_allowed", "This plan does not grant access to this branch.");
+    }
   }
 
   // 10. Daily visit limit entitlement check

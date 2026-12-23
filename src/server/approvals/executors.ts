@@ -1,0 +1,272 @@
+import type { Prisma } from "@/server/db/generated/prisma/client";
+import { logAuditEvent } from "@/server/lib/audit";
+import { generateReferenceCode } from "@/server/memberships/codes";
+import { isoDateToUtcDate, todayInTimezone, toIsoDateString } from "@/server/memberships/dates";
+
+export interface ExecuteApprovedRequestInput {
+  organizationId: string;
+  requestId: string;
+  requestType: string;
+  branchId: string | null;
+  entityId: string | null;
+  payload: Record<string, unknown>;
+  approverUserId: string;
+  comments?: string | null;
+  requestMeta?: {
+    requestId?: string | null;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+  };
+}
+
+export interface ExecutionOutcome {
+  handled: boolean;
+  executionStatus: "executed" | "execution_failed" | "skipped";
+  executionError: string | null;
+}
+
+/**
+ * Post-approval execution dispatcher executed transactionally inside `decideApprovalRequestFn`.
+ * Covers: `payments.refund`, `subscriptions.discount`, `freezes.approve`,
+ * `subscription_cancellations.approve`, and `entitlements.adjust`.
+ */
+export async function executeApprovedRequest(
+  tx: Prisma.TransactionClient,
+  input: ExecuteApprovedRequestInput,
+): Promise<ExecutionOutcome> {
+  const { organizationId, requestId, requestType, payload, approverUserId } = input;
+  const now = new Date();
+
+  try {
+    switch (requestType) {
+      case "payments.refund": {
+        const paymentId = String(payload.paymentId ?? "");
+        const amount = String(payload.amount ?? "0");
+        const currencyCode = String(payload.currencyCode ?? "EGP");
+        const reason = String(payload.reason ?? input.comments ?? "Approved refund");
+        const referenceNumber = payload.referenceNumber ? String(payload.referenceNumber) : null;
+        const idempotencyKey = payload.idempotencyKey ? String(payload.idempotencyKey) : `approval:${requestId}`;
+
+        const settings = await tx.membership_settings.findUnique({
+          where: { organization_id: organizationId },
+        });
+        const refundNumber = generateReferenceCode(settings?.refund_code_prefix ?? "REF");
+
+        await tx.$queryRaw`
+          SELECT * FROM app_security.process_payment_refund(
+            ${organizationId}::uuid,
+            ${paymentId}::uuid,
+            ${refundNumber}::text,
+            ${amount}::numeric,
+            ${currencyCode}::char(3),
+            ${reason}::text,
+            ${referenceNumber}::text,
+            ${requestId}::uuid,
+            ${approverUserId}::uuid,
+            ${idempotencyKey}::text
+          )
+        `;
+
+        await logAuditEvent(
+          {
+            organizationId,
+            branchId: input.branchId,
+            actorUserId: approverUserId,
+            action: "payment.refund_executed_via_approval",
+            entityType: "payment",
+            entityId: paymentId || null,
+            approvalRequestId: requestId,
+            ...input.requestMeta,
+          },
+          tx,
+        );
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "subscriptions.discount": {
+        const subscriptionId = String(payload.subscriptionId ?? input.entityId ?? "");
+        if (subscriptionId) {
+          const sub = await tx.membership_subscriptions.findFirst({
+            where: { id: subscriptionId, organization_id: organizationId },
+          });
+          if (sub && sub.status === "pending_approval") {
+            await tx.membership_subscriptions.update({
+              where: { id: sub.id },
+              data: { status: "pending_payment", updated_by: approverUserId },
+            });
+            await tx.subscription_status_history.create({
+              data: {
+                organization_id: organizationId,
+                subscription_id: sub.id,
+                from_status: "pending_approval",
+                to_status: "pending_payment",
+                reason: "Discount approved",
+                source: "approval",
+                actor_user_id: approverUserId,
+                metadata: { approvalRequestId: requestId },
+              },
+            });
+          }
+        }
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "freezes.approve": {
+        const freezeId = String(payload.freezeId ?? input.entityId ?? "");
+        const freeze = await tx.membership_freezes.findFirst({
+          where: { id: freezeId, organization_id: organizationId },
+          include: {
+            membership_subscriptions: { include: { branches: { select: { timezone: true } } } },
+          },
+        });
+        if (!freeze) {
+          return { handled: true, executionStatus: "execution_failed", executionError: "Freeze record not found." };
+        }
+        if (freeze.status !== "pending") {
+          return { handled: true, executionStatus: "skipped", executionError: `Freeze is already '${freeze.status}'.` };
+        }
+
+        const sub = freeze.membership_subscriptions;
+        const today = todayInTimezone(sub.branches.timezone);
+        const startIso = toIsoDateString(freeze.start_date);
+        const shouldActivateNow = startIso <= today && sub.status === "active";
+
+        await tx.membership_freezes.update({
+          where: { id: freeze.id },
+          data: {
+            status: shouldActivateNow ? "active" : "approved",
+            approved_by: approverUserId,
+            decided_by: approverUserId,
+            approved_at: now,
+          },
+        });
+
+        if (shouldActivateNow) {
+          const newEnd = new Date(sub.end_date.getTime() + freeze.planned_days * 86_400_000);
+          await tx.membership_subscriptions.update({
+            where: { id: sub.id },
+            data: { status: "frozen", end_date: newEnd, status_reason: freeze.reason, updated_by: approverUserId },
+          });
+          await tx.$queryRaw`
+            SELECT app_security.apply_freeze_to_entitlements(
+              ${organizationId}::uuid,
+              ${sub.id}::uuid,
+              ${freeze.planned_days}::integer,
+              'freeze'::text
+            )
+          `;
+          await tx.subscription_branch_access.updateMany({
+            where: { organization_id: organizationId, subscription_id: sub.id },
+            data: { valid_until_exclusive: isoDateToUtcDate(toIsoDateString(new Date(newEnd.getTime() + 86_400_000))) },
+          });
+          await tx.subscription_status_history.create({
+            data: {
+              organization_id: organizationId,
+              subscription_id: sub.id,
+              from_status: "active",
+              to_status: "frozen",
+              reason: freeze.reason,
+              source: "freeze",
+              actor_user_id: approverUserId,
+              metadata: { freezeId: freeze.id, approvalRequestId: requestId },
+            },
+          });
+        }
+
+        await tx.notifications.createMany({
+          data: [
+            {
+              organization_id: organizationId,
+              branch_id: sub.branch_id,
+              definition_code: "freeze.approved",
+              member_id: sub.member_id,
+              entity_type: "subscription_freeze",
+              entity_id: freeze.id,
+              channel: "in_app",
+              payload: { subscription_number: sub.subscription_number, freeze_id: freeze.id },
+              dedupe_key: `freeze.approved:${freeze.id}`,
+            },
+          ],
+          skipDuplicates: true,
+        });
+
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "subscription_cancellations.approve": {
+        const cancellationId = String(payload.cancellationId ?? input.entityId ?? "");
+        const req = await tx.subscription_cancellation_requests.findFirst({
+          where: { id: cancellationId, organization_id: organizationId },
+          include: { membership_subscriptions: { select: { subscription_number: true, member_id: true } } },
+        });
+        if (!req) {
+          return { handled: true, executionStatus: "execution_failed", executionError: "Cancellation request not found." };
+        }
+        const nextStatus = req.refund_required && Number(req.refund_amount ?? 0) > 0 ? "refund_pending" : "cancellation_pending";
+        await tx.subscription_cancellation_requests.update({
+          where: { id: req.id },
+          data: { status: nextStatus, approved_by: approverUserId, approved_at: now },
+        });
+        await tx.notifications.createMany({
+          data: [
+            {
+              organization_id: organizationId,
+              branch_id: req.branch_id,
+              definition_code: "cancellation.approved",
+              member_id: req.membership_subscriptions.member_id,
+              entity_type: "subscription_cancellation",
+              entity_id: req.id,
+              channel: "in_app",
+              payload: { subscription_number: req.membership_subscriptions.subscription_number },
+              dedupe_key: `cancellation.approved:${req.id}`,
+            },
+          ],
+          skipDuplicates: true,
+        });
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      case "entitlements.adjust": {
+        const entitlementId = String(payload.entitlementId ?? input.entityId ?? "");
+        const branchId = String(payload.branchId ?? input.branchId ?? "");
+        const quantity = Math.abs(Number(payload.quantity ?? 0));
+        const deltaSign = Number(payload.deltaSign ?? 1) >= 0 ? 1 : -1;
+        const reason = String(payload.reason ?? input.comments ?? "Approved entitlement adjustment");
+        const adjustmentReference = payload.adjustmentReference ? String(payload.adjustmentReference) : null;
+        const idempotencyKey = payload.idempotencyKey ? String(payload.idempotencyKey) : `ent_adj_approval:${requestId}`;
+
+        await tx.$queryRaw`
+          SELECT * FROM app_security.apply_entitlement_operation(
+            ${organizationId}::uuid,
+            ${entitlementId}::uuid,
+            ${branchId}::uuid,
+            'adjustment'::text,
+            ${quantity}::integer,
+            'manual_adjustment'::text,
+            'approval_request'::text,
+            ${requestId}::uuid,
+            ${idempotencyKey}::text,
+            NULL::date,
+            ${approverUserId}::uuid,
+            ${reason}::text,
+            ${adjustmentReference}::text,
+            ${approverUserId}::uuid,
+            ${now.toISOString()}::timestamptz,
+            NULL::uuid,
+            ${deltaSign}::integer
+          )
+        `;
+        return { handled: true, executionStatus: "executed", executionError: null };
+      }
+
+      default:
+        return { handled: false, executionStatus: "skipped", executionError: null };
+    }
+  } catch (err) {
+    return {
+      handled: true,
+      executionStatus: "execution_failed",
+      executionError: err instanceof Error ? err.message : "Approval execution failed.",
+    };
+  }
+}

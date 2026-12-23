@@ -59,10 +59,16 @@ import { Route as AppSecuritySuspiciousRouteImport } from './routes/_app/securit
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
 import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscriptions/index'
 import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_app/subscriptions/$subscriptionId'
+import { Route as AppSubscriptionsDashboardRouteImport } from './routes/_app/subscriptions/dashboard'
 import { Route as AppSubscriptionsNewRouteImport } from './routes/_app/subscriptions/new'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 import { Route as AppMembersMemberIdEditRouteImport } from './routes/_app/members/$memberId_.edit'
+import { Route as AppSubscriptionsCancellationsIndexRouteImport } from './routes/_app/subscriptions/cancellations/index'
+import { Route as AppSubscriptionsCancellationsRequestIdRouteImport } from './routes/_app/subscriptions/cancellations/$requestId'
+import { Route as AppSubscriptionsFreezesIndexRouteImport } from './routes/_app/subscriptions/freezes/index'
+import { Route as AppSubscriptionsFreezesFreezeIdRouteImport } from './routes/_app/subscriptions/freezes/$freezeId'
+import { Route as AppSubscriptionsGuestPassesIndexRouteImport } from './routes/_app/subscriptions/guest-passes/index'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -316,6 +322,12 @@ const AppSubscriptionsSubscriptionIdRoute =
     path: '/subscriptions/$subscriptionId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSubscriptionsDashboardRoute =
+  AppSubscriptionsDashboardRouteImport.update({
+    id: '/subscriptions/dashboard',
+    path: '/subscriptions/dashboard',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSubscriptionsNewRoute = AppSubscriptionsNewRouteImport.update({
   id: '/subscriptions/new',
   path: '/subscriptions/new',
@@ -336,6 +348,36 @@ const AppMembersMemberIdEditRoute = AppMembersMemberIdEditRouteImport.update({
   path: '/members/$memberId/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSubscriptionsCancellationsIndexRoute =
+  AppSubscriptionsCancellationsIndexRouteImport.update({
+    id: '/subscriptions/cancellations/',
+    path: '/subscriptions/cancellations/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSubscriptionsCancellationsRequestIdRoute =
+  AppSubscriptionsCancellationsRequestIdRouteImport.update({
+    id: '/subscriptions/cancellations/$requestId',
+    path: '/subscriptions/cancellations/$requestId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSubscriptionsFreezesIndexRoute =
+  AppSubscriptionsFreezesIndexRouteImport.update({
+    id: '/subscriptions/freezes/',
+    path: '/subscriptions/freezes/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSubscriptionsFreezesFreezeIdRoute =
+  AppSubscriptionsFreezesFreezeIdRouteImport.update({
+    id: '/subscriptions/freezes/$freezeId',
+    path: '/subscriptions/freezes/$freezeId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSubscriptionsGuestPassesIndexRoute =
+  AppSubscriptionsGuestPassesIndexRouteImport.update({
+    id: '/subscriptions/guest-passes/',
+    path: '/subscriptions/guest-passes/',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -376,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
+  '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/subscriptions/new': typeof AppSubscriptionsNewRoute
   '/access/': typeof AppAccessIndexRoute
   '/approvals/': typeof AppApprovalsIndexRoute
@@ -391,6 +434,11 @@ export interface FileRoutesByFullPath {
   '/trainers/': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
+  '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
+  '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
+  '/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
+  '/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
+  '/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
 }
 export interface FileRoutesByTo {
   '/account-suspended': typeof AccountSuspendedRoute
@@ -431,6 +479,7 @@ export interface FileRoutesByTo {
   '/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
+  '/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/subscriptions/new': typeof AppSubscriptionsNewRoute
   '/access': typeof AppAccessIndexRoute
   '/approvals': typeof AppApprovalsIndexRoute
@@ -446,6 +495,11 @@ export interface FileRoutesByTo {
   '/trainers': typeof AppTrainersIndexRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
+  '/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
+  '/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
+  '/subscriptions/cancellations': typeof AppSubscriptionsCancellationsIndexRoute
+  '/subscriptions/freezes': typeof AppSubscriptionsFreezesIndexRoute
+  '/subscriptions/guest-passes': typeof AppSubscriptionsGuestPassesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -488,6 +542,7 @@ export interface FileRoutesById {
   '/_app/security/suspicious': typeof AppSecuritySuspiciousRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
   '/_app/subscriptions/$subscriptionId': typeof AppSubscriptionsSubscriptionIdRoute
+  '/_app/subscriptions/dashboard': typeof AppSubscriptionsDashboardRoute
   '/_app/subscriptions/new': typeof AppSubscriptionsNewRoute
   '/_app/access/': typeof AppAccessIndexRoute
   '/_app/approvals/': typeof AppApprovalsIndexRoute
@@ -503,6 +558,11 @@ export interface FileRoutesById {
   '/_app/trainers/': typeof AppTrainersIndexRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/_app/members/$memberId_/edit': typeof AppMembersMemberIdEditRoute
+  '/_app/subscriptions/cancellations/$requestId': typeof AppSubscriptionsCancellationsRequestIdRoute
+  '/_app/subscriptions/freezes/$freezeId': typeof AppSubscriptionsFreezesFreezeIdRoute
+  '/_app/subscriptions/cancellations/': typeof AppSubscriptionsCancellationsIndexRoute
+  '/_app/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
+  '/_app/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -545,6 +605,7 @@ export interface FileRouteTypes {
     | '/security/suspicious'
     | '/settings/organization'
     | '/subscriptions/$subscriptionId'
+    | '/subscriptions/dashboard'
     | '/subscriptions/new'
     | '/access/'
     | '/approvals/'
@@ -560,6 +621,11 @@ export interface FileRouteTypes {
     | '/trainers/'
     | '/account/mfa/setup'
     | '/members/$memberId/edit'
+    | '/subscriptions/cancellations/$requestId'
+    | '/subscriptions/freezes/$freezeId'
+    | '/subscriptions/cancellations/'
+    | '/subscriptions/freezes/'
+    | '/subscriptions/guest-passes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/account-suspended'
@@ -600,6 +666,7 @@ export interface FileRouteTypes {
     | '/security/suspicious'
     | '/settings/organization'
     | '/subscriptions/$subscriptionId'
+    | '/subscriptions/dashboard'
     | '/subscriptions/new'
     | '/access'
     | '/approvals'
@@ -615,6 +682,11 @@ export interface FileRouteTypes {
     | '/trainers'
     | '/account/mfa/setup'
     | '/members/$memberId/edit'
+    | '/subscriptions/cancellations/$requestId'
+    | '/subscriptions/freezes/$freezeId'
+    | '/subscriptions/cancellations'
+    | '/subscriptions/freezes'
+    | '/subscriptions/guest-passes'
   id:
     | '__root__'
     | '/_app'
@@ -656,6 +728,7 @@ export interface FileRouteTypes {
     | '/_app/security/suspicious'
     | '/_app/settings/organization'
     | '/_app/subscriptions/$subscriptionId'
+    | '/_app/subscriptions/dashboard'
     | '/_app/subscriptions/new'
     | '/_app/access/'
     | '/_app/approvals/'
@@ -671,6 +744,11 @@ export interface FileRouteTypes {
     | '/_app/trainers/'
     | '/_app/account/mfa/setup'
     | '/_app/members/$memberId_/edit'
+    | '/_app/subscriptions/cancellations/$requestId'
+    | '/_app/subscriptions/freezes/$freezeId'
+    | '/_app/subscriptions/cancellations/'
+    | '/_app/subscriptions/freezes/'
+    | '/_app/subscriptions/guest-passes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1041,6 +1119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSubscriptionsSubscriptionIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/subscriptions/dashboard': {
+      id: '/_app/subscriptions/dashboard'
+      path: '/subscriptions/dashboard'
+      fullPath: '/subscriptions/dashboard'
+      preLoaderRoute: typeof AppSubscriptionsDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/subscriptions/new': {
       id: '/_app/subscriptions/new'
       path: '/subscriptions/new'
@@ -1067,6 +1152,41 @@ declare module '@tanstack/react-router' {
       path: '/members/$memberId/edit'
       fullPath: '/members/$memberId/edit'
       preLoaderRoute: typeof AppMembersMemberIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/cancellations/': {
+      id: '/_app/subscriptions/cancellations/'
+      path: '/subscriptions/cancellations'
+      fullPath: '/subscriptions/cancellations/'
+      preLoaderRoute: typeof AppSubscriptionsCancellationsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/cancellations/$requestId': {
+      id: '/_app/subscriptions/cancellations/$requestId'
+      path: '/subscriptions/cancellations/$requestId'
+      fullPath: '/subscriptions/cancellations/$requestId'
+      preLoaderRoute: typeof AppSubscriptionsCancellationsRequestIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/freezes/': {
+      id: '/_app/subscriptions/freezes/'
+      path: '/subscriptions/freezes'
+      fullPath: '/subscriptions/freezes/'
+      preLoaderRoute: typeof AppSubscriptionsFreezesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/freezes/$freezeId': {
+      id: '/_app/subscriptions/freezes/$freezeId'
+      path: '/subscriptions/freezes/$freezeId'
+      fullPath: '/subscriptions/freezes/$freezeId'
+      preLoaderRoute: typeof AppSubscriptionsFreezesFreezeIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subscriptions/guest-passes/': {
+      id: '/_app/subscriptions/guest-passes/'
+      path: '/subscriptions/guest-passes'
+      fullPath: '/subscriptions/guest-passes/'
+      preLoaderRoute: typeof AppSubscriptionsGuestPassesIndexRouteImport
       parentRoute: typeof AppRoute
     }
   }
@@ -1099,6 +1219,7 @@ interface AppRouteChildren {
   AppSecuritySuspiciousRoute: typeof AppSecuritySuspiciousRoute
   AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
   AppSubscriptionsSubscriptionIdRoute: typeof AppSubscriptionsSubscriptionIdRoute
+  AppSubscriptionsDashboardRoute: typeof AppSubscriptionsDashboardRoute
   AppSubscriptionsNewRoute: typeof AppSubscriptionsNewRoute
   AppAccessIndexRoute: typeof AppAccessIndexRoute
   AppApprovalsIndexRoute: typeof AppApprovalsIndexRoute
@@ -1114,6 +1235,11 @@ interface AppRouteChildren {
   AppTrainersIndexRoute: typeof AppTrainersIndexRoute
   AppAccountMfaSetupRoute: typeof AppAccountMfaSetupRoute
   AppMembersMemberIdEditRoute: typeof AppMembersMemberIdEditRoute
+  AppSubscriptionsCancellationsRequestIdRoute: typeof AppSubscriptionsCancellationsRequestIdRoute
+  AppSubscriptionsFreezesFreezeIdRoute: typeof AppSubscriptionsFreezesFreezeIdRoute
+  AppSubscriptionsCancellationsIndexRoute: typeof AppSubscriptionsCancellationsIndexRoute
+  AppSubscriptionsFreezesIndexRoute: typeof AppSubscriptionsFreezesIndexRoute
+  AppSubscriptionsGuestPassesIndexRoute: typeof AppSubscriptionsGuestPassesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1143,6 +1269,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSecuritySuspiciousRoute: AppSecuritySuspiciousRoute,
   AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
   AppSubscriptionsSubscriptionIdRoute: AppSubscriptionsSubscriptionIdRoute,
+  AppSubscriptionsDashboardRoute: AppSubscriptionsDashboardRoute,
   AppSubscriptionsNewRoute: AppSubscriptionsNewRoute,
   AppAccessIndexRoute: AppAccessIndexRoute,
   AppApprovalsIndexRoute: AppApprovalsIndexRoute,
@@ -1158,6 +1285,13 @@ const AppRouteChildren: AppRouteChildren = {
   AppTrainersIndexRoute: AppTrainersIndexRoute,
   AppAccountMfaSetupRoute: AppAccountMfaSetupRoute,
   AppMembersMemberIdEditRoute: AppMembersMemberIdEditRoute,
+  AppSubscriptionsCancellationsRequestIdRoute:
+    AppSubscriptionsCancellationsRequestIdRoute,
+  AppSubscriptionsFreezesFreezeIdRoute: AppSubscriptionsFreezesFreezeIdRoute,
+  AppSubscriptionsCancellationsIndexRoute:
+    AppSubscriptionsCancellationsIndexRoute,
+  AppSubscriptionsFreezesIndexRoute: AppSubscriptionsFreezesIndexRoute,
+  AppSubscriptionsGuestPassesIndexRoute: AppSubscriptionsGuestPassesIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
