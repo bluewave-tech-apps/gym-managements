@@ -98,6 +98,8 @@ export interface DataTableProps<TData> {
   onGlobalFilterChange?: (value: string) => void;
   searchPlaceholder?: string;
   emptyMessage?: string;
+  /** Optional custom mobile card renderer (< md). Defaults to an auto-stacked field card. */
+  renderMobileCard?: (row: TData) => React.ReactNode;
 }
 
 /**
@@ -130,6 +132,7 @@ export function DataTable<TData>({
   onGlobalFilterChange,
   searchPlaceholder = "Filter…",
   emptyMessage = "No results found.",
+  renderMobileCard,
 }: DataTableProps<TData>) {
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [internalSorting, setInternalSorting] = React.useState<SortingState>([]);
@@ -215,7 +218,54 @@ export function DataTable<TData>({
         </div>
       )}
 
-      <div className="rounded-md border">
+      {/* Mobile stacked cards (< md) — prevents cramped horizontal tables on phones */}
+      <div className="space-y-2 md:hidden">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, index) => (
+            <div key={`m-skeleton-${index}`} className="rounded-lg border p-3 space-y-2">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+          ))
+        ) : rows.length > 0 ? (
+          rows.map((row) =>
+            renderMobileCard ? (
+              <div key={`m-${row.id}`}>{renderMobileCard(row.original)}</div>
+            ) : (
+              <div
+                key={`m-${row.id}`}
+                className="rounded-lg border bg-card p-3 shadow-xs space-y-1.5 text-sm"
+              >
+                {row.getVisibleCells().map((cell) => {
+                  const header = cell.column.columnDef.header;
+                  const label = typeof header === "string" ? header : cell.column.id;
+                  return (
+                    <div
+                      key={cell.id}
+                      className="flex items-start justify-between gap-3 border-b border-border/50 pb-1 last:border-b-0 last:pb-0"
+                    >
+                      <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                        {label}
+                      </span>
+                      <div className="min-w-0 text-end">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ),
+          )
+        ) : (
+          <div className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+            {emptyMessage}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop & tablet data table (>= md) */}
+      <div className="hidden rounded-md border md:block">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

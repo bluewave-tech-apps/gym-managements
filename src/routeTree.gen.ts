@@ -113,6 +113,7 @@ import { Route as AppSubscriptionsIndexRouteImport } from './routes/_app/subscri
 import { Route as AppSubscriptionsSubscriptionIdRouteImport } from './routes/_app/subscriptions/$subscriptionId'
 import { Route as AppSubscriptionsDashboardRouteImport } from './routes/_app/subscriptions/dashboard'
 import { Route as AppSubscriptionsNewRouteImport } from './routes/_app/subscriptions/new'
+import { Route as AppSyncIndexRouteImport } from './routes/_app/sync/index'
 import { Route as AppTrainersIndexRouteImport } from './routes/_app/trainers/index'
 import { Route as AppTrainersTrainerIdRouteImport } from './routes/_app/trainers/$trainerId'
 import { Route as AppTrainersNewRouteImport } from './routes/_app/trainers/new'
@@ -132,6 +133,10 @@ import { Route as ApiAttendanceCheckInRouteImport } from './routes/api/attendanc
 import { Route as ApiAttendanceCheckOutRouteImport } from './routes/api/attendance/check-out'
 import { Route as ApiAttendanceReportsRouteImport } from './routes/api/attendance/reports'
 import { Route as ApiAttendanceScanRouteImport } from './routes/api/attendance/scan'
+import { Route as ApiSyncDevicesRouteImport } from './routes/api/sync/devices'
+import { Route as ApiSyncHealthRouteImport } from './routes/api/sync/health'
+import { Route as ApiSyncPullRouteImport } from './routes/api/sync/pull'
+import { Route as ApiSyncPushRouteImport } from './routes/api/sync/push'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 import { Route as AppCashShiftsIndexRouteImport } from './routes/_app/cash/shifts/index'
 import { Route as AppCashShiftsShiftIdRouteImport } from './routes/_app/cash/shifts/$shiftId'
@@ -689,6 +694,11 @@ const AppSubscriptionsNewRoute = AppSubscriptionsNewRouteImport.update({
   path: '/subscriptions/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSyncIndexRoute = AppSyncIndexRouteImport.update({
+  id: '/sync/',
+  path: '/sync/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTrainersIndexRoute = AppTrainersIndexRouteImport.update({
   id: '/trainers/',
   path: '/trainers/',
@@ -788,6 +798,26 @@ const ApiAttendanceReportsRoute = ApiAttendanceReportsRouteImport.update({
 const ApiAttendanceScanRoute = ApiAttendanceScanRouteImport.update({
   id: '/api/attendance/scan',
   path: '/api/attendance/scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSyncDevicesRoute = ApiSyncDevicesRouteImport.update({
+  id: '/api/sync/devices',
+  path: '/api/sync/devices',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSyncHealthRoute = ApiSyncHealthRouteImport.update({
+  id: '/api/sync/health',
+  path: '/api/sync/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSyncPullRoute = ApiSyncPullRouteImport.update({
+  id: '/api/sync/pull',
+  path: '/api/sync/pull',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSyncPushRoute = ApiSyncPushRouteImport.update({
+  id: '/api/sync/push',
+  path: '/api/sync/push',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
@@ -1025,6 +1055,10 @@ export interface FileRoutesByFullPath {
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
   '/api/attendance/reports': typeof ApiAttendanceReportsRoute
   '/api/attendance/scan': typeof ApiAttendanceScanRoute
+  '/api/sync/devices': typeof ApiSyncDevicesRoute
+  '/api/sync/health': typeof ApiSyncHealthRoute
+  '/api/sync/pull': typeof ApiSyncPullRoute
+  '/api/sync/push': typeof ApiSyncPushRoute
   '/access/': typeof AppAccessIndexRoute
   '/approvals/': typeof AppApprovalsIndexRoute
   '/assessments/': typeof AppAssessmentsIndexRoute
@@ -1047,6 +1081,7 @@ export interface FileRoutesByFullPath {
   '/refunds/': typeof AppRefundsIndexRoute
   '/scheduling/': typeof AppSchedulingIndexRoute
   '/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/sync/': typeof AppSyncIndexRoute
   '/trainers/': typeof AppTrainersIndexRoute
   '/training-programs/': typeof AppTrainingProgramsIndexRoute
   '/workouts/': typeof AppWorkoutsIndexRoute
@@ -1173,6 +1208,10 @@ export interface FileRoutesByTo {
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
   '/api/attendance/reports': typeof ApiAttendanceReportsRoute
   '/api/attendance/scan': typeof ApiAttendanceScanRoute
+  '/api/sync/devices': typeof ApiSyncDevicesRoute
+  '/api/sync/health': typeof ApiSyncHealthRoute
+  '/api/sync/pull': typeof ApiSyncPullRoute
+  '/api/sync/push': typeof ApiSyncPushRoute
   '/access': typeof AppAccessIndexRoute
   '/approvals': typeof AppApprovalsIndexRoute
   '/assessments': typeof AppAssessmentsIndexRoute
@@ -1195,6 +1234,7 @@ export interface FileRoutesByTo {
   '/refunds': typeof AppRefundsIndexRoute
   '/scheduling': typeof AppSchedulingIndexRoute
   '/subscriptions': typeof AppSubscriptionsIndexRoute
+  '/sync': typeof AppSyncIndexRoute
   '/trainers': typeof AppTrainersIndexRoute
   '/training-programs': typeof AppTrainingProgramsIndexRoute
   '/workouts': typeof AppWorkoutsIndexRoute
@@ -1323,6 +1363,10 @@ export interface FileRoutesById {
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
   '/api/attendance/reports': typeof ApiAttendanceReportsRoute
   '/api/attendance/scan': typeof ApiAttendanceScanRoute
+  '/api/sync/devices': typeof ApiSyncDevicesRoute
+  '/api/sync/health': typeof ApiSyncHealthRoute
+  '/api/sync/pull': typeof ApiSyncPullRoute
+  '/api/sync/push': typeof ApiSyncPushRoute
   '/_app/access/': typeof AppAccessIndexRoute
   '/_app/approvals/': typeof AppApprovalsIndexRoute
   '/_app/assessments/': typeof AppAssessmentsIndexRoute
@@ -1345,6 +1389,7 @@ export interface FileRoutesById {
   '/_app/refunds/': typeof AppRefundsIndexRoute
   '/_app/scheduling/': typeof AppSchedulingIndexRoute
   '/_app/subscriptions/': typeof AppSubscriptionsIndexRoute
+  '/_app/sync/': typeof AppSyncIndexRoute
   '/_app/trainers/': typeof AppTrainersIndexRoute
   '/_app/training-programs/': typeof AppTrainingProgramsIndexRoute
   '/_app/workouts/': typeof AppWorkoutsIndexRoute
@@ -1473,6 +1518,10 @@ export interface FileRouteTypes {
     | '/api/attendance/check-out'
     | '/api/attendance/reports'
     | '/api/attendance/scan'
+    | '/api/sync/devices'
+    | '/api/sync/health'
+    | '/api/sync/pull'
+    | '/api/sync/push'
     | '/access/'
     | '/approvals/'
     | '/assessments/'
@@ -1495,6 +1544,7 @@ export interface FileRouteTypes {
     | '/refunds/'
     | '/scheduling/'
     | '/subscriptions/'
+    | '/sync/'
     | '/trainers/'
     | '/training-programs/'
     | '/workouts/'
@@ -1621,6 +1671,10 @@ export interface FileRouteTypes {
     | '/api/attendance/check-out'
     | '/api/attendance/reports'
     | '/api/attendance/scan'
+    | '/api/sync/devices'
+    | '/api/sync/health'
+    | '/api/sync/pull'
+    | '/api/sync/push'
     | '/access'
     | '/approvals'
     | '/assessments'
@@ -1643,6 +1697,7 @@ export interface FileRouteTypes {
     | '/refunds'
     | '/scheduling'
     | '/subscriptions'
+    | '/sync'
     | '/trainers'
     | '/training-programs'
     | '/workouts'
@@ -1770,6 +1825,10 @@ export interface FileRouteTypes {
     | '/api/attendance/check-out'
     | '/api/attendance/reports'
     | '/api/attendance/scan'
+    | '/api/sync/devices'
+    | '/api/sync/health'
+    | '/api/sync/pull'
+    | '/api/sync/push'
     | '/_app/access/'
     | '/_app/approvals/'
     | '/_app/assessments/'
@@ -1792,6 +1851,7 @@ export interface FileRouteTypes {
     | '/_app/refunds/'
     | '/_app/scheduling/'
     | '/_app/subscriptions/'
+    | '/_app/sync/'
     | '/_app/trainers/'
     | '/_app/training-programs/'
     | '/_app/workouts/'
@@ -1841,6 +1901,10 @@ export interface RootRouteChildren {
   ApiAttendanceCheckOutRoute: typeof ApiAttendanceCheckOutRoute
   ApiAttendanceReportsRoute: typeof ApiAttendanceReportsRoute
   ApiAttendanceScanRoute: typeof ApiAttendanceScanRoute
+  ApiSyncDevicesRoute: typeof ApiSyncDevicesRoute
+  ApiSyncHealthRoute: typeof ApiSyncHealthRoute
+  ApiSyncPullRoute: typeof ApiSyncPullRoute
+  ApiSyncPushRoute: typeof ApiSyncPushRoute
   ApiAttendanceIndexRoute: typeof ApiAttendanceIndexRoute
   ApiAttendanceDevicesIdRoute: typeof ApiAttendanceDevicesIdRoute
   ApiMembersIdAttendanceRoute: typeof ApiMembersIdAttendanceRoute
@@ -2580,6 +2644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSubscriptionsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/sync/': {
+      id: '/_app/sync/'
+      path: '/sync'
+      fullPath: '/sync/'
+      preLoaderRoute: typeof AppSyncIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/trainers/': {
       id: '/_app/trainers/'
       path: '/trainers'
@@ -2711,6 +2782,34 @@ declare module '@tanstack/react-router' {
       path: '/api/attendance/scan'
       fullPath: '/api/attendance/scan'
       preLoaderRoute: typeof ApiAttendanceScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sync/devices': {
+      id: '/api/sync/devices'
+      path: '/api/sync/devices'
+      fullPath: '/api/sync/devices'
+      preLoaderRoute: typeof ApiSyncDevicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sync/health': {
+      id: '/api/sync/health'
+      path: '/api/sync/health'
+      fullPath: '/api/sync/health'
+      preLoaderRoute: typeof ApiSyncHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sync/pull': {
+      id: '/api/sync/pull'
+      path: '/api/sync/pull'
+      fullPath: '/api/sync/pull'
+      preLoaderRoute: typeof ApiSyncPullRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sync/push': {
+      id: '/api/sync/push'
+      path: '/api/sync/push'
+      fullPath: '/api/sync/push'
+      preLoaderRoute: typeof ApiSyncPushRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/account/mfa/setup': {
@@ -2986,6 +3085,7 @@ interface AppRouteChildren {
   AppRefundsIndexRoute: typeof AppRefundsIndexRoute
   AppSchedulingIndexRoute: typeof AppSchedulingIndexRoute
   AppSubscriptionsIndexRoute: typeof AppSubscriptionsIndexRoute
+  AppSyncIndexRoute: typeof AppSyncIndexRoute
   AppTrainersIndexRoute: typeof AppTrainersIndexRoute
   AppTrainingProgramsIndexRoute: typeof AppTrainingProgramsIndexRoute
   AppWorkoutsIndexRoute: typeof AppWorkoutsIndexRoute
@@ -3111,6 +3211,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRefundsIndexRoute: AppRefundsIndexRoute,
   AppSchedulingIndexRoute: AppSchedulingIndexRoute,
   AppSubscriptionsIndexRoute: AppSubscriptionsIndexRoute,
+  AppSyncIndexRoute: AppSyncIndexRoute,
   AppTrainersIndexRoute: AppTrainersIndexRoute,
   AppTrainingProgramsIndexRoute: AppTrainingProgramsIndexRoute,
   AppWorkoutsIndexRoute: AppWorkoutsIndexRoute,
@@ -3172,6 +3273,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAttendanceCheckOutRoute: ApiAttendanceCheckOutRoute,
   ApiAttendanceReportsRoute: ApiAttendanceReportsRoute,
   ApiAttendanceScanRoute: ApiAttendanceScanRoute,
+  ApiSyncDevicesRoute: ApiSyncDevicesRoute,
+  ApiSyncHealthRoute: ApiSyncHealthRoute,
+  ApiSyncPullRoute: ApiSyncPullRoute,
+  ApiSyncPushRoute: ApiSyncPushRoute,
   ApiAttendanceIndexRoute: ApiAttendanceIndexRoute,
   ApiAttendanceDevicesIdRoute: ApiAttendanceDevicesIdRoute,
   ApiMembersIdAttendanceRoute: ApiMembersIdAttendanceRoute,

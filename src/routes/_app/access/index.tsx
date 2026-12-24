@@ -46,7 +46,9 @@ import { useAttendanceRealtime } from "@/hooks/use-attendance-realtime";
 import { useAuthorization } from "@/hooks/use-permission";
 import { getErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { queueOfflineAttendanceEvent } from "@/lib/offline/operations";
 import { membershipKeys } from "@/lib/query-keys";
+import { useSyncState } from "@/stores/sync-store";
 import {
   listAccessAttemptsFn,
   listAccessDevicesFn,
@@ -80,6 +82,7 @@ function AccessScannerPage() {
   const auth = useAuthorization();
   const { locale } = useI18n();
   const queryClient = useQueryClient();
+  const syncState = useSyncState();
 
   const [branchId, setBranchId] = React.useState(auth.accessibleBranches[0]?.id ?? "");
   const [accessPointId, setAccessPointId] = React.useState<string>("none");
@@ -187,6 +190,23 @@ function AccessScannerPage() {
   const submitQr = React.useCallback(
     (token: string) => {
       if (!effectiveBranchId || !token.trim() || validateMutation.isPending) return;
+      const isOffline =
+        (typeof navigator !== "undefined" && !navigator.onLine) ||
+        syncState.connectivity !== "online";
+      if (isOffline && syncState.activeUserId && auth.organizationId) {
+        void queueOfflineAttendanceEvent({
+          userId: syncState.activeUserId,
+          orgId: auth.organizationId,
+          branchId: effectiveBranchId,
+          qrToken: token.trim(),
+          entryMethod: "qr",
+          scanMode,
+        }).then(() => {
+          setQrInput("");
+          toast.warning("Saved locally (Provisional — NOT server verified). Will validate when online.");
+        });
+        return;
+      }
       validateMutation.mutate({
         data: {
           branchId: effectiveBranchId,
@@ -201,7 +221,18 @@ function AccessScannerPage() {
         },
       });
     },
-    [effectiveBranchId, accessPointId, deviceId, scanMode, autoCheckIn, canCheckIn, validateMutation],
+    [
+      effectiveBranchId,
+      accessPointId,
+      deviceId,
+      scanMode,
+      autoCheckIn,
+      canCheckIn,
+      validateMutation,
+      syncState.connectivity,
+      syncState.activeUserId,
+      auth.organizationId,
+    ],
   );
 
   const attemptColumns: ColumnDef<AttemptRow>[] = [

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Dumbbell, LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Dumbbell, LayoutDashboard, PanelLeftClose, PanelLeftOpen, RefreshCw } from "lucide-react";
 import { APP_NAME, MODULE_ICONS, type NavItem } from "@/config/app";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -135,6 +135,7 @@ const IMPLEMENTED_ROUTES = new Set([
   "/security/events",
   "/security/suspicious",
   "/settings/organization",
+  "/sync",
 ]);
 
 function groupScreens(screens: AllowedNavScreen[]): Array<{ label: string; items: NavItem[] }> {
@@ -156,9 +157,17 @@ function groupScreens(screens: AllowedNavScreen[]): Array<{ label: string; items
 function SidebarBody({ collapsed }: { collapsed: boolean }) {
   const auth = useAuthorization();
 
+  const grouped = groupScreens(auth.screens);
+  const hasSyncScreen = grouped.some((g) => g.items.some((i) => i.to === "/sync"));
   const sections = [
-    { label: "Overview", items: [{ label: "Dashboard", to: "/", icon: LayoutDashboard }] },
-    ...groupScreens(auth.screens),
+    {
+      label: "Overview",
+      items: [
+        { label: "Dashboard", to: "/", icon: LayoutDashboard },
+        ...(!hasSyncScreen ? [{ label: "Sync Center", to: "/sync", icon: RefreshCw }] : []),
+      ],
+    },
+    ...grouped,
   ];
 
   return (

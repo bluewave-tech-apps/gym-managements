@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>Offline — Gym Management</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #09090b;
+          color: #f4f4f5;
+        }
+        .card {
+          background: #18181b;
+          border-color: #27272a;
+        }
+        .muted {
+          color: #a1a1aa;
+        }
+      }
+      .card {
+        width: 100%;
+        max-width: 28rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        background: #ffffff;
+        padding: 1.75rem;
+        text-align: center;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border-radius: 9999px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: #fef3c7;
+        color: #92400e;
+        margin-bottom: 1rem;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.25rem;
+      }
+      .muted {
+        margin: 0 0 1.25rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: #475569;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        justify-content: center;
+      }
+      a,
+      button {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 0.5rem;
+        padding: 0.625rem 1rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .primary {
+        background: #0f172a;
+        color: #ffffff;
+      }
+      .secondary {
+        background: transparent;
+        color: inherit;
+        border-color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <div class="badge">You are currently offline</div>
+      <h1>Waiting for connection</h1>
+      <p class="muted">
+        This page has not been cached yet. Any changes already saved on this device are preserved
+        safely and will synchronize automatically when connectivity returns.
+      </p>
+      <div class="actions">
+        <button class="primary" type="button" onclick="window.location.reload()">Try again</button>
+        <a class="secondary" href="/">Go to cached home</a>
+      </div>
+    </main>
+  </body>
+</html>

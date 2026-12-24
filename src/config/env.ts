@@ -10,6 +10,9 @@ const clientEnvSchema = z.object({
   VITE_APP_NAME: z.string().min(1).default("Gym Management"),
   VITE_SUPABASE_URL: z.string().url().optional(),
   VITE_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  VITE_OFFLINE_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(24),
+  VITE_SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
+  VITE_SYNC_MAX_RETRIES: z.coerce.number().int().min(1).max(10).default(5),
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;

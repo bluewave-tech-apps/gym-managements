@@ -26,8 +26,11 @@ import { myActiveShiftQueryOptions } from "@/features/finance/queries";
 import { paymentMethodsQueryOptions } from "@/features/payments/queries";
 import { subscriptionDetailsQueryOptions, subscriptionsListQueryOptions } from "@/features/subscriptions/queries";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { queueOfflinePaymentIntent } from "@/lib/offline/operations";
 import { financeKeys, membershipKeys } from "@/lib/query-keys";
 import { recordPaymentFn } from "@/server/functions/payments";
+import { useSyncState } from "@/stores/sync-store";
 
 export const Route = createFileRoute("/_app/payments/new")({
   validateSearch: (search) =>
@@ -40,6 +43,11 @@ function CreatePaymentPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
+  const syncState = useSyncState();
+  const isOffline =
+    (typeof navigator !== "undefined" && !navigator.onLine) ||
+    syncState.connectivity !== "online";
 
   const [subscriptionId, setSubscriptionId] = React.useState(search.subscriptionId ?? "");
   const [methodId, setMethodId] = React.useState("");
@@ -64,9 +72,27 @@ function CreatePaymentPage() {
   const shift = activeShiftQuery.data;
 
   const submitMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!sub?.pricing || !selectedMethod) throw new Error("Select a pending subscription and payment method.");
-      return recordPaymentFn({
+      if (isOffline) {
+        if (!syncState.activeUserId || !syncState.activeOrgId) {
+          throw new Error("Offline session is unavailable. Please reconnect and sign in.");
+        }
+        await queueOfflinePaymentIntent({
+          userId: syncState.activeUserId,
+          orgId: syncState.activeOrgId,
+          branchId: sub.branch.id,
+          subscriptionId: sub.id,
+          paymentMethod: isTransfer ? "bank_transfer" : "cash",
+          amountCents: Math.round(Number(sub.pricing.finalPrice) * 100),
+          currency: sub.pricing.currencyCode,
+          cashShiftId: isCash ? shift?.id ?? null : null,
+          transferReference: isTransfer ? transferRef.trim() || null : null,
+          notes: notes.trim() || null,
+        });
+        return { offlineQueued: true as const };
+      }
+      const res = await recordPaymentFn({
         data: {
           subscriptionId: sub.id,
           paymentMethodId: selectedMethod.id,
@@ -83,8 +109,15 @@ function CreatePaymentPage() {
           idempotencyKey,
         },
       });
+      return { offlineQueued: false as const, res };
     },
-    onSuccess: async (res) => {
+    onSuccess: async (outcome) => {
+      if (outcome.offlineQueued) {
+        toast.warning(t("sync.paymentNotice"));
+        await navigate({ to: "/sync" });
+        return;
+      }
+      const res = outcome.res;
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: membershipKeys.payments.all() }),
         queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.all() }),
@@ -102,10 +135,11 @@ function CreatePaymentPage() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const canSubmit =
-    Boolean(sub?.pricing && selectedMethod && sub.status === "pending_payment") &&
-    (!isCash || Boolean(shift)) &&
-    (!isTransfer || transferRef.trim().length >= 3);
+  const canSubmit = isOffline
+    ? Boolean(sub?.pricing && selectedMethod && sub.status === "pending_payment")
+    : Boolean(sub?.pricing && selectedMethod && sub.status === "pending_payment") &&
+      (!isCash || Boolean(shift)) &&
+      (!isTransfer || transferRef.trim().length >= 3);
 
   return (
     <ProtectedRoute permission="payments.create" screenCode="SCR-PAY-03">
@@ -248,14 +282,24 @@ function CreatePaymentPage() {
               <Textarea id="pay-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
             </div>
 
+            {isOffline ? (
+              <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+                <AlertCircle className="size-4" />
+                <AlertTitle>Offline Mode — Provisional Intent Only</AlertTitle>
+                <AlertDescription>{t("sync.paymentNotice")}</AlertDescription>
+              </Alert>
+            ) : null}
+
             <div className="flex justify-end gap-2 pt-2">
               <Button asChild variant="outline"><Link to="/payments">Cancel</Link></Button>
               <Button disabled={!canSubmit || submitMutation.isPending} onClick={() => submitMutation.mutate()}>
                 {submitMutation.isPending
                   ? "Submitting…"
-                  : isTransfer
-                    ? "Submit for Verification"
-                    : "Confirm Cash Payment & Issue Docs"}
+                  : isOffline
+                    ? "Save Provisional Payment Intent"
+                    : isTransfer
+                      ? "Submit for Verification"
+                      : "Confirm Cash Payment & Issue Docs"}
               </Button>
             </div>
           </CardContent>

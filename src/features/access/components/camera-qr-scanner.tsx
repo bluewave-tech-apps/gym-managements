@@ -1,7 +1,8 @@
 import * as React from "react";
-import { Camera, CameraOff, Loader2 } from "lucide-react";
+import { Camera, CameraOff, Loader2, WifiOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useSyncState } from "@/stores/sync-store";
 
 interface CameraQrScannerProps {
   onScan: (decodedText: string) => void;
@@ -24,6 +25,7 @@ export function CameraQrScanner({
   const [active, setActive] = React.useState(false);
   const [starting, setStarting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const connectivity = useSyncState((s) => s.connectivity);
   const scannerRef = React.useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const lastScanRef = React.useRef<{ value: string; at: number }>({ value: "", at: 0 });
   const onScanRef = React.useRef(onScan);
@@ -111,6 +113,16 @@ export function CameraQrScanner({
 
   return (
     <div className="space-y-3">
+      {connectivity !== "online" ? (
+        <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+          <WifiOff className="size-4" aria-hidden="true" />
+          <AlertDescription className="text-xs">
+            Offline mode: scans are saved locally as <strong>provisional</strong> and are NOT
+            guaranteed authorization for physical entry until verified by the server.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         {!active ? (
           <Button
@@ -147,7 +159,13 @@ export function CameraQrScanner({
 
       {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="space-y-1 text-xs">
+            <p>{error}</p>
+            <p className="opacity-90">
+              Fallback: enter the member code or token manually below, or use a USB barcode/QR
+              scanner.
+            </p>
+          </AlertDescription>
         </Alert>
       ) : null}
 

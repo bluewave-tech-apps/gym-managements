@@ -7,6 +7,7 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { LocaleToggle } from "@/components/layout/locale-toggle";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
+import { SyncStatusIndicator } from "@/components/sync/sync-status";
 import { setMobileSidebarOpen } from "@/stores/ui-store";
 import { listNotificationsFn } from "@/server/functions/notifications";
 
@@ -90,6 +91,7 @@ export function AppHeader() {
           </kbd>
         </Button>
 
+        <SyncStatusIndicator />
         <NotificationBell />
         <LocaleToggle />
         <ThemeToggle />

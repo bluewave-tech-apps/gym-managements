@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   MapPin,
   Percent,
+  RefreshCw,
   Repeat,
   RotateCcw,
   ScanLine,
@@ -76,6 +77,7 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   audit: FileSearch,
   security: ShieldAlert,
   settings: Settings,
+  sync: RefreshCw,
 };
 
 export const NAV_SECTIONS: NavSection[] = [

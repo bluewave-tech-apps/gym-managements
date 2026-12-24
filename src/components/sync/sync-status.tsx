@@ -1,0 +1,163 @@
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, CheckCircle2, CloudOff, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
+import { syncEngine } from "@/lib/offline/sync-engine";
+import { getAttentionCount, useSyncState } from "@/stores/sync-store";
+import { cn } from "@/lib/utils";
+
+/**
+ * Compact header indicator showing real-time connectivity, pending queue count,
+ * sync progress, and attention warnings. Navigates directly to `/sync`.
+ */
+export function SyncStatusIndicator() {
+  const state = useSyncState();
+  const { t } = useI18n();
+  const attention = getAttentionCount(state);
+
+  const variant = state.sessionExpired
+    ? "danger"
+    : state.connectivity !== "online"
+      ? "offline"
+      : state.isSyncing
+        ? "syncing"
+        : attention > 0
+          ? "warning"
+          : state.pendingCount > 0
+            ? "pending"
+            : "online";
+
+  const label =
+    variant === "danger"
+      ? t("sync.status.sessionExpired")
+      : variant === "offline"
+        ? "Offline"
+        : variant === "syncing"
+          ? "Syncing…"
+          : variant === "warning"
+            ? `${attention} alert${attention === 1 ? "" : "s"}`
+            : variant === "pending"
+              ? `${state.pendingCount} pending`
+              : "Online";
+
+  const badgeClass = cn(
+    "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
+    variant === "online" && "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    variant === "offline" && "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+    variant === "syncing" && "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    variant === "pending" && "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    variant === "warning" && "border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300",
+    variant === "danger" && "border-destructive/40 bg-destructive/10 text-destructive",
+  );
+
+  return (
+    <Link to="/sync" className={badgeClass} aria-label={`Sync status: ${label}`}>
+      {variant === "offline" ? (
+        <CloudOff className="size-3.5 shrink-0" aria-hidden="true" />
+      ) : variant === "syncing" ? (
+        <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+      ) : variant === "danger" ? (
+        <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+      ) : variant === "warning" ? (
+        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+      ) : variant === "pending" ? (
+        <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
+      ) : (
+        <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+      )}
+      <span className="hidden sm:inline">{label}</span>
+      {state.pendingCount > 0 || attention > 0 ? (
+        <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-current/15 px-1 text-[10px] font-semibold sm:hidden">
+          {state.pendingCount + attention}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/**
+ * Full-width contextual banner rendered only when user action or awareness is needed
+ * (offline, server unreachable, session expired, or unresolved conflicts/reviews).
+ */
+export function SyncStatusBanner() {
+  const state = useSyncState();
+  const { t } = useI18n();
+  const attention = getAttentionCount(state);
+
+  const showBanner =
+    state.sessionExpired ||
+    state.connectivity !== "online" ||
+    attention > 0;
+
+  if (!showBanner) return null;
+
+  const isDanger = state.sessionExpired;
+  const isOffline = state.connectivity !== "online";
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6",
+        isDanger
+          ? "border-destructive/30 bg-destructive/10 text-destructive"
+          : isOffline
+            ? "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+            : "border-orange-500/30 bg-orange-500/10 text-orange-900 dark:text-orange-200",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        {isDanger ? (
+          <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
+        ) : isOffline ? (
+          <CloudOff className="size-4 shrink-0" aria-hidden="true" />
+        ) : (
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+        )}
+        <span className="font-medium">
+          {isDanger
+            ? t("sync.status.sessionExpired")
+            : state.connectivity === "offline"
+              ? t("sync.status.offline")
+              : state.connectivity === "server_unreachable"
+                ? t("sync.status.unreachable")
+                : `${t("sync.status.attention")} (${attention})`}
+        </span>
+        {state.pendingCount > 0 ? (
+          <span className="opacity-80">· {state.pendingCount} pending</span>
+        ) : null}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {isDanger ? (
+          <Button asChild size="sm" variant="destructive" className="h-7 text-xs">
+            <Link to="/login">Sign in</Link>
+          </Button>
+        ) : (
+          <>
+            {state.connectivity === "online" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                disabled={state.isSyncing}
+                onClick={() => void syncEngine.syncNow("banner_manual")}
+              >
+                {state.isSyncing ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                )}
+                {t("sync.action.syncNow")}
+              </Button>
+            ) : null}
+            <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
+              <Link to="/sync">Open Sync Center</Link>
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

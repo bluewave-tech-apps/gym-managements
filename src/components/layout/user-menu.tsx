@@ -1,9 +1,18 @@
+import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { KeyRound, LogOut, ShieldCheck, UserCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +22,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { sessionQueryOptions } from "@/features/auth/queries";
+import { clearUserCachesOnLogout } from "@/lib/offline/db";
+import { syncEngine } from "@/lib/offline/sync-engine";
 import { logoutFn } from "@/server/functions/auth";
+import { useSyncState } from "@/stores/sync-store";
 
 function getInitials(name: string): string {
   return name
@@ -28,18 +40,46 @@ export function UserMenu() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: session } = useQuery(sessionQueryOptions);
+  const pendingCount = useSyncState((s) => s.pendingCount + s.failedCount);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = React.useState(false);
+
+  const performLogout = async (preservePendingOutbox: boolean) => {
+    try {
+      await clearUserCachesOnLogout({
+        userId: session?.userId,
+        preservePendingOutbox,
+      });
+    } catch {
+      // Proceed with logout even if IndexedDB is restricted
+    }
+    syncEngine.stop();
+    queryClient.clear();
+    setConfirmLogoutOpen(false);
+    toast.success("Signed out");
+    await navigate({ to: "/login" });
+  };
 
   const logoutMutation = useMutation({
     mutationFn: () => logoutFn(),
     onSuccess: async () => {
-      queryClient.clear();
-      toast.success("Signed out");
-      await navigate({ to: "/login" });
+      await performLogout(true);
     },
-    onError: () => {
+    onError: async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await performLogout(true);
+        return;
+      }
       toast.error("Unable to sign out right now.");
     },
   });
+
+  const handleSignOutClick = () => {
+    if (pendingCount > 0) {
+      setConfirmLogoutOpen(true);
+      return;
+    }
+    logoutMutation.mutate();
+  };
 
   if (!session) {
     return (
@@ -52,6 +92,7 @@ export function UserMenu() {
   const activeOrg = session.memberships.find((m) => m.organizationId === session.activeOrganizationId);
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-9 gap-2 px-2" aria-label="Account menu">
@@ -88,7 +129,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onSelect={() => logoutMutation.mutate()}
+          onSelect={handleSignOutClick}
           disabled={logoutMutation.isPending}
           className="text-destructive focus:text-destructive"
         >
@@ -97,5 +138,37 @@ export function UserMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+
+    <Dialog open={confirmLogoutOpen} onOpenChange={setConfirmLogoutOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Unsynced offline operations</DialogTitle>
+          <DialogDescription>
+            You have {pendingCount} unsynced local operation{pendingCount === 1 ? "" : "s"} on this
+            device. You can synchronize now, or sign out and keep them safely stored locally until
+            you sign back in. Read-only cached records will be cleared immediately.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:justify-end">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setConfirmLogoutOpen(false);
+              void syncEngine.syncNow("pre_logout");
+            }}
+          >
+            Sync now first
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={logoutMutation.isPending}
+            onClick={() => logoutMutation.mutate()}
+          >
+            Sign out &amp; keep pending ops
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>
   );
 }
