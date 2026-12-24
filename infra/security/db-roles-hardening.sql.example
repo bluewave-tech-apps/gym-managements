@@ -1,0 +1,23 @@
+# Database Role & Auth Hardening Template (Production)
+#
+# 1. Replace the shared $POSTGRES_PASSWORD in gym_backend/volumes/db/roles.sql with
+#    distinct 32+ char CSPRNG passwords for each internal service role:
+#      ALTER USER authenticator WITH PASSWORD '<AUTH_DB_PASS>';
+#      ALTER USER pgbouncer WITH PASSWORD '<POOLER_DB_PASS>';
+#      ALTER USER supabase_auth_admin WITH PASSWORD '<GOTRUE_DB_PASS>';
+#      ALTER USER supabase_functions_admin WITH PASSWORD '<FUNCS_DB_PASS>';
+#      ALTER USER supabase_storage_admin WITH PASSWORD '<STORAGE_DB_PASS>';
+#
+# 2. Replace `trust` entries on TCP loopback in pg_hba.conf with `scram-sha-256`:
+#      host    all   all   127.0.0.1/32   scram-sha-256
+#      host    all   all   ::1/128        scram-sha-256
+#
+# 3. Require TLS for remote PostgreSQL connections in postgresql.conf:
+#      ssl = on
+#      ssl_min_protocol_version = 'TLSv1.2'
+#      log_min_messages = warning
+#      log_connections = on
+#      log_disconnections = on
+#      log_statement = 'ddl'
+#
+# 4. Provision a least-privilege role for Edge Functions SUPABASE_DB_URL instead of `postgres` superuser.

@@ -52,6 +52,13 @@ export function UserMenu() {
     } catch {
       // Proceed with logout even if IndexedDB is restricted
     }
+    try {
+      if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: "CLEAR_CACHES" });
+      }
+    } catch {
+      // Ignore SW messaging failures
+    }
     syncEngine.stop();
     queryClient.clear();
     setConfirmLogoutOpen(false);
@@ -62,11 +69,12 @@ export function UserMenu() {
   const logoutMutation = useMutation({
     mutationFn: () => logoutFn(),
     onSuccess: async () => {
-      await performLogout(true);
+      // Security: only preserve pending unsynced ops when explicitly confirmed by user
+      await performLogout(false);
     },
     onError: async () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        await performLogout(true);
+        await performLogout(pendingCount > 0);
         return;
       }
       toast.error("Unable to sign out right now.");

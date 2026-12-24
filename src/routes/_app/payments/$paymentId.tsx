@@ -187,7 +187,7 @@ function PaymentDetailPage() {
             {p.proofSignedUrl ? (
               <div className="sm:col-span-2 flex items-center gap-2 rounded-md border p-3 bg-muted/30">
                 <span className="text-muted-foreground">Transfer Proof:</span>
-                <a href={p.proofSignedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-medium">
+                <a href={p.proofSignedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-medium">
                   {p.proofFileName ?? "View Proof"}
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                 </a>

@@ -704,7 +704,7 @@ export const uploadExerciseMediaFn = createServerFn({ method: "POST" })
         exerciseId: z.string().uuid(),
         fileName: z.string().min(1).max(200),
         mimeType: z.string().min(3).max(80),
-        base64Content: z.string().min(1),
+        base64Content: z.string().min(1).max(70_000_000, "File exceeds maximum allowed upload size."),
       })
       .strict()
       .parse(input),

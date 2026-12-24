@@ -1,0 +1,56 @@
+# Grafana / Loki Security Alert Rules (Template)
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: gym-security-alerts
+    folder: Security
+    interval: 1m
+    rules:
+      - uid: gym-brute-force-login
+        title: Repeated Failed Logins (Brute Force)
+        condition: A
+        for: 1m
+        annotations:
+          severity: high
+          summary: Multiple failed login attempts detected within 15 minutes.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              expr: 'sum(count_over_time({service="gym-management-web"} | json | alert_eventType="login_failed" [15m])) >= 5'
+      - uid: gym-priv-esc
+        title: Privilege Escalation Attempt
+        condition: A
+        for: 0m
+        annotations:
+          severity: critical
+          summary: Privilege escalation attempt was blocked.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              expr: 'sum(count_over_time({service="gym-management-web"} | json | alert_eventType="privilege_escalation_attempt" [15m])) >= 1'
+      - uid: gym-429-403-spike
+        title: Spike in HTTP 403/429 Security Events
+        condition: A
+        for: 2m
+        annotations:
+          severity: medium
+          summary: Abnormal rate-limit violations or authorization denials detected.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              expr: 'sum(count_over_time({service="gym-management-web"} | json | alert_eventType=~"rate_limit_exceeded|permission_denied|csrf_violation" [5m])) >= 10'
+      - uid: gym-redis-degraded
+        title: Rate-Limit Redis Backend Degraded
+        condition: A
+        for: 0m
+        annotations:
+          severity: high
+          summary: Redis rate-limit store failed; hybrid fail policy engaged.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              expr: 'sum(count_over_time({service="gym-management-web"} | json | alert_eventType="rate_limit_backend_degraded" [5m])) >= 1'

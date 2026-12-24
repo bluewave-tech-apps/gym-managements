@@ -22,9 +22,9 @@ export function getSupabaseBrowserClient(): SupabaseClient {
       clientEnv.VITE_SUPABASE_PUBLISHABLE_KEY,
       {
         auth: {
-          autoRefreshToken: true,
-          persistSession: true,
-          detectSessionInUrl: true,
+          autoRefreshToken: false,
+          persistSession: false,
+          detectSessionInUrl: false,
         },
       },
     );

@@ -306,4 +306,68 @@ BEGIN
   RAISE NOTICE 'PASS SEC-12: Lifecycle tick idempotent (zero duplicate notifications)';
 END $$;
 
+-- SEC-13: guard_app_users_self_update() blocks email/status tampering under authenticated role
+SET LOCAL ROLE authenticated;
+SET LOCAL "request.jwt.claims" = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.app_users
+    SET email = 'pwned@evil.local'
+    WHERE id = '10000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'SEC-13 FAIL: authenticated modified protected email column on app_users';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-13: app_users protected identity fields blocked under authenticated';
+  END;
+END $$;
+
+-- SEC-14: Direct role_permissions & roles mutation blocked for authenticated
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.roles (code, name, is_system, is_active)
+    VALUES ('evil_role_test', 'Evil', false, true);
+    RAISE EXCEPTION 'SEC-14a FAIL: authenticated inserted directly into roles';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-14a: Direct roles INSERT blocked for authenticated';
+  END;
+
+  BEGIN
+    DELETE FROM public.role_permissions WHERE true;
+    RAISE EXCEPTION 'SEC-14b FAIL: authenticated deleted directly from role_permissions';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-14b: Direct role_permissions DELETE blocked for authenticated';
+  END;
+END $$;
+
+-- SEC-15: token_hash columns inaccessible to authenticated
+DO $$
+BEGIN
+  BEGIN
+    PERFORM token_hash FROM public.user_invitations LIMIT 1;
+    RAISE EXCEPTION 'SEC-15a FAIL: authenticated read user_invitations.token_hash';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-15a: user_invitations.token_hash denied to authenticated';
+  END;
+
+  BEGIN
+    PERFORM token_hash FROM public.member_credentials LIMIT 1;
+    RAISE EXCEPTION 'SEC-15b FAIL: authenticated read member_credentials.token_hash';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-15b: member_credentials.token_hash denied to authenticated';
+  END;
+END $$;
+
+-- SEC-16: TRUNCATE blocked on immutable audit_logs even as owner/service_role
+RESET ROLE;
+DO $$
+BEGIN
+  BEGIN
+    TRUNCATE TABLE public.audit_logs CASCADE;
+    RAISE EXCEPTION 'SEC-16 FAIL: audit_logs TRUNCATE succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'PASS SEC-16: audit_logs TRUNCATE blocked by trigger';
+  END;
+END $$;
+
 ROLLBACK;

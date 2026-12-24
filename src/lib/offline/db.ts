@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { destroyOfflineCryptoKey } from "./crypto";
 import type {
   CachedBranchRecord,
   CachedCashShiftRecord,
@@ -288,8 +289,9 @@ export async function pruneReadOnlyCaches(): Promise<void> {
 }
 
 /**
- * Clears user-specific read caches and auth envelope on logout/account switch.
- * Optionally preserves pending outbox records (when user confirms logout while offline).
+ * Clears user-specific read caches, auth envelope, synced outbox records,
+ * conflict snapshots, and (unless preserving unsynced pending work on offline
+ * logout) all local attendance/payment queues and the Web Crypto AES-GCM key.
  */
 export async function clearUserCachesOnLogout(options: {
   userId?: string;
@@ -306,6 +308,8 @@ export async function clearUserCachesOnLogout(options: {
     | "cached_cash_shifts"
     | "cached_settings"
     | "sync_cursors"
+    | "sync_conflicts"
+    | "sync_meta"
   > = [
     "auth_envelope",
     "cached_members",
@@ -316,25 +320,57 @@ export async function clearUserCachesOnLogout(options: {
     "cached_cash_shifts",
     "cached_settings",
     "sync_cursors",
+    "sync_conflicts",
+    "sync_meta",
   ];
 
   const tx = db.transaction(storesToClear, "readwrite");
   await Promise.all([...storesToClear.map((s) => tx.objectStore(s).clear()), tx.done]);
 
+  const queueTx = db.transaction(["outbox", "local_attendance", "local_payment_intents"], "readwrite");
+  const outboxStore = queueTx.objectStore("outbox");
+  const attStore = queueTx.objectStore("local_attendance");
+  const payStore = queueTx.objectStore("local_payment_intents");
+
   if (!options.preservePendingOutbox) {
-    const outTx = db.transaction(["outbox", "sync_conflicts"], "readwrite");
-    if (options.userId) {
-      const outboxIdx = outTx.objectStore("outbox").index("by_user");
-      let cursor = await outboxIdx.openCursor(options.userId);
-      while (cursor) {
-        if (cursor.value.status === "SYNCED") {
-          await cursor.delete();
-        }
-        cursor = await cursor.continue();
-      }
-    } else {
-      await outTx.objectStore("sync_conflicts").clear();
-    }
-    await outTx.done;
+    // Full logout / clean sign-out: remove all local PII, QR tokens, and payment intents
+    await Promise.all([outboxStore.clear(), attStore.clear(), payStore.clear(), queueTx.done]);
+    await destroyOfflineCryptoKey();
+    return;
   }
+
+  // Preserving strictly unsynced pending ops — still purge SYNCED/REJECTED records containing PII
+  let outCursor = await outboxStore.openCursor();
+  while (outCursor) {
+    const status = outCursor.value.status;
+    const isTerminal = status === "SYNCED" || status === "REJECTED";
+    const isForeignUser = Boolean(options.userId && outCursor.value.userId !== options.userId);
+    if (isTerminal || isForeignUser) {
+      await outCursor.delete();
+    }
+    outCursor = await outCursor.continue();
+  }
+
+  let attCursor = await attStore.openCursor();
+  while (attCursor) {
+    const isSynced = attCursor.value.syncStatus === "SYNCED" || attCursor.value.syncStatus === "REJECTED";
+    const isForeignUser = Boolean(options.userId && attCursor.value.userId !== options.userId);
+    if (isSynced || isForeignUser) {
+      await attCursor.delete();
+    }
+    attCursor = await attCursor.continue();
+  }
+
+  let payCursor = await payStore.openCursor();
+  while (payCursor) {
+    const isTerminal =
+      payCursor.value.status === "VERIFIED" || payCursor.value.status === "REJECTED";
+    const isForeignUser = Boolean(options.userId && payCursor.value.userId !== options.userId);
+    if (isTerminal || isForeignUser) {
+      await payCursor.delete();
+    }
+    payCursor = await payCursor.continue();
+  }
+
+  await queueTx.done;
 }

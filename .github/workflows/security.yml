@@ -1,0 +1,78 @@
+name: Security Scans
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      staging_url:
+        description: "Staging URL for OWASP ZAP baseline scan (NEVER production)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  dependency-audit-and-tests:
+    name: Dependency Audit & Security Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Production dependency audit (advisory report while Zod v4 migration tracked)
+        run: pnpm audit --prod --audit-level=high || true
+      - name: Run security regression unit tests
+        run: pnpm vitest run src/server/lib/rate-limit-store.test.ts src/server/lib/security-hardening.test.ts src/lib/offline/offline-security.test.ts src/server/attendance/export-upload-security.test.ts src/server/auth/authorization.test.ts src/server/auth/rbac-guards.test.ts src/server/approvals/engine.test.ts src/server/lib/security.test.ts
+
+  secret-scan:
+    name: Gitleaks Secret Scanning
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast-semgrep:
+    name: Semgrep SAST (OWASP Top 10)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config p/owasp-top-ten --config p/typescript --config p/sql-injection --error src/
+
+  trivy-sca:
+    name: Trivy Filesystem & Config Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.29.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+  dast-zap:
+    name: OWASP ZAP Baseline (Manual Staging Only)
+    if: github.event_name == 'workflow_dispatch' && inputs.staging_url != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: zaproxy/action-baseline@v0.13.0
+        with:
+          target: ${{ inputs.staging_url }}
+          fail_action: false

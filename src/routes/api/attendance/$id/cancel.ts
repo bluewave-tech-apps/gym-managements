@@ -22,9 +22,10 @@ export const Route = createFileRoute("/api/attendance/$id/cancel")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          const attendanceId = z.string().uuid().parse(params.id);
           const body = bodySchema.parse(await parseJsonBody(request));
           const existing = await getPrisma().attendance_records.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: attendanceId, organization_id: orgId },
             select: { branch_id: true },
           });
           if (!existing) throw AppError.notFound("Attendance record");

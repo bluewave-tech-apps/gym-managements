@@ -25,10 +25,18 @@ export const Route = createFileRoute("/invitations/accept")({
 });
 
 function AcceptInvitationPage() {
-  const { token } = Route.useSearch();
+  const { token: urlToken } = Route.useSearch();
+  const [token] = React.useState(urlToken);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const preview = useQuery(invitationPreviewQueryOptions(token));
+
+  // Scrub invitation token from browser URL/history after capturing in memory
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("token=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   const [fullName, setFullName] = React.useState("");
   const [password, setPassword] = React.useState("");

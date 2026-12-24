@@ -1,0 +1,46 @@
+# TLS 1.3 Reverse Proxy Template (Caddy)
+# Replace app.example.com and api.example.com with your real production domains.
+# Bind TanStack Start (3205) and Kong (8005) strictly to 127.0.0.1 behind this proxy.
+
+app.example.com {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Cross-Origin-Opener-Policy "same-origin"
+    Cross-Origin-Resource-Policy "same-origin"
+    -Server
+  }
+
+  request_body {
+    max_size 60MB
+  }
+
+  reverse_proxy 127.0.0.1:3205 {
+    header_up X-Forwarded-Proto {scheme}
+    header_up X-Real-IP {remote_host}
+  }
+}
+
+api.example.com {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    -Server
+  }
+
+  # Block Studio dashboard on the public API domain
+  handle /pg/* {
+    respond "Forbidden" 403
+  }
+
+  reverse_proxy 127.0.0.1:8005 {
+    header_up X-Forwarded-Proto {scheme}
+    header_up X-Real-IP {remote_host}
+  }
+}

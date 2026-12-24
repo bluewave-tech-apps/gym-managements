@@ -69,18 +69,32 @@ export async function parseImportFile(
     return { headers, rows };
   }
 
+  // Validate ZIP magic bytes & guard against oversized/zip-bomb XLSX archives
+  if (bytes.byteLength < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+    throw new AppError(ErrorCodes.VALIDATION, "Invalid Excel (.xlsx) file signature.");
+  }
+  if (bytes.byteLength > 15 * 1024 * 1024) {
+    throw new AppError(ErrorCodes.VALIDATION, "Excel import file exceeds the 15 MB limit.");
+  }
+
   const workbook = new ExcelJS.Workbook();
   const ab = bytes.buffer.slice(
     bytes.byteOffset,
     bytes.byteOffset + bytes.byteLength,
   ) as ArrayBuffer;
   await workbook.xlsx.load(ab);
+  if (workbook.worksheets.length > 10) {
+    throw new AppError(ErrorCodes.VALIDATION, "Excel workbook contains too many sheets (max 10).");
+  }
   const sheet = workbook.worksheets[0];
   if (!sheet) {
     throw new AppError(
       ErrorCodes.VALIDATION,
       "The Excel workbook does not contain any sheets.",
     );
+  }
+  if (sheet.columnCount > 100) {
+    throw new AppError(ErrorCodes.VALIDATION, "Excel worksheet exceeds maximum column limit (100).");
   }
 
   const headers: string[] = [];

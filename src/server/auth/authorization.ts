@@ -301,14 +301,26 @@ export async function requireAuthenticatedSession(): Promise<SessionContext> {
   return session;
 }
 
-/** Server guard: require active user account (and completed MFA challenge if required). */
-export async function requireActiveSession(options?: { allowPendingMfa?: boolean }): Promise<SessionContext> {
+/** Server guard: require active user account (and completed MFA challenge/enrollment if required). */
+export async function requireActiveSession(options?: {
+  allowPendingMfa?: boolean;
+  allowPendingMfaEnrollment?: boolean;
+}): Promise<SessionContext> {
   const session = await requireAuthenticatedSession();
   if (session.accountStatus === "suspended" || session.accountStatus === "deactivated") {
     throw AppError.accountSuspended();
   }
   if (!options?.allowPendingMfa && session.mfaRequired) {
     throw AppError.mfaRequired();
+  }
+  if (
+    !options?.allowPendingMfa &&
+    !options?.allowPendingMfaEnrollment &&
+    session.mfaEnrollmentRequired
+  ) {
+    throw AppError.mfaRequired(
+      "Multi-factor authentication enrollment is required by your organization policy before continuing.",
+    );
   }
   return session;
 }

@@ -121,7 +121,11 @@ function assertSafeExtension(fileName: string): void {
   }
 }
 
-export function decodeBase64File(base64Payload: string): Uint8Array {
+export function decodeBase64File(base64Payload: string, maxBytes = 52_428_800): Uint8Array {
+  const maxEncodedChars = Math.ceil((maxBytes * 4) / 3) + 128;
+  if (base64Payload.length > maxEncodedChars + 256) {
+    throw new AppError(ErrorCodes.VALIDATION, "Encoded file payload exceeds maximum allowed size.");
+  }
   const stripped = base64Payload.includes(",")
     ? (base64Payload.split(",").pop() ?? "")
     : base64Payload;
@@ -129,12 +133,18 @@ export function decodeBase64File(base64Payload: string): Uint8Array {
   if (!cleaned) {
     throw new AppError(ErrorCodes.VALIDATION, "File content is empty.");
   }
+  if (cleaned.length > maxEncodedChars) {
+    throw new AppError(ErrorCodes.VALIDATION, "Encoded file payload exceeds maximum allowed size.");
+  }
   const buffer = Buffer.from(cleaned, "base64");
   if (buffer.byteLength === 0) {
     throw new AppError(
       ErrorCodes.VALIDATION,
       "Invalid base64 file content.",
     );
+  }
+  if (buffer.byteLength > maxBytes) {
+    throw new AppError(ErrorCodes.VALIDATION, "Decoded file exceeds maximum allowed size.");
   }
   return new Uint8Array(buffer);
 }

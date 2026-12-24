@@ -6,6 +6,7 @@ import { resolveActiveOrgId } from "@/server/auth/context";
 import { getRequestMeta } from "@/server/auth/cookies";
 import { getPrisma } from "@/server/db/client";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
+import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { isoDateToUtcDate, toIsoDateString } from "@/server/memberships/dates";
 import { assertCanAccessMember, hasAnyOrgPermission } from "@/server/members/scope";
 import {
@@ -31,6 +32,7 @@ export const listMemberDocumentTypesFn = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     const db = getPrisma();
     const rows = await db.member_document_types.findMany({
@@ -55,6 +57,7 @@ export const listMemberDocumentsFn = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await assertCanAccessMember(session, orgId, data.memberId);
 
@@ -98,6 +101,7 @@ export const uploadMemberDocumentFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => memberDocumentUploadSchema.parse(input))
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await assertCanAccessMember(session, orgId, data.memberId);
     if (
@@ -172,6 +176,7 @@ export const getMemberDocumentSignedUrlFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => memberDeleteSubEntitySchema.parse(input))
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await assertCanAccessMember(session, orgId, data.memberId);
     if (
@@ -222,6 +227,7 @@ export const updateMemberDocumentFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => memberDocumentUpdateSchema.parse(input))
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await assertCanAccessMember(session, orgId, data.memberId);
     if (
@@ -257,6 +263,7 @@ export const deleteMemberDocumentFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => memberDeleteSubEntitySchema.parse(input))
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await assertCanAccessMember(session, orgId, data.memberId);
     if (
@@ -298,6 +305,7 @@ export const uploadMemberAvatarFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => memberAvatarUploadSchema.parse(input))
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
+    await enforceRateLimitAsync(`doc_access:${session.userId}`, RATE_LIMITS.documentAccess);
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await assertCanAccessMember(session, orgId, data.memberId);
     const canUpload =

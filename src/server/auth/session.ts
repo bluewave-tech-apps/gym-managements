@@ -181,9 +181,11 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
       m.requireMfaForAllStaff &&
       (m.membershipType === "employee" || m.membershipType === "both"),
   );
-  // Only force challenge if the user has already enrolled a verified factor
-  // (enrollment nag is handled in UI/onboarding when un-enrolled).
-  const mfaRequired = hasVerifiedMfaFactor && (holdsPrivilegedRole || staffMfaRequired) && aal !== "aal2";
+  // Enforce mandatory MFA challenge for enrolled users AND mandatory enrollment
+  // when org policy demands MFA for privileged roles or all staff.
+  const policyRequiresMfa = holdsPrivilegedRole || staffMfaRequired;
+  const mfaRequired = hasVerifiedMfaFactor && policyRequiresMfa && aal !== "aal2";
+  const mfaEnrollmentRequired = !hasVerifiedMfaFactor && policyRequiresMfa;
 
   return {
     userId: verifiedUser.id,
@@ -199,6 +201,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
     aal,
     hasVerifiedMfaFactor,
     mfaRequired,
+    mfaEnrollmentRequired,
     memberships: mappedMemberships,
     activeOrganizationId: activeOrg?.organizationId ?? null,
   };

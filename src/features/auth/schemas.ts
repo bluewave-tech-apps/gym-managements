@@ -29,8 +29,8 @@ export const resetPasswordSchema = z
   .object({
     password: passwordSchema,
     confirmPassword: z.string(),
-    accessToken: z.string().min(1).optional(),
-    refreshToken: z.string().min(1).optional(),
+    accessToken: z.string().min(1).max(4096).optional(),
+    refreshToken: z.string().min(1).max(4096).optional(),
   })
   .strict()
   .refine((data) => data.password === data.confirmPassword, {
@@ -69,6 +69,7 @@ export const totpCodeSchema = z
 export const mfaUnenrollSchema = z
   .object({
     factorId: z.string().uuid("Invalid MFA factor ID."),
+    currentPassword: z.string().min(1, "Current password is required.").max(128),
   })
   .strict();
 

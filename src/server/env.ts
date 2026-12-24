@@ -12,6 +12,9 @@ const serverEnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+    SITE_URL: z.string().url().optional(),
+    ALLOWED_ORIGINS: z.string().optional(),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     AUTH_SECRET: z.string().default(""),
     AUTH_DEV_MODE: z
       .string()
@@ -22,10 +25,16 @@ const serverEnvSchema = z
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
     VITE_SUPABASE_URL: z.string().url().optional(),
     VITE_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
+    REDIS_URL: z.string().url().optional(),
+    RATE_LIMIT_FAIL_POLICY: z.enum(["hybrid", "closed", "open"]).default("hybrid"),
+    SECURITY_ALERT_WEBHOOK_URL: z.string().url().optional(),
+    SECURITY_ALERT_WEBHOOK_SECRET: z.string().optional(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     STORAGE_DRIVER: z.string().default("local"),
     STORAGE_BUCKET: z.string().default("gym-assets"),
     QR_SIGNING_SECRET: z.string().default(""),
     QR_SIGNING_KEY_VERSION: z.coerce.number().int().min(1).max(999).default(1),
+    QR_SIGNING_PREVIOUS_SECRETS: z.string().optional(),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   })
   .superRefine((val, ctx) => {
@@ -37,6 +46,13 @@ const serverEnvSchema = z
           message: "AUTH_DEV_MODE is strictly forbidden in production.",
         });
       }
+      if (!val.SITE_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["SITE_URL"],
+          message: "SITE_URL is required in production to prevent Host header injection.",
+        });
+      }
       if (val.AUTH_SECRET.length < 32) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -44,7 +60,7 @@ const serverEnvSchema = z
           message: "AUTH_SECRET must be at least 32 characters in production.",
         });
       }
-      if (val.QR_SIGNING_SECRET.length > 0 && val.QR_SIGNING_SECRET.length < 32) {
+      if (val.QR_SIGNING_SECRET.length < 32) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["QR_SIGNING_SECRET"],

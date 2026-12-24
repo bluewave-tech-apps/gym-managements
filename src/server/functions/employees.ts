@@ -158,23 +158,19 @@ export const createEmployeeFn = createServerFn({ method: "POST" })
         user_metadata: { full_name: data.fullName },
       });
       if (error || !created.user) {
-        const existingAppUser = await prisma.app_users.findFirst({
-          where: { email: data.email },
-          select: { id: true },
-        });
-        if (!existingAppUser) {
-          throw AppError.conflict("Unable to create auth account for this email.");
-        }
-        linkedUserId = existingAppUser.id;
-      } else {
-        linkedUserId = created.user.id;
-        // Send secure account setup link (recovery flow)
-        await admin.auth.admin.generateLink({
-          type: "recovery",
-          email: data.email,
-          options: { redirectTo: `${process.env.SITE_URL ?? "http://localhost:3205"}/reset-password` },
-        });
+        // Security: NEVER silently link an existing global app_users record across tenants
+        // and never reveal whether the email already exists in another organization.
+        throw AppError.conflict(
+          "Unable to create a new auth account for this email. Use Invitation onboarding instead.",
+        );
       }
+      linkedUserId = created.user.id;
+      const siteOrigin = process.env.SITE_URL?.trim() || "http://localhost:3205";
+      await admin.auth.admin.generateLink({
+        type: "recovery",
+        email: data.email,
+        options: { redirectTo: `${siteOrigin.replace(/\/$/, "")}/reset-password` },
+      });
     }
 
     // Flow A: Generate CSPRNG token & store SHA-256 hash only
@@ -650,6 +646,20 @@ export const reviewRegistrationRequestFn = createServerFn({ method: "POST" })
       });
       if (!req) throw AppError.notFound("Pending registration request");
 
+      // Prevent self-approval of an employee's own registration request
+      if (req.applicant_user_id === session.userId && !session.isPlatformSuperAdmin) {
+        await logSecurityEvent({
+          organizationId: orgId,
+          actorUserId: session.userId,
+          targetUserId: req.applicant_user_id,
+          eventType: "self_approval_attempt",
+          severity: "high",
+          metadata: { entityType: "employee_registration_request", requestId: req.id },
+          ...meta,
+        });
+        throw AppError.forbidden("You cannot review your own registration request.");
+      }
+
       if (data.decision === "reject") {
         await tx.employee_registration_requests.update({
           where: { id: req.id },
@@ -674,8 +684,16 @@ export const reviewRegistrationRequestFn = createServerFn({ method: "POST" })
         return { status: "rejected" };
       }
 
-      // Approve: create membership/employee/branches/roles strictly from manager choices
+      // Approve: verify requested branches belong to this organization
       const branchIds = Array.from(new Set([data.primaryBranchId!, ...data.additionalBranchIds]));
+      const validBranches = await tx.branches.findMany({
+        where: { organization_id: orgId, id: { in: branchIds } },
+        select: { id: true },
+      });
+      if (validBranches.length !== branchIds.length) {
+        throw AppError.validation("One or more selected branches do not belong to this organization.");
+      }
+
       const employee = await tx.employees.create({
         data: {
           organization_id: orgId,

@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import { getPrisma } from "@/server/db/client";
 import { branchDayStartUtc, todayInTimezone } from "@/server/memberships/dates";
+import { sanitizeSpreadsheetCell } from "@/server/members/import-export";
 
 function branchSqlFilter(branchFilter: string[] | null, alias = "ar"): Prisma.Sql {
   if (!branchFilter) return Prisma.empty;
@@ -329,16 +330,16 @@ export async function exportAttendanceData(
   });
 
   const flat = rows.map((r) => ({
-    Date: r.attendance_date.toISOString().slice(0, 10),
-    Branch: r.branches.name,
-    MemberCode: r.members.member_number,
-    MemberName: `${r.members.first_name} ${r.members.last_name}`.trim(),
-    Status: r.status,
-    EntryMethod: r.entry_method,
-    CheckInAt: r.check_in_at.toISOString(),
-    CheckOutAt: r.check_out_at?.toISOString() ?? "",
-    CheckOutMethod: r.check_out_method ?? "",
-    Device: r.access_devices?.name ?? r.device_id ?? "",
+    Date: sanitizeSpreadsheetCell(r.attendance_date.toISOString().slice(0, 10)),
+    Branch: sanitizeSpreadsheetCell(r.branches.name),
+    MemberCode: sanitizeSpreadsheetCell(r.members.member_number),
+    MemberName: sanitizeSpreadsheetCell(`${r.members.first_name} ${r.members.last_name}`.trim()),
+    Status: sanitizeSpreadsheetCell(r.status),
+    EntryMethod: sanitizeSpreadsheetCell(r.entry_method),
+    CheckInAt: sanitizeSpreadsheetCell(r.check_in_at.toISOString()),
+    CheckOutAt: sanitizeSpreadsheetCell(r.check_out_at?.toISOString() ?? ""),
+    CheckOutMethod: sanitizeSpreadsheetCell(r.check_out_method ?? ""),
+    Device: sanitizeSpreadsheetCell(r.access_devices?.name ?? r.device_id ?? ""),
   }));
 
   const stamp = new Date().toISOString().slice(0, 10);

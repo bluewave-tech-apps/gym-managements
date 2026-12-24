@@ -71,8 +71,15 @@ export const Route = createFileRoute("/_app")({
     ) {
       throw redirect({ to: "/mfa-challenge" });
     }
+    if (
+      session.mfaEnrollmentRequired &&
+      !location.pathname.startsWith("/account/mfa") &&
+      !location.pathname.startsWith("/mfa-challenge")
+    ) {
+      throw redirect({ to: "/account/mfa/" as "/mfa-challenge" });
+    }
 
-    if (!offlineMode) {
+    if (!offlineMode && !session.mfaEnrollmentRequired && !session.mfaRequired) {
       // Preload batched effective permissions, screens, and accessible branches once.
       const authCtx = await context.queryClient.ensureQueryData(authorizationQueryOptions(null));
       if (typeof window !== "undefined" && session.activeOrganizationId) {

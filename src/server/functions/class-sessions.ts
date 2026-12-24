@@ -1383,7 +1383,11 @@ export const exportSessionsCsvFn = createServerFn({ method: "POST" })
       take: 2000,
     });
 
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const sanitize = (v: unknown) => {
+      const s = String(v ?? "");
+      return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    };
+    const esc = (v: unknown) => `"${sanitize(v).replace(/"/g, '""')}"`;
     const header = ["Date", "Start (UTC)", "End (UTC)", "Timezone", "Branch", "Class", "Facility", "Trainers", "Capacity", "Booked", "Status", "Booking Availability"].join(",");
     const lines = rows.map((s) =>
       [

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
@@ -14,8 +15,9 @@ export const Route = createFileRoute("/api/members/$id/attendance")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          const memberId = z.string().uuid().parse(params.id);
           const member = await getPrisma().members.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: memberId, organization_id: orgId },
             select: { id: true, registration_branch_id: true },
           });
           if (!member) throw AppError.notFound("Member");

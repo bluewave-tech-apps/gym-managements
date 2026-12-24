@@ -32,6 +32,8 @@ export class AppError extends Error {
   readonly status: number;
   /** Field-level validation messages keyed by field name (safe to render). */
   readonly fieldErrors?: Record<string, string[]>;
+  /** Optional Retry-After value in seconds for HTTP 429 responses. */
+  readonly retryAfterSec?: number;
 
   constructor(
     code: ErrorCode,
@@ -39,6 +41,7 @@ export class AppError extends Error {
     options?: {
       status?: number;
       fieldErrors?: Record<string, string[]>;
+      retryAfterSec?: number;
       cause?: unknown;
     },
   ) {
@@ -47,6 +50,7 @@ export class AppError extends Error {
     this.code = code;
     this.status = options?.status ?? defaultStatusFor(code);
     this.fieldErrors = options?.fieldErrors;
+    this.retryAfterSec = options?.retryAfterSec;
   }
 
   static validation(message: string, fieldErrors?: Record<string, string[]>): AppError {
@@ -95,8 +99,11 @@ export class AppError extends Error {
     return new AppError(ErrorCodes.CONFLICT, message, { status: 409 });
   }
 
-  static rateLimited(message = "Too many requests. Please try again shortly."): AppError {
-    return new AppError(ErrorCodes.RATE_LIMITED, message, { status: 429 });
+  static rateLimited(
+    message = "Too many requests. Please try again shortly.",
+    retryAfterSec?: number,
+  ): AppError {
+    return new AppError(ErrorCodes.RATE_LIMITED, message, { status: 429, retryAfterSec });
   }
 
   static internal(message = "Something went wrong. Please try again."): AppError {

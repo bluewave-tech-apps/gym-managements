@@ -85,10 +85,25 @@ function ExerciseDetailPage() {
 
   const uploadMut = useMutation({
     mutationFn: async (file: File) => {
+      const allowedImages = ["image/jpeg", "image/png", "image/webp"];
+      const allowedVideos = ["video/mp4", "video/webm"];
+      const isImage = allowedImages.includes(file.type);
+      const isVideo = allowedVideos.includes(file.type);
+      if (!isImage && !isVideo) {
+        throw new Error("Unsupported file type. Upload JPG, PNG, WEBP, MP4, or WEBM only.");
+      }
+      const maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        throw new Error(
+          `File is too large. Maximum size is ${isVideo ? "50 MB" : "10 MB"}.`,
+        );
+      }
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
       let bin = "";
-      for (const b of bytes) bin += String.fromCharCode(b);
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
       const base64Content = btoa(bin);
       return uploadExerciseMediaFn({
         data: { exerciseId, fileName: file.name, mimeType: file.type, base64Content },
@@ -264,7 +279,7 @@ function ExerciseDetailPage() {
                     <a
                       href={ex.videoUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="text-primary text-sm underline"
                     >
                       Open demo video ({ex.videoUrl})

@@ -251,7 +251,9 @@ export const getMyNavigationFn = createServerFn({ method: "GET" }).handler(
 // Registries: Modules, Screens, Permissions
 // -----------------------------------------------------------------------------
 export const listModulesAndScreensFn = createServerFn({ method: "GET" }).handler(async () => {
-  await requireActiveSession();
+  const session = await requireActiveSession();
+  const orgId = resolveActiveOrgId(session);
+  await requirePermission(session, orgId, "roles.view");
   const prisma = getPrisma();
   const modules = await prisma.app_modules.findMany({
     where: { is_active: true },
@@ -262,7 +264,9 @@ export const listModulesAndScreensFn = createServerFn({ method: "GET" }).handler
 });
 
 export const listPermissionsFn = createServerFn({ method: "GET" }).handler(async () => {
-  await requireActiveSession();
+  const session = await requireActiveSession();
+  const orgId = resolveActiveOrgId(session);
+  await requirePermission(session, orgId, "permissions.view");
   const prisma = getPrisma();
   const perms = await prisma.permissions.findMany({
     where: { is_active: true },
@@ -484,6 +488,26 @@ export const assignUserRoleFn = createServerFn({ method: "POST" })
     const prisma = getPrisma();
     const meta = getRequestMeta();
 
+    const targetMembership = await prisma.organization_memberships.findFirst({
+      where: {
+        organization_id: orgId,
+        user_id: data.userId,
+        status: { in: ["active", "pending"] },
+      },
+      select: { id: true },
+    });
+    if (!targetMembership) {
+      throw AppError.notFound("Target user membership in this organization");
+    }
+    if (data.scopeType === "branch") {
+      if (!data.branchId) throw AppError.validation("Branch ID is required for branch-scoped roles.");
+      const branch = await prisma.branches.findFirst({
+        where: { id: data.branchId, organization_id: orgId },
+        select: { id: true },
+      });
+      if (!branch) throw AppError.notFound("Target branch in this organization");
+    }
+
     return prisma.$transaction(async (tx) => {
       const assignment = await tx.user_role_assignments.create({
         data: {
@@ -510,6 +534,19 @@ export const assignUserRoleFn = createServerFn({ method: "POST" })
         },
         { db: tx },
       );
+      await logAuditEvent(
+        {
+          organizationId: orgId,
+          branchId: data.branchId ?? null,
+          actorUserId: session.userId,
+          action: "rbac.role_assigned",
+          entityType: "user_role_assignment",
+          entityId: assignment.id,
+          ...meta,
+          changes: [{ fieldName: "roleCode", newValue: roleCode }],
+        },
+        tx,
+      );
       return { id: assignment.id };
     });
   });
@@ -526,8 +563,30 @@ export const revokeUserRoleFn = createServerFn({ method: "POST" })
     return prisma.$transaction(async (tx) => {
       const existing = await tx.user_role_assignments.findFirst({
         where: { id: data.assignmentId, organization_id: orgId, is_active: true },
+        include: { roles: { select: { code: true } } },
       });
       if (!existing) throw AppError.notFound("Active role assignment");
+
+      if (existing.roles.code === "org_owner" || existing.roles.code === "org_admin") {
+        const callerIsOrgOwner = session.memberships.some(
+          (m) =>
+            m.organizationId === orgId &&
+            m.membershipStatus === "active" &&
+            m.roles.some((r) => r.roleCode === "org_owner"),
+        );
+        if (!session.isPlatformSuperAdmin && !callerIsOrgOwner) {
+          await logSecurityEvent({
+            organizationId: orgId,
+            actorUserId: session.userId,
+            targetUserId: existing.user_id,
+            eventType: "privilege_escalation_attempt",
+            severity: "critical",
+            metadata: { action: "revoke_privileged_role", roleCode: existing.roles.code },
+            ...meta,
+          });
+          throw AppError.forbidden("Only an organization owner or platform super admin can revoke this role.");
+        }
+      }
 
       await tx.user_role_assignments.update({
         where: { id: existing.id },
@@ -540,10 +599,23 @@ export const revokeUserRoleFn = createServerFn({ method: "POST" })
           targetUserId: existing.user_id,
           eventType: "role_revoked",
           severity: "medium",
-          metadata: { assignmentId: existing.id, roleId: existing.role_id },
+          metadata: { assignmentId: existing.id, roleId: existing.role_id, roleCode: existing.roles.code },
           ...meta,
         },
         { db: tx },
+      );
+      await logAuditEvent(
+        {
+          organizationId: orgId,
+          branchId: existing.branch_id,
+          actorUserId: session.userId,
+          action: "rbac.role_revoked",
+          entityType: "user_role_assignment",
+          entityId: existing.id,
+          ...meta,
+          changes: [{ fieldName: "is_active", oldValue: true, newValue: false }],
+        },
+        tx,
       );
       return { ok: true };
     });
@@ -588,11 +660,44 @@ export const createPermissionOverrideFn = createServerFn({ method: "POST" })
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await requirePermission(session, orgId, "permissions.override");
+    const meta = getRequestMeta();
+
+    if (data.userId === session.userId && !session.isPlatformSuperAdmin) {
+      await logSecurityEvent({
+        organizationId: orgId,
+        actorUserId: session.userId,
+        targetUserId: data.userId,
+        eventType: "privilege_escalation_attempt",
+        severity: "critical",
+        metadata: { action: "self_permission_override", permissionId: data.permissionId },
+        ...meta,
+      });
+      throw AppError.forbidden("You cannot modify your own permission overrides.");
+    }
     if (data.effect === "grant") {
       await assertCanDelegatePermissions(session, orgId, [data.permissionId]);
     }
     const prisma = getPrisma();
-    const meta = getRequestMeta();
+
+    const targetMembership = await prisma.organization_memberships.findFirst({
+      where: {
+        organization_id: orgId,
+        user_id: data.userId,
+        status: { in: ["active", "pending"] },
+      },
+      select: { id: true },
+    });
+    if (!targetMembership) {
+      throw AppError.notFound("Target user membership in this organization");
+    }
+    if (data.scopeType === "branch") {
+      if (!data.branchId) throw AppError.validation("Branch ID is required for branch-scoped overrides.");
+      const branch = await prisma.branches.findFirst({
+        where: { id: data.branchId, organization_id: orgId },
+        select: { id: true },
+      });
+      if (!branch) throw AppError.notFound("Target branch in this organization");
+    }
 
     return prisma.$transaction(async (tx) => {
       const override = await tx.user_permission_overrides.create({
@@ -620,6 +725,19 @@ export const createPermissionOverrideFn = createServerFn({ method: "POST" })
           ...meta,
         },
         { db: tx },
+      );
+      await logAuditEvent(
+        {
+          organizationId: orgId,
+          branchId: data.branchId ?? null,
+          actorUserId: session.userId,
+          action: "rbac.override_created",
+          entityType: "user_permission_override",
+          entityId: override.id,
+          ...meta,
+          changes: [{ fieldName: "effect", newValue: data.effect }],
+        },
+        tx,
       );
       return { id: override.id };
     });

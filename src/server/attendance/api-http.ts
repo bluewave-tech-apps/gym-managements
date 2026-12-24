@@ -2,36 +2,69 @@ import { AppError } from "@/lib/errors";
 import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
+import { getConfiguredTrustProxyHops, resolveClientIpFromHeaders } from "@/server/lib/request-ip";
+import { createLogger } from "@/server/lib/logger";
+import { evaluateSecuritySignal } from "@/server/security/alert-evaluator";
 import { authenticateScannerDevice } from "./device-service";
 import type { ScanActorContext } from "./attendance-engine";
 import type { SessionContext } from "@/server/auth/types";
 
-export function jsonResponse(body: unknown, status = 200): Response {
+const apiLogger = createLogger("api-http");
+
+export function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...extraHeaders,
     },
   });
 }
 
 export function handleApiError(err: unknown): Response {
   if (err instanceof AppError) {
+    const extraHeaders =
+      err.status === 429 && err.retryAfterSec
+        ? { "Retry-After": String(err.retryAfterSec) }
+        : undefined;
     return jsonResponse(
       { success: false, error: { code: err.code, message: err.message } },
       err.status,
+      extraHeaders,
     );
   }
   if (err && typeof err === "object" && "name" in err && (err as { name: string }).name === "ZodError") {
+    const rawIssues = (err as { issues?: unknown }).issues;
+    const issues = Array.isArray(rawIssues)
+      ? (rawIssues as Array<{ path?: Array<string | number>; message?: string }>).map(
+          (i) => ({
+            path: Array.isArray(i.path) ? i.path.join(".") : "",
+            message: i.message ?? "Invalid value",
+          }),
+        )
+      : undefined;
     return jsonResponse(
       {
         success: false,
-        error: { code: "VALIDATION_ERROR", message: "Invalid request payload.", details: (err as { issues?: unknown }).issues },
+        error: { code: "VALIDATION_ERROR", message: "Invalid request payload.", details: issues },
       },
       400,
     );
   }
+  apiLogger.error("Unhandled API error", {
+    error: err instanceof Error ? err.message : String(err),
+    stack: err instanceof Error ? err.stack : undefined,
+  });
+  evaluateSecuritySignal({
+    eventType: "critical_app_error",
+    severity: "critical",
+    metadata: { source: "api_route" },
+  });
   return jsonResponse(
     { success: false, error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred." } },
     500,
@@ -40,7 +73,7 @@ export function handleApiError(err: unknown): Response {
 
 export function extractRequestMeta(request: Request) {
   return {
-    ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+    ipAddress: resolveClientIpFromHeaders(request.headers, getConfiguredTrustProxyHops()),
     userAgent: request.headers.get("user-agent"),
     requestId: request.headers.get("x-request-id"),
   };

@@ -31,8 +31,9 @@ export const Route = createFileRoute("/api/members/$id/qr-credentials")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          const memberId = z.string().uuid().parse(params.id);
           const member = await getPrisma().members.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: memberId, organization_id: orgId },
             select: { id: true, registration_branch_id: true },
           });
           if (!member) throw AppError.notFound("Member");
@@ -53,9 +54,10 @@ export const Route = createFileRoute("/api/members/$id/qr-credentials")({
           const session = await requireActiveSession();
           enforceRateLimit(`qr_issue:${session.userId}`, RATE_LIMITS.qrIssue);
           const orgId = resolveActiveOrgId(session, undefined);
+          const memberId = z.string().uuid().parse(params.id);
           const body = postBodySchema.parse(await parseJsonBody(request));
           const member = await getPrisma().members.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: memberId, organization_id: orgId },
             select: { id: true, registration_branch_id: true },
           });
           if (!member) throw AppError.notFound("Member");

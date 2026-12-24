@@ -1,10 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getPrisma } from "@/server/db/client";
+import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { handleApiError, jsonResponse } from "@/server/attendance/api-http";
 import { resolveAttendanceBranchFilter } from "@/server/attendance/permissions";
 import { toIsoDateString } from "@/server/memberships/dates";
+
+const attendanceQuerySchema = z.object({
+  branch_id: z.string().uuid().optional(),
+  member_id: z.string().uuid().optional(),
+  status: z.enum(["checked_in", "checked_out", "auto_closed", "cancelled"]).optional(),
+  date_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page_size: z.coerce.number().int().min(1).max(100).default(25),
+});
 
 export const Route = createFileRoute("/api/attendance/")({
   server: {
@@ -13,14 +25,18 @@ export const Route = createFileRoute("/api/attendance/")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          await enforceRateLimitAsync(`att_list:${session.userId}`, RATE_LIMITS.generalApi);
           const url = new URL(request.url);
-          const branchId = url.searchParams.get("branch_id");
-          const memberId = url.searchParams.get("member_id");
-          const status = url.searchParams.get("status");
-          const dateFrom = url.searchParams.get("date_from");
-          const dateTo = url.searchParams.get("date_to");
-          const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
-          const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("page_size") ?? 25) || 25));
+          const query = attendanceQuerySchema.parse({
+            branch_id: url.searchParams.get("branch_id") ?? undefined,
+            member_id: url.searchParams.get("member_id") ?? undefined,
+            status: url.searchParams.get("status") ?? undefined,
+            date_from: url.searchParams.get("date_from") ?? undefined,
+            date_to: url.searchParams.get("date_to") ?? undefined,
+            page: url.searchParams.get("page") ?? 1,
+            page_size: url.searchParams.get("page_size") ?? 25,
+          });
+          const { branch_id: branchId, member_id: memberId, status, date_from: dateFrom, date_to: dateTo, page, page_size: pageSize } = query;
 
           const branchFilter = await resolveAttendanceBranchFilter(session, orgId, branchId);
           const prisma = getPrisma();

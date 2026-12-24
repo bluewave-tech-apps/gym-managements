@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { accessDeviceUpdateSchema } from "@/features/access/schemas";
 import { AppError } from "@/lib/errors";
 import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getPrisma } from "@/server/db/client";
+import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import {
   extractRequestMeta,
   handleApiError,
@@ -20,8 +22,10 @@ export const Route = createFileRoute("/api/attendance/devices/$id")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          await enforceRateLimitAsync(`device_manage:${session.userId}`, RATE_LIMITS.deviceManage);
+          const deviceId = z.string().uuid().parse(params.id);
           const existing = await getPrisma().access_devices.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: deviceId, organization_id: orgId },
             select: { branch_id: true },
           });
           if (!existing) throw AppError.notFound("Scanner device");

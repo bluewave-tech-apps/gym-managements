@@ -1,0 +1,35 @@
+# Optional Observability Stack (Loki + Grafana + Alloy)
+# Enable with: docker compose -f infra/security/docker-compose.observability.yml up -d
+# Never commit real admin passwords — supply GRAFANA_ADMIN_PASSWORD via environment.
+
+services:
+  loki:
+    image: grafana/loki:3.3.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki-data:/loki
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_COOKIE_SECURE: "true"
+      GF_COOKIE_SAMESITE: "lax"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./alert-rules.yml:/etc/grafana/provisioning/alerting/alert-rules.yml:ro
+    depends_on:
+      - loki
+
+volumes:
+  loki-data:
+  grafana-data:

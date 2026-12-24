@@ -18,6 +18,7 @@ const staffSession: SessionContext = {
   aal: "aal1",
   hasVerifiedMfaFactor: false,
   mfaRequired: false,
+  mfaEnrollmentRequired: false,
   memberships: [],
   activeOrganizationId: "00000000-0000-0000-0000-000000000010",
 };

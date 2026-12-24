@@ -28,20 +28,45 @@ export interface DynamicQrPayload {
   exp: number;
 }
 
-function getSigningSecret(): { secret: string; keyVersion: number } {
+function getSigningKeyring(): { currentVersion: number; keys: Map<number, string> } {
   const env = getServerEnv();
+  const keys = new Map<number, string>();
   const raw = env.QR_SIGNING_SECRET || (env.NODE_ENV !== "production" ? env.AUTH_SECRET : "");
-  if (!raw || (env.NODE_ENV === "production" && raw.length < 32)) {
-    // Allow deterministic ephemeral dev fallback only in test/development when unconfigured
-    if (env.NODE_ENV !== "production") {
-      return {
-        secret: raw || "dev-only-insecure-qr-signing-secret-change-in-env-32bytes",
-        keyVersion: env.QR_SIGNING_KEY_VERSION,
-      };
+
+  if (env.NODE_ENV === "production") {
+    if (!raw || raw.length < 32) {
+      throw new Error("QR_SIGNING_SECRET (>= 32 chars) must be configured in production.");
     }
-    throw new Error("QR_SIGNING_SECRET (>= 32 chars) must be configured in production.");
+    keys.set(env.QR_SIGNING_KEY_VERSION, raw);
+  } else {
+    keys.set(
+      env.QR_SIGNING_KEY_VERSION,
+      raw || "dev-only-insecure-qr-signing-secret-change-in-env-32bytes",
+    );
   }
-  return { secret: raw, keyVersion: env.QR_SIGNING_KEY_VERSION };
+
+  // Optional previous secrets for zero-downtime rotation: "1:secretA,2:secretB"
+  const prevRaw = env.QR_SIGNING_PREVIOUS_SECRETS?.trim();
+  if (prevRaw) {
+    for (const pair of prevRaw.split(",")) {
+      const sep = pair.indexOf(":");
+      if (sep <= 0) continue;
+      const ver = Number.parseInt(pair.slice(0, sep).trim(), 10);
+      const sec = pair.slice(sep + 1).trim();
+      if (Number.isInteger(ver) && ver > 0 && sec.length >= 32 && !keys.has(ver)) {
+        keys.set(ver, sec);
+      }
+    }
+  }
+
+  return { currentVersion: env.QR_SIGNING_KEY_VERSION, keys };
+}
+
+function getSigningSecret(): { secret: string; keyVersion: number } {
+  const { currentVersion, keys } = getSigningKeyring();
+  const secret = keys.get(currentVersion);
+  if (!secret) throw new Error("QR_SIGNING_SECRET is missing for current key version.");
+  return { secret, keyVersion: currentVersion };
 }
 
 function computeSignature(encodedPayload: string, secret: string): Buffer {
@@ -113,18 +138,7 @@ export function verifyDynamicQrToken(rawToken: string, now: Date = new Date()): 
     return { valid: false, reason: "invalid_format" };
   }
 
-  const { secret } = getSigningSecret();
-  const expected = computeSignature(encodedPayload, secret);
-  let supplied: Buffer;
-  try {
-    supplied = Buffer.from(encodedSig, "base64url");
-  } catch {
-    return { valid: false, reason: "bad_signature" };
-  }
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-    return { valid: false, reason: "bad_signature" };
-  }
-
+  const { keys } = getSigningKeyring();
   let parsed: unknown;
   try {
     parsed = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
@@ -148,6 +162,21 @@ export function verifyDynamicQrToken(rawToken: string, now: Date = new Date()): 
     p.jti.length < 16
   ) {
     return { valid: false, reason: "invalid_format" };
+  }
+
+  const secret = keys.get(p.v);
+  if (!secret) {
+    return { valid: false, reason: "bad_signature" };
+  }
+  const expected = computeSignature(encodedPayload, secret);
+  let supplied: Buffer;
+  try {
+    supplied = Buffer.from(encodedSig, "base64url");
+  } catch {
+    return { valid: false, reason: "bad_signature" };
+  }
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    return { valid: false, reason: "bad_signature" };
   }
 
   const nowSec = Math.floor(now.getTime() / 1000);

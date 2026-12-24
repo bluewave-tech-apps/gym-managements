@@ -29,8 +29,9 @@ export const Route = createFileRoute("/api/attendance/$id")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          const attendanceId = z.string().uuid().parse(params.id);
           const row = await getPrisma().attendance_records.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: attendanceId, organization_id: orgId },
             include: {
               branches: { select: { name: true, timezone: true } },
               members: { select: { member_number: true, first_name: true, last_name: true } },
@@ -76,9 +77,10 @@ export const Route = createFileRoute("/api/attendance/$id")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          const attendanceId = z.string().uuid().parse(params.id);
           const body = patchBodySchema.parse(await parseJsonBody(request));
           const existing = await getPrisma().attendance_records.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: attendanceId, organization_id: orgId },
             select: { branch_id: true },
           });
           if (!existing) throw AppError.notFound("Attendance record");

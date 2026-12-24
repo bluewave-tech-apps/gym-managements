@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@/server/db/generated/prisma/client";
 import { getPrisma } from "@/server/db/client";
 import { createLogger, redactSensitiveValue } from "@/server/lib/logger";
+import { evaluateSecuritySignal } from "@/server/security/alert-evaluator";
 
 const logger = createLogger("audit");
 
@@ -76,7 +77,12 @@ export type SecurityEventType =
   | "training_program_assigned"
   | "training_program_primary_trainer_changed"
   | "training_workout_corrected"
-  | "training_cross_org_denied";
+  | "training_cross_org_denied"
+  | "account_lockout"
+  | "rate_limit_exceeded"
+  | "rate_limit_backend_degraded"
+  | "csrf_violation"
+  | "critical_app_error";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 
@@ -180,6 +186,15 @@ export async function logSecurityEvent(
         ip_address: input.ipAddress ?? null,
         user_agent: input.userAgent?.slice(0, 500) ?? null,
       },
+    });
+    evaluateSecuritySignal({
+      eventType: input.eventType,
+      severity: input.severity ?? "info",
+      organizationId: input.organizationId ?? null,
+      branchId: input.branchId ?? null,
+      actorUserId: input.actorUserId ?? input.targetUserId ?? null,
+      requestId: input.requestId ?? null,
+      metadata: input.metadata,
     });
   } catch (err) {
     logger.error("Failed to record security event", {

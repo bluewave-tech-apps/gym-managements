@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getPrisma } from "@/server/db/client";
+import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import {
   extractRequestMeta,
   handleApiError,
@@ -22,8 +23,10 @@ export const Route = createFileRoute("/api/qr-credentials/$id/revoke")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          await enforceRateLimitAsync(`qr_revoke:${session.userId}`, RATE_LIMITS.credentialRevoke);
+          const credentialId = z.string().uuid().parse(params.id);
           const existing = await getPrisma().member_credentials.findFirst({
-            where: { id: params.id, organization_id: orgId },
+            where: { id: credentialId, organization_id: orgId },
             include: { members: { select: { registration_branch_id: true } } },
           });
           if (!existing) throw AppError.notFound("QR credential");

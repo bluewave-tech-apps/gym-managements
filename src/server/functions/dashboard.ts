@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getPrisma } from "@/server/db/client";
 import { checkUserPermission, requireActiveSession } from "@/server/auth/authorization";
+import { resolveActiveOrgId } from "@/server/auth/context";
 import { addDays, isoDateToUtcDate, todayInTimezone } from "@/server/memberships/dates";
 
 export interface DashboardStat {
@@ -22,14 +23,14 @@ const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
   async (): Promise<DashboardSummary> => {
     const session = await requireActiveSession();
-    const orgId = session.activeOrganizationId;
+    const orgId = session.activeOrganizationId ? resolveActiveOrgId(session) : null;
 
     if (!orgId) {
       return { stats: [], weeklyCheckIns: [], recentActivity: [] };
     }
 
     const prisma = getPrisma();
-    const [canViewMembers, canViewAttendance, canViewPayments, canViewSubs] = await Promise.all([
+    const [canViewMembers, canViewAttendance, canViewPayments, canViewSubs, canViewAudit] = await Promise.all([
       session.isPlatformAdmin ||
         checkUserPermission(session.userId, orgId, "members.view", null).then((r) => r.allowed),
       session.isPlatformAdmin ||
@@ -38,6 +39,8 @@ export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
         checkUserPermission(session.userId, orgId, "payments.view", null).then((r) => r.allowed),
       session.isPlatformAdmin ||
         checkUserPermission(session.userId, orgId, "subscriptions.view", null).then((r) => r.allowed),
+      session.isPlatformAdmin ||
+        checkUserPermission(session.userId, orgId, "audit.view", null).then((r) => r.allowed),
     ]);
 
     const today = todayInTimezone("UTC");
@@ -86,11 +89,13 @@ export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
             select: { check_in_at: true },
           })
         : Promise.resolve([]),
-      prisma.audit_logs.findMany({
-        where: { organization_id: orgId },
-        orderBy: { created_at: "desc" },
-        take: 6,
-      }),
+      canViewAudit
+        ? prisma.audit_logs.findMany({
+            where: { organization_id: orgId },
+            orderBy: { created_at: "desc" },
+            take: 6,
+          })
+        : Promise.resolve([]),
     ]);
 
     const stats: DashboardStat[] = [];

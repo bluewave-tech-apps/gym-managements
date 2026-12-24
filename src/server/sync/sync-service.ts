@@ -12,7 +12,10 @@ import {
 } from "@/server/attendance/qr-credential-service";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { evaluateDuplicates } from "@/server/members/duplicates";
-import { redactSensitiveValue } from "@/server/lib/logger";
+import { maskEmail, maskPhone } from "@/server/members/masking";
+import { createLogger, redactSensitiveValue } from "@/server/lib/logger";
+
+const syncLogger = createLogger("sync-service");
 import {
   offlineAttendanceEventSchema,
   offlineMemberCreateSchema,
@@ -88,6 +91,24 @@ export async function registerSyncDevice(params: {
   const prisma = getPrisma();
   const data = registerDeviceSchema.parse(params.input);
 
+  // Verify requested branch belongs to this organization and caller has branch access
+  if (data.branchId) {
+    const branch = await prisma.branches.findFirst({
+      where: { id: data.branchId, organization_id: params.organizationId },
+      select: { id: true },
+    });
+    if (!branch) {
+      throw AppError.validation("Selected branch does not belong to this organization.");
+    }
+    const allowedInBranch =
+      params.session.isPlatformAdmin ||
+      (await assertPerm(params.session, params.organizationId, "attendance.scan", data.branchId)) ||
+      (await assertPerm(params.session, params.organizationId, "members.view", data.branchId));
+    if (!allowedInBranch) {
+      throw AppError.forbidden("You do not have access to register a sync device for this branch.");
+    }
+  }
+
   const rows = await prisma.$queryRaw<Array<{ id: string; is_revoked: boolean }>>(Prisma.sql`
     INSERT INTO public.sync_devices (
       organization_id, branch_id, user_id, device_fingerprint, device_label,
@@ -144,42 +165,67 @@ export async function processSyncPushBatch(params: {
     const branchId = op.branchId ?? null;
     const payloadHash = hashPayload(op.payload);
 
-    // 1. Check revoked device if supplied
-    if (op.deviceId) {
-      const devRows = await prisma.$queryRaw<Array<{ is_revoked: boolean; user_id: string }>>(Prisma.sql`
-        SELECT is_revoked, user_id
-        FROM public.sync_devices
-        WHERE organization_id = ${params.organizationId}::uuid
-          AND id = ${op.deviceId}::uuid
-        LIMIT 1
-      `);
-      const dev = devRows[0];
-      if (dev && (dev.is_revoked || dev.user_id !== params.session.userId)) {
-        await logSecurityEvent({
-          organizationId: params.organizationId,
-          actorUserId: params.session.userId,
-          eventType: "unauthorized_device_attempt",
-          severity: "high",
-          metadata: { deviceId: op.deviceId, clientOpId: op.id },
-        });
-        results.push({
-          clientOpId: op.id,
-          idempotencyKey: op.idempotencyKey,
-          status: "REJECTED",
-          serverTimestamp,
-          resultEntityId: null,
-          errorCode: "FORBIDDEN",
-          errorMessage: "Device is revoked or belongs to another user.",
-          replayed: false,
-        });
-        continue;
-      }
+    // 1. Require a registered, non-revoked device owned by (organizationId, session.userId)
+    if (!op.deviceId) {
+      await logSecurityEvent({
+        organizationId: params.organizationId,
+        actorUserId: params.session.userId,
+        eventType: "unauthorized_device_attempt",
+        severity: "medium",
+        metadata: { reason: "missing_device_id", clientOpId: op.id },
+      });
+      results.push({
+        clientOpId: op.id,
+        idempotencyKey: op.idempotencyKey,
+        status: "REJECTED",
+        serverTimestamp,
+        resultEntityId: null,
+        errorCode: "FORBIDDEN",
+        errorMessage: "A registered sync device ID is required for offline push operations.",
+        replayed: false,
+      });
+      continue;
     }
 
-    // 2. Server-side idempotency replay check
+    const devRows = await prisma.$queryRaw<Array<{ is_revoked: boolean; user_id: string }>>(Prisma.sql`
+      SELECT is_revoked, user_id
+      FROM public.sync_devices
+      WHERE organization_id = ${params.organizationId}::uuid
+        AND id = ${op.deviceId}::uuid
+      LIMIT 1
+    `);
+    const dev = devRows[0];
+    if (!dev || dev.is_revoked || dev.user_id !== params.session.userId) {
+      await logSecurityEvent({
+        organizationId: params.organizationId,
+        actorUserId: params.session.userId,
+        eventType: "unauthorized_device_attempt",
+        severity: "high",
+        metadata: {
+          deviceId: op.deviceId,
+          reason: !dev ? "unknown_device" : dev.is_revoked ? "revoked_device" : "foreign_device",
+          clientOpId: op.id,
+        },
+      });
+      results.push({
+        clientOpId: op.id,
+        idempotencyKey: op.idempotencyKey,
+        status: "REJECTED",
+        serverTimestamp,
+        resultEntityId: null,
+        errorCode: "FORBIDDEN",
+        errorMessage: "Device is unknown, revoked, or belongs to another user.",
+        replayed: false,
+      });
+      continue;
+    }
+
+    // 2. Server-side idempotency replay check (must match caller AND payload hash)
     const existingRows = await prisma.$queryRaw<
       Array<{
         id: string;
+        user_id: string;
+        payload_hash: string;
         status: SyncPushItemResult["status"];
         result_entity_id: string | null;
         error_code: string | null;
@@ -187,7 +233,7 @@ export async function processSyncPushBatch(params: {
         server_processed_at: Date | null;
       }>
     >(Prisma.sql`
-      SELECT id, status, result_entity_id, error_code, error_message, server_processed_at
+      SELECT id, user_id, payload_hash, status, result_entity_id, error_code, error_message, server_processed_at
       FROM public.sync_operations
       WHERE organization_id = ${params.organizationId}::uuid
         AND idempotency_key = ${op.idempotencyKey}
@@ -196,6 +242,32 @@ export async function processSyncPushBatch(params: {
 
     const existing = existingRows[0];
     if (existing) {
+      if (existing.user_id !== params.session.userId || existing.payload_hash !== payloadHash) {
+        await logSecurityEvent({
+          organizationId: params.organizationId,
+          actorUserId: params.session.userId,
+          eventType: "suspicious_auth",
+          severity: "high",
+          metadata: {
+            reason:
+              existing.user_id !== params.session.userId
+                ? "idempotency_key_cross_user_collision"
+                : "idempotency_key_payload_mismatch",
+            clientOpId: op.id,
+          },
+        });
+        results.push({
+          clientOpId: op.id,
+          idempotencyKey: op.idempotencyKey,
+          status: "REJECTED",
+          serverTimestamp,
+          resultEntityId: null,
+          errorCode: "CONFLICT",
+          errorMessage: "Idempotency key has already been used with a different caller or payload.",
+          replayed: false,
+        });
+        continue;
+      }
       results.push({
         clientOpId: op.id,
         idempotencyKey: op.idempotencyKey,
@@ -459,20 +531,15 @@ export async function processSyncPushBatch(params: {
 
       // ---- MEMBER UPDATE (3-way field-level conflict check) ----
       if (op.entityType === "member" && op.operationType === "UPDATE") {
-        const allowed = await assertPerm(params.session, params.organizationId, "members.update", branchId);
-        if (!allowed) {
-          await finalize({
-            status: "REJECTED",
-            errorCode: "FORBIDDEN",
-            errorMessage: "Permission members.update is required.",
-          });
-          continue;
-        }
         const memberPatch = offlineMemberUpdateSchema.parse(op.payload);
+        // Fetch member FIRST so authorization is strictly checked against the member's actual branch(es),
+        // never a spoofed client-supplied op.branchId.
         const existingMember = await prisma.members.findFirst({
           where: { organization_id: params.organizationId, id: op.entityId, archived_at: null },
           select: {
             id: true,
+            registration_branch_id: true,
+            preferred_branch_id: true,
             first_name: true,
             last_name: true,
             primary_phone: true,
@@ -490,6 +557,43 @@ export async function processSyncPushBatch(params: {
             status: "REJECTED",
             errorCode: "MEMBER_NOT_FOUND",
             errorMessage: "Member record not found in this organization.",
+          });
+          continue;
+        }
+        const memberBranches = Array.from(
+          new Set(
+            [existingMember.registration_branch_id, existingMember.preferred_branch_id].filter(
+              (b): b is string => Boolean(b),
+            ),
+          ),
+        );
+        const allowedOrg = await assertPerm(params.session, params.organizationId, "members.update", null);
+        let allowedBranch = allowedOrg;
+        if (!allowedBranch) {
+          for (const mb of memberBranches) {
+            if (await assertPerm(params.session, params.organizationId, "members.update", mb)) {
+              allowedBranch = true;
+              break;
+            }
+          }
+        }
+        if (!allowedBranch) {
+          await logSecurityEvent({
+            organizationId: params.organizationId,
+            branchId: existingMember.registration_branch_id,
+            actorUserId: params.session.userId,
+            eventType: "unauthorized_access",
+            severity: "high",
+            metadata: {
+              action: "offline_member_update_cross_branch",
+              memberId: existingMember.id,
+              claimedBranchId: branchId,
+            },
+          });
+          await finalize({
+            status: "REJECTED",
+            errorCode: "FORBIDDEN",
+            errorMessage: "You do not have permission to update this member's branch record.",
           });
           continue;
         }
@@ -731,15 +835,31 @@ export async function processSyncPushBatch(params: {
         errorMessage: `Unsupported operation: ${op.entityType}:${op.operationType}`,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to process operation.";
-      const isValidation =
-        err instanceof AppError
-          ? err.status >= 400 && err.status < 500
-          : err && typeof err === "object" && "name" in err && (err as { name: string }).name === "ZodError";
+      const isAppError = err instanceof AppError;
+      const isZodError =
+        Boolean(err && typeof err === "object" && "name" in err && (err as { name: string }).name === "ZodError");
+      const isValidation = isAppError ? err.status >= 400 && err.status < 500 : isZodError;
+
+      // Never persist/return raw Prisma or internal exception messages to clients
+      let safeMessage = "Failed to process operation.";
+      if (isAppError) {
+        safeMessage = err.message;
+      } else if (isZodError) {
+        safeMessage = "Invalid operation payload.";
+      } else {
+        syncLogger.error("Unexpected sync push operation error", {
+          organizationId: params.organizationId,
+          userId: params.session.userId,
+          entityType: op.entityType,
+          operationType: op.operationType,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+
       await finalize({
         status: isValidation ? "REJECTED" : "FAILED",
         errorCode: isValidation ? "VALIDATION_ERROR" : "SERVER_ERROR",
-        errorMessage: message,
+        errorMessage: safeMessage,
       });
     }
   }
@@ -767,6 +887,12 @@ export async function pullIncrementalChanges(params: {
     params.session,
     params.organizationId,
     "members.view",
+    params.branchId,
+  );
+  const canViewSensitiveMember = await assertPerm(
+    params.session,
+    params.organizationId,
+    "members.view_sensitive",
     params.branchId,
   );
   const canViewPlans = await assertPerm(
@@ -917,8 +1043,8 @@ export async function pullIncrementalChanges(params: {
         branchId: m.registration_branch_id,
         memberNumber: m.member_number,
         fullName: `${m.first_name} ${m.last_name}`.trim(),
-        phone: m.primary_phone,
-        email: m.email,
+        phone: canViewSensitiveMember ? m.primary_phone : maskPhone(m.primary_phone),
+        email: canViewSensitiveMember ? m.email : maskEmail(m.email),
         status: m.status,
         activeSubscriptionStatus: sub?.status ?? null,
         activeSubscriptionEndDate: sub ? sub.end_date.toISOString().slice(0, 10) : null,

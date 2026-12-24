@@ -40,6 +40,7 @@ export interface SessionContext {
   aal: AssuranceLevel;
   hasVerifiedMfaFactor: boolean;
   mfaRequired: boolean;
+  mfaEnrollmentRequired: boolean;
   memberships: SessionMembership[];
   activeOrganizationId: string | null;
 }

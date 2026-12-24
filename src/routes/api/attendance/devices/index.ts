@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { accessDeviceCreateSchema } from "@/features/access/schemas";
 import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
+import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import {
   extractRequestMeta,
   handleApiError,
@@ -22,11 +24,14 @@ export const Route = createFileRoute("/api/attendance/devices/")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          await enforceRateLimitAsync(`device_list:${session.userId}`, RATE_LIMITS.generalApi);
           const url = new URL(request.url);
+          const rawBranch = url.searchParams.get("branch_id");
+          const branchId = rawBranch ? z.string().uuid().parse(rawBranch) : null;
           const branchFilter = await resolveAttendanceBranchFilter(
             session,
             orgId,
-            url.searchParams.get("branch_id"),
+            branchId,
             ATTENDANCE_PERM_GROUPS.manageDevices,
             [...ATTENDANCE_PERM_GROUPS.manageDevices, ...ATTENDANCE_PERM_GROUPS.scanQr],
           );
@@ -40,6 +45,7 @@ export const Route = createFileRoute("/api/attendance/devices/")({
         try {
           const session = await requireActiveSession();
           const orgId = resolveActiveOrgId(session, undefined);
+          await enforceRateLimitAsync(`device_manage:${session.userId}`, RATE_LIMITS.deviceManage);
           const data = accessDeviceCreateSchema.parse(await parseJsonBody(request));
           await requireAnyAttendancePermission(
             session,

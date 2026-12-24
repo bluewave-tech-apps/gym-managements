@@ -6,6 +6,8 @@ import { getSupabaseAdmin } from "@/server/supabase/admin";
 import { createSupabaseAuthClient } from "@/server/supabase/auth-client";
 import {
   clearAuthCookies,
+  decodeJwtAal,
+  decodeJwtAmr,
   getAuthTokens,
   getRequestMeta,
   setActiveOrgCookie,
@@ -13,10 +15,11 @@ import {
 } from "@/server/auth/cookies";
 import { getCurrentSession } from "@/server/auth/session";
 import { requireActiveSession, requireAuthenticatedSession } from "@/server/auth/authorization";
-import type { SessionContext } from "@/server/auth/types";
+import { PRIVILEGED_ROLE_CODES, type SessionContext } from "@/server/auth/types";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
-import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
+import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import {
+  getTrustedSiteOrigin,
   hashInvitationToken,
   sanitizeReturnTo,
   validatePasswordStrength,
@@ -35,13 +38,9 @@ import {
   switchActiveOrgSchema,
   totpCodeSchema,
 } from "@/features/auth/schemas";
-import { getRequestHeader } from "@tanstack/react-start/server";
 
 function getSiteOrigin(): string {
-  const host = getRequestHeader("host");
-  const proto = getRequestHeader("x-forwarded-proto") ?? (process.env.NODE_ENV === "production" ? "https" : "http");
-  if (host) return `${proto}://${host}`;
-  return process.env.SITE_URL ?? "http://localhost:3205";
+  return getTrustedSiteOrigin();
 }
 
 // -----------------------------------------------------------------------------
@@ -55,15 +54,21 @@ export const switchActiveOrgFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => switchActiveOrgSchema.parse(input))
   .handler(async ({ data }): Promise<{ activeOrganizationId: string }> => {
     const session = await requireActiveSession();
-    const allowed =
-      session.isPlatformAdmin ||
-      session.memberships.some(
+    if (session.isPlatformAdmin) {
+      const exists = await getPrisma().organizations.findUnique({
+        where: { id: data.organizationId },
+        select: { id: true },
+      });
+      if (!exists) throw AppError.notFound("Organization");
+    } else {
+      const allowed = session.memberships.some(
         (m) =>
           m.organizationId === data.organizationId &&
           m.membershipStatus === "active" &&
           m.organizationStatus === "active",
       );
-    if (!allowed) throw AppError.forbidden("You do not have active access to this organization.");
+      if (!allowed) throw AppError.forbidden("You do not have active access to this organization.");
+    }
     setActiveOrgCookie(data.organizationId);
     return { activeOrganizationId: data.organizationId };
   });
@@ -72,7 +77,7 @@ export const switchActiveOrgFn = createServerFn({ method: "POST" })
 // Login / Logout
 // -----------------------------------------------------------------------------
 export interface LoginResult {
-  status: "authenticated" | "mfa_required" | "suspended";
+  status: "authenticated" | "mfa_required" | "mfa_enrollment_required" | "suspended";
   redirectTo: string;
 }
 
@@ -80,12 +85,14 @@ export const loginFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => loginSchema.parse(input))
   .handler(async ({ data }): Promise<LoginResult> => {
     const meta = getRequestMeta();
-    const rateKey = `login:${meta.ipAddress ?? "unknown"}:${data.email}`;
-    enforceRateLimit(rateKey, RATE_LIMITS.login);
+    const normalizedEmail = data.email.trim().toLowerCase();
+    // Dual rate limiting: per-IP AND per-account independent of spoofed/rotating IPs
+    await enforceRateLimitAsync(`login_ip:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.loginIp);
+    await enforceRateLimitAsync(`login_acct:${normalizedEmail}`, RATE_LIMITS.login);
 
     const supabase = createSupabaseAuthClient();
     const { data: authData, error } = await supabase.auth.signInWithPassword({
-      email: data.email,
+      email: normalizedEmail,
       password: data.password,
     });
 
@@ -93,15 +100,13 @@ export const loginFn = createServerFn({ method: "POST" })
       await logSecurityEvent({
         eventType: "login_failed",
         severity: "low",
-        metadata: { email: data.email, reason: error?.message ?? "invalid_credentials" },
+        metadata: { reason: "invalid_credentials" },
         ...meta,
       });
       throw AppError.unauthorized("Invalid email or password.");
     }
 
-    setAuthCookies(authData.session.access_token, authData.session.refresh_token);
-
-    // Update last_seen_at & check account status in public.app_users
+    // Check account status BEFORE issuing session cookies
     const prisma = getPrisma();
     const appUser = await prisma.app_users.findUnique({
       where: { id: authData.user.id },
@@ -109,6 +114,12 @@ export const loginFn = createServerFn({ method: "POST" })
     });
 
     if (appUser && (appUser.status === "suspended" || appUser.status === "deactivated")) {
+      try {
+        await createSupabaseAuthClient(authData.session.access_token).auth.signOut();
+      } catch {
+        // best effort remote sign-out
+      }
+      clearAuthCookies();
       await logSecurityEvent({
         actorUserId: authData.user.id,
         targetUserId: authData.user.id,
@@ -119,6 +130,8 @@ export const loginFn = createServerFn({ method: "POST" })
       });
       return { status: "suspended", redirectTo: "/account-suspended" };
     }
+
+    setAuthCookies(authData.session.access_token, authData.session.refresh_token);
 
     if (appUser) {
       await prisma.app_users.update({
@@ -135,9 +148,57 @@ export const loginFn = createServerFn({ method: "POST" })
       ...meta,
     });
 
-    const session = await getCurrentSession();
-    if (session?.mfaRequired) {
+    // Compute MFA status directly from the fresh login token & DB memberships (no mid-request cookie re-read)
+    const aal = decodeJwtAal(authData.session.access_token);
+    const hasVerifiedMfaFactor = (authData.user.factors ?? []).some(
+      (f) => f.factor_type === "totp" && f.status === "verified",
+    );
+    const [platformRoles, activeMemberships, activeRoleAssignments] = await Promise.all([
+      prisma.platform_role_assignments.findMany({
+        where: { user_id: authData.user.id, is_active: true },
+        select: { roles: { select: { code: true } } },
+      }),
+      prisma.organization_memberships.findMany({
+        where: { user_id: authData.user.id, status: "active" },
+        select: {
+          organization_id: true,
+          membership_type: true,
+          organizations: {
+            select: {
+              organization_settings: {
+                select: { require_mfa_for_privileged: true, require_mfa_for_all_staff: true },
+              },
+            },
+          },
+        },
+      }),
+      prisma.user_role_assignments.findMany({
+        where: { user_id: authData.user.id, is_active: true },
+        select: { organization_id: true, roles: { select: { code: true } } },
+      }),
+    ]);
+
+    const isPlatformPriv = platformRoles.some((pr) => PRIVILEGED_ROLE_CODES.has(pr.roles.code));
+    const policyRequiresMfa =
+      isPlatformPriv ||
+      activeMemberships.some((m) => {
+        const settings = m.organizations.organization_settings;
+        const staffReq =
+          (settings?.require_mfa_for_all_staff ?? false) &&
+          (m.membership_type === "employee" || m.membership_type === "both");
+        const privReq =
+          (settings?.require_mfa_for_privileged ?? true) &&
+          activeRoleAssignments.some(
+            (ra) => ra.organization_id === m.organization_id && PRIVILEGED_ROLE_CODES.has(ra.roles.code),
+          );
+        return staffReq || privReq;
+      });
+
+    if (policyRequiresMfa && hasVerifiedMfaFactor && aal !== "aal2") {
       return { status: "mfa_required", redirectTo: "/mfa-challenge" };
+    }
+    if (policyRequiresMfa && !hasVerifiedMfaFactor) {
+      return { status: "mfa_enrollment_required", redirectTo: "/account/mfa" };
     }
 
     return {
@@ -167,11 +228,13 @@ export const forgotPasswordFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => forgotPasswordSchema.parse(input))
   .handler(async ({ data }): Promise<{ message: string }> => {
     const meta = getRequestMeta();
-    enforceRateLimit(`recovery:${meta.ipAddress ?? "unknown"}:${data.email}`, RATE_LIMITS.passwordRecovery);
+    const normalizedEmail = data.email.trim().toLowerCase();
+    await enforceRateLimitAsync(`recovery_ip:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.passwordRecovery);
+    await enforceRateLimitAsync(`recovery_acct:${normalizedEmail}`, RATE_LIMITS.passwordRecovery);
 
     const supabase = createSupabaseAuthClient();
     const redirectTo = `${getSiteOrigin()}/reset-password`;
-    await supabase.auth.resetPasswordForEmail(data.email, { redirectTo });
+    await supabase.auth.resetPasswordForEmail(normalizedEmail, { redirectTo });
 
     // Always return identical generic message to prevent email enumeration
     return {
@@ -183,19 +246,32 @@ export const exchangeAuthCodeFn = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     z
       .object({
-        accessToken: z.string().min(1),
-        refreshToken: z.string().min(1),
+        accessToken: z.string().min(1).max(4096),
+        refreshToken: z.string().min(1).max(4096),
       })
       .strict()
       .parse(input),
   )
   .handler(async ({ data }): Promise<{ ok: true }> => {
-    const client = createSupabaseAuthClient(data.accessToken);
+    const meta = getRequestMeta();
+    await enforceRateLimitAsync(`auth_exchange:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.loginIp);
+
+    const client = createSupabaseAuthClient();
     const { data: userData, error } = await client.auth.getUser(data.accessToken);
     if (error || !userData.user) {
       throw AppError.sessionExpired("The verification link is invalid or has expired.");
     }
-    setAuthCookies(data.accessToken, data.refreshToken);
+
+    // Bind accessToken & refreshToken together and verify they belong to the same user
+    const { data: sessionData, error: setErr } = await client.auth.setSession({
+      access_token: data.accessToken,
+      refresh_token: data.refreshToken,
+    });
+    if (setErr || !sessionData.session || !sessionData.user || sessionData.user.id !== userData.user.id) {
+      throw AppError.sessionExpired("The verification link is invalid or has expired.");
+    }
+
+    setAuthCookies(sessionData.session.access_token, sessionData.session.refresh_token);
     return { ok: true };
   });
 
@@ -203,6 +279,8 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => resetPasswordSchema.parse(input))
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const meta = getRequestMeta();
+    await enforceRateLimitAsync(`pw_reset:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.passwordRecovery);
+
     const accessToken = data.accessToken ?? getAuthTokens().accessToken;
     const refreshToken = data.refreshToken ?? getAuthTokens().refreshToken;
     if (!accessToken) {
@@ -218,6 +296,20 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
       throw AppError.sessionExpired("Your password reset link has expired.");
     }
 
+    // Enforce that ONLY a genuine recovery token (amr includes 'recovery') can reset without currentPassword
+    const amr = decodeJwtAmr(accessToken);
+    if (!amr.includes("recovery")) {
+      await logSecurityEvent({
+        actorUserId: userData.user.id,
+        targetUserId: userData.user.id,
+        eventType: "suspicious_auth",
+        severity: "high",
+        metadata: { reason: "reset_password_without_recovery_amr", amr },
+        ...meta,
+      });
+      throw AppError.forbidden("A valid password recovery link is required to reset your password.");
+    }
+
     const pwIssues = validatePasswordStrength(data.password);
     if (pwIssues.length > 0) {
       throw AppError.validation(pwIssues[0] ?? "Weak password.", { password: pwIssues });
@@ -229,6 +321,13 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
     });
     if (updateErr) {
       throw AppError.internal("Unable to reset password right now.");
+    }
+
+    // Revoke all existing sessions globally after password reset
+    try {
+      await admin.auth.admin.signOut(accessToken, "global");
+    } catch {
+      // Best-effort revocation; cookies are cleared below
     }
 
     await logSecurityEvent({
@@ -247,12 +346,14 @@ export const resendVerificationFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => resendVerificationSchema.parse(input))
   .handler(async ({ data }): Promise<{ message: string }> => {
     const meta = getRequestMeta();
-    enforceRateLimit(`verify:${meta.ipAddress ?? "unknown"}:${data.email}`, RATE_LIMITS.passwordRecovery);
+    const normalizedEmail = data.email.trim().toLowerCase();
+    await enforceRateLimitAsync(`verify_ip:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.passwordRecovery);
+    await enforceRateLimitAsync(`verify_acct:${normalizedEmail}`, RATE_LIMITS.passwordRecovery);
 
     const supabase = createSupabaseAuthClient();
     await supabase.auth.resend({
       type: "signup",
-      email: data.email,
+      email: normalizedEmail,
       options: { emailRedirectTo: `${getSiteOrigin()}/verify-email` },
     });
 
@@ -266,14 +367,15 @@ export const changePasswordFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const session = await requireActiveSession();
     const meta = getRequestMeta();
+    await enforceRateLimitAsync(`pw_change:${session.userId}`, RATE_LIMITS.passwordChange);
 
     // Re-authenticate with current password before allowing change
     const verifyClient = createSupabaseAuthClient();
-    const { error: verifyError } = await verifyClient.auth.signInWithPassword({
+    const { data: reauthData, error: verifyError } = await verifyClient.auth.signInWithPassword({
       email: session.email,
       password: data.currentPassword,
     });
-    if (verifyError) {
+    if (verifyError || !reauthData.session) {
       throw AppError.validation("Current password is incorrect.", {
         currentPassword: ["Current password is incorrect."],
       });
@@ -285,6 +387,14 @@ export const changePasswordFn = createServerFn({ method: "POST" })
     });
     if (updateErr) {
       throw AppError.internal("Unable to update password right now.");
+    }
+
+    // Revoke other active sessions globally while keeping the current session fresh
+    try {
+      await admin.auth.admin.signOut(reauthData.session.access_token, "others");
+      setAuthCookies(reauthData.session.access_token, reauthData.session.refresh_token);
+    } catch {
+      // Best-effort revocation
     }
 
     await logSecurityEvent({
@@ -359,8 +469,11 @@ export const verifyMfaTotpFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => totpCodeSchema.parse(input))
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const session = await requireAuthenticatedSession();
+    if (session.accountStatus === "suspended" || session.accountStatus === "deactivated") {
+      throw AppError.accountSuspended();
+    }
     const meta = getRequestMeta();
-    enforceRateLimit(`mfa:${session.userId}`, RATE_LIMITS.mfaVerify);
+    await enforceRateLimitAsync(`mfa:${session.userId}`, RATE_LIMITS.mfaVerify);
 
     const { accessToken, refreshToken } = getAuthTokens();
     if (!accessToken || !refreshToken) throw AppError.unauthorized();
@@ -408,11 +521,53 @@ export const unenrollMfaFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const session = await requireActiveSession();
     const meta = getRequestMeta();
+    await enforceRateLimitAsync(`mfa:${session.userId}`, RATE_LIMITS.mfaVerify);
+
+    // Require step-up authentication (aal2) before removing a verified MFA factor
+    if (session.aal !== "aal2") {
+      throw AppError.mfaRequired("Please complete MFA verification before removing a factor.");
+    }
+
+    // Re-verify password if supplied (mandatory defense-in-depth step-up)
+    if (!data.currentPassword) {
+      throw AppError.validation("Current password is required to disable MFA.", {
+        currentPassword: ["Current password is required."],
+      });
+    }
+    const verifyClient = createSupabaseAuthClient();
+    const { error: pwErr } = await verifyClient.auth.signInWithPassword({
+      email: session.email,
+      password: data.currentPassword,
+    });
+    if (pwErr) {
+      throw AppError.validation("Current password is incorrect.", {
+        currentPassword: ["Current password is incorrect."],
+      });
+    }
+
+    // Block removing the last verified factor when org policy mandates MFA
     const { accessToken, refreshToken } = getAuthTokens();
     if (!accessToken || !refreshToken) throw AppError.unauthorized();
 
     const client = createSupabaseAuthClient(accessToken);
     await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    const { data: factorsData } = await client.auth.mfa.listFactors();
+    const verifiedFactors = (factorsData?.totp ?? []).filter((f) => f.status === "verified");
+    const policyMandatesMfa =
+      session.isPlatformAdmin ||
+      session.memberships.some(
+        (m) =>
+          m.membershipStatus === "active" &&
+          ((m.requireMfaForPrivileged && m.roles.some((r) => PRIVILEGED_ROLE_CODES.has(r.roleCode))) ||
+            (m.requireMfaForAllStaff &&
+              (m.membershipType === "employee" || m.membershipType === "both"))),
+      );
+    if (policyMandatesMfa && verifiedFactors.length <= 1) {
+      throw AppError.forbidden(
+        "Your organization policy requires MFA. Enroll a replacement factor before removing this one.",
+      );
+    }
+
     const { error } = await client.auth.mfa.unenroll({ factorId: data.factorId });
     if (error) throw AppError.internal("Unable to remove MFA factor.");
 
@@ -475,7 +630,7 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => acceptInvitationSchema.parse(input))
   .handler(async ({ data }): Promise<{ ok: true; redirectTo: string }> => {
     const meta = getRequestMeta();
-    enforceRateLimit(`invite:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.invitationAccept);
+    await enforceRateLimitAsync(`invite:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.invitationAccept);
 
     const tokenHash = hashInvitationToken(data.token);
     const prisma = getPrisma();
@@ -691,7 +846,7 @@ export const submitRegistrationRequestFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ id: string }> => {
     const session = await requireActiveSession();
     const meta = getRequestMeta();
-    enforceRateLimit(`regreq:${session.userId}`, RATE_LIMITS.registrationRequest);
+    await enforceRateLimitAsync(`regreq:${session.userId}`, RATE_LIMITS.registrationRequest);
 
     const prisma = getPrisma();
     const org = await prisma.organizations.findFirst({

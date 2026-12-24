@@ -1,4 +1,10 @@
 import { getOfflineDb, isQuotaExceededError, pruneReadOnlyCaches } from "./db";
+import {
+  decryptOfflineJson,
+  decryptOfflineString,
+  encryptOfflineJson,
+  encryptOfflineString,
+} from "./crypto";
 import type {
   CachedBranchRecord,
   CachedCashShiftRecord,
@@ -36,11 +42,15 @@ function generateUuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+    bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  throw new Error("Cryptographically secure random generator is unavailable in this environment.");
 }
 
 async function safeCacheWrite(fn: () => Promise<void>): Promise<void> {
@@ -216,18 +226,33 @@ export const settingsCacheRepo = {
 export const attendanceLocalRepo = {
   async put(record: LocalAttendanceRecord): Promise<void> {
     const db = await getOfflineDb();
-    await db.put("local_attendance", record);
+    const encrypted: LocalAttendanceRecord = {
+      ...record,
+      qrToken: record.qrToken ? await encryptOfflineString(record.qrToken) : null,
+    };
+    await db.put("local_attendance", encrypted);
   },
   async get(clientEventId: string): Promise<LocalAttendanceRecord | undefined> {
     const db = await getOfflineDb();
-    return db.get("local_attendance", clientEventId);
+    const row = await db.get("local_attendance", clientEventId);
+    if (!row) return undefined;
+    return {
+      ...row,
+      qrToken: row.qrToken ? await decryptOfflineString(row.qrToken) : null,
+    };
   },
   async listRecent(organizationId: string, limit = 50): Promise<LocalAttendanceRecord[]> {
     const db = await getOfflineDb();
     const all = await db.getAllFromIndex("local_attendance", "by_org", organizationId);
-    return all
+    const sliced = all
       .sort((a, b) => b.deviceCapturedAt.localeCompare(a.deviceCapturedAt))
       .slice(0, limit);
+    return Promise.all(
+      sliced.map(async (row) => ({
+        ...row,
+        qrToken: row.qrToken ? await decryptOfflineString(row.qrToken) : null,
+      })),
+    );
   },
   async updateStatus(
     clientEventId: string,
@@ -245,16 +270,37 @@ export const attendanceLocalRepo = {
 export const paymentIntentLocalRepo = {
   async put(record: LocalPaymentIntentRecord): Promise<void> {
     const db = await getOfflineDb();
-    await db.put("local_payment_intents", record);
+    const encrypted: LocalPaymentIntentRecord = {
+      ...record,
+      transferReference: record.transferReference
+        ? await encryptOfflineString(record.transferReference)
+        : null,
+    };
+    await db.put("local_payment_intents", encrypted);
   },
   async get(clientIntentId: string): Promise<LocalPaymentIntentRecord | undefined> {
     const db = await getOfflineDb();
-    return db.get("local_payment_intents", clientIntentId);
+    const row = await db.get("local_payment_intents", clientIntentId);
+    if (!row) return undefined;
+    return {
+      ...row,
+      transferReference: row.transferReference
+        ? await decryptOfflineString(row.transferReference)
+        : null,
+    };
   },
   async list(organizationId: string): Promise<LocalPaymentIntentRecord[]> {
     const db = await getOfflineDb();
     const all = await db.getAllFromIndex("local_payment_intents", "by_org", organizationId);
-    return all.sort((a, b) => b.clientCapturedAt.localeCompare(a.clientCapturedAt));
+    const sorted = all.sort((a, b) => b.clientCapturedAt.localeCompare(a.clientCapturedAt));
+    return Promise.all(
+      sorted.map(async (row) => ({
+        ...row,
+        transferReference: row.transferReference
+          ? await decryptOfflineString(row.transferReference)
+          : null,
+      })),
+    );
   },
   async updateStatus(
     clientIntentId: string,
@@ -314,19 +360,39 @@ export const outboxRepo = {
       resultEntityId: null,
       updatedAt: now,
     };
-    await db.put("outbox", record);
+    const storedRecord: SyncOperationRecord = {
+      ...record,
+      payload: (await encryptOfflineJson(record.payload)) as Record<string, unknown>,
+      baseSnapshot: record.baseSnapshot
+        ? ((await encryptOfflineJson(record.baseSnapshot)) as Record<string, unknown>)
+        : null,
+    };
+    await db.put("outbox", storedRecord);
     return record;
   },
 
   async get(id: string): Promise<SyncOperationRecord | undefined> {
     const db = await getOfflineDb();
-    return db.get("outbox", id);
+    const row = await db.get("outbox", id);
+    if (!row) return undefined;
+    return {
+      ...row,
+      payload: (await decryptOfflineJson(row.payload)) ?? {},
+      baseSnapshot: row.baseSnapshot ? await decryptOfflineJson(row.baseSnapshot) : null,
+    };
   },
 
   async listByOrg(orgId: string): Promise<SyncOperationRecord[]> {
     const db = await getOfflineDb();
     const all = await db.getAllFromIndex("outbox", "by_org", orgId);
-    return all.sort((a, b) => b.clientCapturedAt.localeCompare(a.clientCapturedAt));
+    const sorted = all.sort((a, b) => b.clientCapturedAt.localeCompare(a.clientCapturedAt));
+    return Promise.all(
+      sorted.map(async (row) => ({
+        ...row,
+        payload: (await decryptOfflineJson(row.payload)) ?? {},
+        baseSnapshot: row.baseSnapshot ? await decryptOfflineJson(row.baseSnapshot) : null,
+      })),
+    );
   },
 
   async getEligibleForSync(params: {
@@ -341,7 +407,7 @@ export const outboxRepo = {
     const all = await db.getAllFromIndex("outbox", "by_user", params.userId);
     const syncedIds = new Set(all.filter((op) => op.status === "SYNCED").map((op) => op.id));
 
-    return all
+    const eligible = all
       .filter((op) => {
         if (op.orgId !== params.orgId) return false;
         if (op.isPermanentError) return false;
@@ -360,6 +426,14 @@ export const outboxRepo = {
         return a.clientCapturedAt.localeCompare(b.clientCapturedAt);
       })
       .slice(0, limit);
+
+    return Promise.all(
+      eligible.map(async (row) => ({
+        ...row,
+        payload: (await decryptOfflineJson(row.payload)) ?? {},
+        baseSnapshot: row.baseSnapshot ? await decryptOfflineJson(row.baseSnapshot) : null,
+      })),
+    );
   },
 
   async update(
@@ -369,13 +443,26 @@ export const outboxRepo = {
     const db = await getOfflineDb();
     const existing = await db.get("outbox", id);
     if (!existing) return null;
+    const encryptedPatch: Partial<SyncOperationRecord> = { ...patch };
+    if (patch.payload !== undefined) {
+      encryptedPatch.payload = (await encryptOfflineJson(patch.payload)) as Record<string, unknown>;
+    }
+    if (patch.baseSnapshot !== undefined) {
+      encryptedPatch.baseSnapshot = patch.baseSnapshot
+        ? ((await encryptOfflineJson(patch.baseSnapshot)) as Record<string, unknown>)
+        : null;
+    }
     const updated: SyncOperationRecord = {
       ...existing,
-      ...patch,
+      ...encryptedPatch,
       updatedAt: new Date().toISOString(),
     };
     await db.put("outbox", updated);
-    return updated;
+    return {
+      ...updated,
+      payload: (await decryptOfflineJson(updated.payload)) ?? {},
+      baseSnapshot: updated.baseSnapshot ? await decryptOfflineJson(updated.baseSnapshot) : null,
+    };
   },
 
   async resetForManualRetry(id: string): Promise<SyncOperationRecord | null> {
@@ -444,14 +531,30 @@ export const outboxRepo = {
 export const conflictCacheRepo = {
   async upsertMany(items: SyncConflictRecord[]): Promise<void> {
     if (items.length === 0) return;
+    const encrypted = await Promise.all(
+      items.map(async (item) => ({
+        ...item,
+        localSnapshot: (await encryptOfflineJson(item.localSnapshot)) as SyncConflictRecord["localSnapshot"],
+        serverSnapshot: (await encryptOfflineJson(item.serverSnapshot)) as SyncConflictRecord["serverSnapshot"],
+        baseSnapshot: (await encryptOfflineJson(item.baseSnapshot)) as SyncConflictRecord["baseSnapshot"],
+      })),
+    );
     const db = await getOfflineDb();
     const tx = db.transaction("sync_conflicts", "readwrite");
-    await Promise.all([...items.map((i) => tx.store.put(i)), tx.done]);
+    await Promise.all([...encrypted.map((i) => tx.store.put(i)), tx.done]);
   },
   async list(organizationId: string): Promise<SyncConflictRecord[]> {
     const db = await getOfflineDb();
     const all = await db.getAllFromIndex("sync_conflicts", "by_org", organizationId);
-    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const sorted = all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return Promise.all(
+      sorted.map(async (item) => ({
+        ...item,
+        localSnapshot: (await decryptOfflineJson(item.localSnapshot)) ?? item.localSnapshot,
+        serverSnapshot: (await decryptOfflineJson(item.serverSnapshot)) ?? item.serverSnapshot,
+        baseSnapshot: (await decryptOfflineJson(item.baseSnapshot)) ?? item.baseSnapshot,
+      })),
+    );
   },
 };
 

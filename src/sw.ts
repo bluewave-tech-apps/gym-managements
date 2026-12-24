@@ -134,15 +134,8 @@ self.addEventListener("install", (event) => {
         }),
       );
 
-      // Warm root shell best-effort (skip if redirected to /login)
-      try {
-        const rootRes = await fetch("/", { credentials: "same-origin" });
-        if (rootRes.ok && !rootRes.redirected && isCacheableResponse(rootRes)) {
-          await shellCache.put("/", rootRes);
-        }
-      } catch {
-        // Offline or auth redirect during install — offline.html still cached
-      }
+      // Never warm-cache authenticated SSR HTML for "/" (could capture user/tenant data).
+      // Only /offline.html and static assets are precached for offline navigation fallback.
 
       if (PRECACHE_ASSETS.length > 0) {
         const assetCache = await caches.open(ASSET_CACHE);
@@ -180,6 +173,18 @@ self.addEventListener("message", (event) => {
   if (data?.type === "GET_VERSION") {
     event.ports[0]?.postMessage({ version: SW_VERSION });
   }
+  if (data?.type === "CLEAR_CACHES") {
+    event.waitUntil(
+      (async () => {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((k) => k === IMAGE_CACHE || k.startsWith("gym-shell-"))
+            .map((k) => caches.delete(k)),
+        );
+      })(),
+    );
+  }
 });
 
 self.addEventListener("sync", (event) => {
@@ -212,24 +217,15 @@ self.addEventListener("fetch", (event) => {
   // Auth, API mutations, sync endpoints, serverFns: strictly Network Only
   if (isAuthOrMutationPath(url, request)) return;
 
-  // Navigation requests: Network First with short timeout -> cached shell -> offline.html
+  // Navigation requests: Network First with short timeout -> static offline.html
+  // Never cache authenticated SSR HTML responses (prevents cross-user leakage on shared devices).
   if (request.mode === "navigate") {
     event.respondWith(
       (async () => {
         try {
-          const networkRes = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
-          if (networkRes.ok && !networkRes.redirected && isCacheableResponse(networkRes)) {
-            const shellCache = await caches.open(SHELL_CACHE);
-            // Store non-PII generic shell key; never store query-bearing URLs blindly
-            if (url.pathname === "/") {
-              void shellCache.put("/", networkRes.clone());
-            }
-          }
-          return networkRes;
+          return await fetchWithTimeout(request, NAV_TIMEOUT_MS);
         } catch {
           const shellCache = await caches.open(SHELL_CACHE);
-          const cachedRoot = await shellCache.match("/");
-          if (cachedRoot) return cachedRoot;
           const offlineFallback = await shellCache.match("/offline.html");
           if (offlineFallback) return offlineFallback;
           return new Response("Offline", {
