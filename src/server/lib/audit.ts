@@ -64,7 +64,19 @@ export type SecurityEventType =
   | "refund_policy_violation"
   | "duplicate_transfer_reference"
   | "invoice_voided"
-  | "financial_export";
+  | "financial_export"
+  | "scheduling_warning_overridden"
+  | "scheduling_capacity_overridden"
+  | "scheduling_late_cancel_approved"
+  | "scheduling_critical_change_approved"
+  | "scheduling_cross_branch_denied"
+  | "scheduling_conflict_resolved"
+  | "training_assessment_approved"
+  | "training_assessment_rejected"
+  | "training_program_assigned"
+  | "training_program_primary_trainer_changed"
+  | "training_workout_corrected"
+  | "training_cross_org_denied";
 
 export type SecuritySeverity = "info" | "low" | "medium" | "high" | "critical";
 

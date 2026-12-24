@@ -2,10 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
-import { requireActiveSession, requirePermission } from "@/server/auth/authorization";
+import { requireActiveSession } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getRequestMeta } from "@/server/auth/cookies";
 import { logAuditEvent } from "@/server/lib/audit";
+import {
+  TRAINING_PERM_GROUPS,
+  requireAnyTrainingPermission,
+} from "@/server/training-programs/permissions";
 
 export const listProgramCatalogsFn = createServerFn({ method: "GET" })
   .validator((input: unknown) =>
@@ -14,6 +18,7 @@ export const listProgramCatalogsFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requireAnyTrainingPermission(session, orgId, TRAINING_PERM_GROUPS.programsView);
     const prisma = getPrisma();
 
     const [categories, levels] = await Promise.all([
@@ -47,7 +52,7 @@ export const ensureDefaultProgramCategoryFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
-    await requirePermission(session, orgId, "training_programs.create");
+    await requireAnyTrainingPermission(session, orgId, TRAINING_PERM_GROUPS.programsCreate);
     const prisma = getPrisma();
     const existing = await prisma.training_program_categories.findFirst({
       where: { code: data.code, OR: [{ organization_id: null }, { organization_id: orgId }] },
@@ -66,13 +71,19 @@ export const listTrainingProgramsFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requireAnyTrainingPermission(session, orgId, TRAINING_PERM_GROUPS.programsView);
 
     const rows = await getPrisma().training_programs.findMany({
       where: { organization_id: orgId },
       include: {
         training_program_categories: { select: { name: true } },
         training_levels: { select: { name: true } },
-        _count: { select: { classes: true } },
+        _count: {
+          select: {
+            classes: true,
+            training_program_versions_training_program_versions_organization_id_program_idTotraining_programs: true,
+          },
+        },
       },
       orderBy: { created_at: "desc" },
     });
@@ -82,11 +93,16 @@ export const listTrainingProgramsFn = createServerFn({ method: "GET" })
       code: p.code,
       name: p.name,
       description: p.description,
+      programKind: p.program_kind,
       categoryName: p.training_program_categories.name,
       levelName: p.training_levels?.name ?? null,
       accessModel: p.access_model,
       status: p.status,
       classCount: p._count.classes,
+      versionCount:
+        p._count
+          .training_program_versions_training_program_versions_organization_id_program_idTotraining_programs,
+      currentPublishedVersionId: p.current_published_version_id,
       createdAt: p.created_at.toISOString(),
     }));
   });
@@ -98,6 +114,7 @@ export const getTrainingProgramFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requireAnyTrainingPermission(session, orgId, TRAINING_PERM_GROUPS.programsView);
 
     const p = await getPrisma().training_programs.findFirst({
       where: { organization_id: orgId, id: data.programId },
@@ -141,7 +158,7 @@ export const createTrainingProgramFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
-    await requirePermission(session, orgId, "training_programs.create");
+    await requireAnyTrainingPermission(session, orgId, TRAINING_PERM_GROUPS.programsCreate);
     const meta = getRequestMeta();
 
     return getPrisma().$transaction(async (tx) => {

@@ -176,6 +176,7 @@ function MemberProfilePage() {
               <TabsTrigger value="attendance">{t("members.tab.attendance", "Attendance")}</TabsTrigger>
             ) : null}
             <TabsTrigger value="qr">{t("members.tab.qr", "QR Credentials")}</TabsTrigger>
+            <TabsTrigger value="training">{t("members.tab.training", "Training")}</TabsTrigger>
             {permissions.canViewPayments ? (
               <TabsTrigger value="payments">{t("members.tab.payments", "Payments")}</TabsTrigger>
             ) : null}
@@ -314,6 +315,32 @@ function MemberProfilePage() {
               memberNumber={member.memberNumber}
               branchName={member.registrationBranchName}
             />
+          </TabsContent>
+
+          <TabsContent value="training">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
+                  <span>Training Assessments & Programs</span>
+                  <div className="flex gap-2">
+                    <PermissionGuard permission="training_programs.assessments.view">
+                      <Button asChild size="sm" variant="outline">
+                        <Link to="/assessments">Assessments</Link>
+                      </Button>
+                    </PermissionGuard>
+                    <PermissionGuard permission="training_programs.assignments.create">
+                      <Button asChild size="sm">
+                        <Link to="/program-assignments/new">Assign Program</Link>
+                      </Button>
+                    </PermissionGuard>
+                  </div>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-muted-foreground text-sm">
+                View this member&apos;s assessments, active personalized program snapshots, workouts,
+                and progress from the Training Programs module.
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {permissions.canViewPayments ? (

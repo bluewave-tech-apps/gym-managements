@@ -209,6 +209,23 @@ function TrainerDetailPage() {
             />
           </CardContent>
         </Card>
+
+        <PermissionGuard permission="training_programs.assignments.view">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-base">
+                <span>Assigned Member Training Programs</span>
+                <Button asChild size="sm" variant="outline">
+                  <a href="/program-assignments">View All Assignments</a>
+                </Button>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-muted-foreground text-sm">
+              Manage active and supporting member training program assignments for this trainer in
+              the Program Assignments module.
+            </CardContent>
+          </Card>
+        </PermissionGuard>
       </div>
     </ProtectedRoute>
   );

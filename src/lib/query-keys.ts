@@ -206,7 +206,35 @@ export const classKeys = {
 
 export const programKeys = {
   all: () => entityKey("training_programs"),
-  list: () => listKey("training_programs"),
+  list: (params?: unknown) => listKey("training_programs", params),
   detail: (id: string) => detailKey("training_programs", id),
   catalogs: () => ["training_programs", "catalogs"] as const,
+  versions: (programId: string) => ["training_programs", "versions", programId] as const,
+  versionDetail: (versionId: string) => ["training_programs", "version", versionId] as const,
+  goals: () => ["training_programs", "goals"] as const,
+  settings: (branchId?: string | null) =>
+    ["training_programs", "settings", branchId ?? "org_default"] as const,
+  audit: (params?: unknown) => ["training_programs", "audit", params ?? {}] as const,
+} as const;
+
+export const exerciseKeys = {
+  all: () => entityKey("exercises"),
+  list: (params?: unknown) => listKey("exercises", params),
+  detail: (id: string) => detailKey("exercises", id),
+  catalogs: () => ["exercises", "catalogs"] as const,
+} as const;
+
+export const assessmentKeys = {
+  all: () => entityKey("assessments"),
+  list: (params?: unknown) => listKey("assessments", params),
+  detail: (id: string) => detailKey("assessments", id),
+  validForMember: (memberId: string) => ["assessments", "valid", memberId] as const,
+} as const;
+
+export const assignmentKeys = {
+  all: () => entityKey("program_assignments"),
+  list: (params?: unknown) => listKey("program_assignments", params),
+  detail: (id: string) => detailKey("program_assignments", id),
+  snapshot: (id: string) => ["program_assignments", "snapshot", id] as const,
+  audit: (id: string) => ["program_assignments", "audit", id] as const,
 } as const;
