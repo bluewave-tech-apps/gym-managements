@@ -1,4 +1,15 @@
-import { datetime, RRule, type Weekday } from "rrule";
+import * as rruleNamespace from "rrule";
+import type { RRule as RRuleType, Weekday } from "rrule";
+
+// `rrule` ships CJS as `main` (dist/es5/rrule.js) and ESM as `module` (dist/esm/index.js)
+// without an `exports` map, so Vite/Node SSR rejects named imports while bundlers expose
+// them on the namespace directly. Unwrap both shapes safely for SSR, Vitest, and builds.
+type RRuleModule = typeof rruleNamespace;
+const rrulePkg: RRuleModule =
+  typeof rruleNamespace.RRule === "function"
+    ? rruleNamespace
+    : (rruleNamespace as unknown as { default: RRuleModule }).default;
+const { datetime, RRule } = rrulePkg;
 import type {
   GeneratedOccurrence,
   MonthlyPattern,
@@ -45,7 +56,7 @@ export function buildOccurrenceKey(occurrenceDate: string, localStartTime: strin
   return `${occurrenceDate}T${hh}:${mm}`;
 }
 
-export function buildRRule(input: RecurrenceRuleInput): RRule | null {
+export function buildRRule(input: RecurrenceRuleInput): RRuleType | null {
   if (input.recurrenceType === "one_time") return null;
 
   const { year, month, day } = parseIsoDateParts(input.startDate);

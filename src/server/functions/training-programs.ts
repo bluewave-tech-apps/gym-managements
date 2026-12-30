@@ -73,7 +73,8 @@ export const listTrainingProgramsFn = createServerFn({ method: "GET" })
     const orgId = resolveActiveOrgId(session, data.organizationId);
     await requireAnyTrainingPermission(session, orgId, TRAINING_PERM_GROUPS.programsView);
 
-    const rows = await getPrisma().training_programs.findMany({
+    const prisma = getPrisma();
+    const rows = await prisma.training_programs.findMany({
       where: { organization_id: orgId },
       include: {
         training_program_categories: { select: { name: true } },
@@ -81,12 +82,27 @@ export const listTrainingProgramsFn = createServerFn({ method: "GET" })
         _count: {
           select: {
             classes: true,
-            training_program_versions_training_program_versions_organization_id_program_idTotraining_programs: true,
           },
         },
       },
       orderBy: { created_at: "desc" },
     });
+
+    const programIds = rows.map((p) => p.id);
+    const versionCounts =
+      programIds.length > 0
+        ? await prisma.training_program_versions.groupBy({
+            by: ["program_id"],
+            where: {
+              organization_id: orgId,
+              program_id: { in: programIds },
+            },
+            _count: { id: true },
+          })
+        : [];
+    const versionCountByProgram = new Map<string, number>(
+      versionCounts.map((v) => [v.program_id, v._count.id]),
+    );
 
     return rows.map((p) => ({
       id: p.id,
@@ -99,9 +115,7 @@ export const listTrainingProgramsFn = createServerFn({ method: "GET" })
       accessModel: p.access_model,
       status: p.status,
       classCount: p._count.classes,
-      versionCount:
-        p._count
-          .training_program_versions_training_program_versions_organization_id_program_idTotraining_programs,
+      versionCount: versionCountByProgram.get(p.id) ?? 0,
       currentPublishedVersionId: p.current_published_version_id,
       createdAt: p.created_at.toISOString(),
     }));

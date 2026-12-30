@@ -229,19 +229,32 @@ export const listClassSessionsFn = createServerFn({ method: "GET" })
               },
             },
           },
-          _count: {
-            select: {
-              class_schedule_conflicts_class_schedule_conflicts_organization_id_session_idToclass_sessions: {
-                where: { status: { in: ["open", "acknowledged"] } },
-              },
-            },
-          },
         },
         orderBy: { [data.sortBy]: data.sortDir },
         skip: (data.page - 1) * data.pageSize,
         take: data.pageSize,
       }),
     ]);
+
+    const sessionIds = rows.map((s) => s.id);
+    const conflictCounts =
+      sessionIds.length > 0
+        ? await prisma.class_schedule_conflicts.groupBy({
+            by: ["session_id"],
+            where: {
+              organization_id: orgId,
+              session_id: { in: sessionIds },
+              status: { in: ["open", "acknowledged"] },
+            },
+            _count: { id: true },
+          })
+        : [];
+    const openConflictCountBySession = new Map<string, number>();
+    for (const c of conflictCounts) {
+      if (c.session_id) {
+        openConflictCountBySession.set(c.session_id, c._count.id);
+      }
+    }
 
     const totalPages = Math.max(1, Math.ceil(totalItems / data.pageSize));
     return {
@@ -271,8 +284,7 @@ export const listClassSessionsFn = createServerFn({ method: "GET" })
         status: s.status,
         bookingAvailability: s.booking_availability,
         isException: s.is_exception,
-        openConflictCount:
-          s._count.class_schedule_conflicts_class_schedule_conflicts_organization_id_session_idToclass_sessions,
+        openConflictCount: openConflictCountBySession.get(s.id) ?? 0,
         trainers: s.class_session_trainers.map((t) => ({
           trainerId: t.trainer_id,
           role: t.role,

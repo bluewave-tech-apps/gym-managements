@@ -88,19 +88,20 @@ export async function generateSessionsForSeries(
   const windowStart = params.windowStart ?? defaults.windowStart;
   const windowEnd = params.windowEnd ?? defaults.windowEnd;
 
-  const log = await prisma.class_schedule_generation_logs.create({
-    data: {
-      organization_id: params.organizationId,
-      branch_id: series.branch_id,
-      schedule_id: series.id,
-      trigger_source: params.triggerSource,
-      window_start: new Date(`${windowStart}T00:00:00Z`),
-      window_end: new Date(`${windowEnd}T00:00:00Z`),
-      status: "running",
-      retry_of_log_id: params.retryOfLogId ?? null,
-      triggered_by: params.actorUserId,
-    },
-  });
+  // class_schedule_generation_logs is protected by an append-only immutability trigger
+  // (UPDATE/DELETE forbidden). Capture startedAt now and insert the finalized row once.
+  const startedAt = new Date();
+  const baseLogData = {
+    organization_id: params.organizationId,
+    branch_id: series.branch_id,
+    schedule_id: series.id,
+    trigger_source: params.triggerSource,
+    window_start: new Date(`${windowStart}T00:00:00Z`),
+    window_end: new Date(`${windowEnd}T00:00:00Z`),
+    retry_of_log_id: params.retryOfLogId ?? null,
+    started_at: startedAt,
+    triggered_by: params.actorUserId,
+  };
 
   let generatedCount = 0;
   let skippedCount = 0;
@@ -363,7 +364,7 @@ export async function generateSessionsForSeries(
           ? "partial_failure"
           : "completed";
 
-    await prisma.$transaction(async (tx) => {
+    const log = await prisma.$transaction(async (tx) => {
       await tx.class_schedules.update({
         where: { id: series.id },
         data: {
@@ -373,9 +374,9 @@ export async function generateSessionsForSeries(
         },
       });
 
-      await tx.class_schedule_generation_logs.update({
-        where: { id: log.id },
+      const createdLog = await tx.class_schedule_generation_logs.create({
         data: {
+          ...baseLogData,
           status: finalStatus,
           generated_count: generatedCount,
           skipped_count: skippedCount,
@@ -393,7 +394,7 @@ export async function generateSessionsForSeries(
           eventType: "class_schedule.generation_failed",
           aggregateType: "class_schedule",
           aggregateId: series.id,
-          idempotencyKey: `sched_gen_fail:${log.id}`,
+          idempotencyKey: `sched_gen_fail:${createdLog.id}`,
           payload: {
             series_title: series.title ?? cls.name,
             generated_count: generatedCount,
@@ -418,6 +419,8 @@ export async function generateSessionsForSeries(
           userAgent: params.requestMeta?.userAgent ?? null,
         });
       }
+
+      return createdLog;
     });
 
     // Mark rangeStart/rangeEnd usage clean
@@ -439,10 +442,13 @@ export async function generateSessionsForSeries(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Generation failed unexpectedly.";
-    await prisma.class_schedule_generation_logs.update({
-      where: { id: log.id },
+    await prisma.class_schedule_generation_logs.create({
       data: {
+        ...baseLogData,
         status: "failed",
+        generated_count: generatedCount,
+        skipped_count: skippedCount,
+        conflict_count: conflictCount,
         failed_count: Math.max(1, failedCount),
         error_details: [{ occurrenceKey: "*", code: "FATAL", message: msg }],
         finished_at: new Date(),
