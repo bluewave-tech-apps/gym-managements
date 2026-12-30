@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
@@ -13,8 +13,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { programKeys, trainerKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import { listTrainingProgramsFn } from "@/server/functions/training-programs";
@@ -30,14 +42,26 @@ export const Route = createFileRoute("/_app/trainers/$trainerId")({
   component: TrainerDetailPage,
 });
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_INDICES = [0, 1, 2, 3, 4, 5, 6] as const;
 
 function TrainerDetailPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("trainers.detail.pageTitle");
+
   const { trainerId } = Route.useParams();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: trainerKeys.detail(trainerId), queryFn: () => getTrainerDetailsFn({ data: { trainerId } }) });
-  const branchesQ = useQuery({ queryKey: ["branches", "list"], queryFn: () => listBranchesFn({ data: { page: 1, pageSize: 100 } }) });
-  const programsQ = useQuery({ queryKey: programKeys.list(), queryFn: () => listTrainingProgramsFn({ data: {} }) });
+  const q = useQuery({
+    queryKey: trainerKeys.detail(trainerId),
+    queryFn: () => getTrainerDetailsFn({ data: { trainerId } }),
+  });
+  const branchesQ = useQuery({
+    queryKey: ["branches", "list"],
+    queryFn: () => listBranchesFn({ data: { page: 1, pageSize: 100 } }),
+  });
+  const programsQ = useQuery({
+    queryKey: programKeys.list(),
+    queryFn: () => listTrainingProgramsFn({ data: {} }),
+  });
 
   const [branchId, setBranchId] = React.useState("");
   const [programId, setProgramId] = React.useState("");
@@ -49,63 +73,80 @@ function TrainerDetailPage() {
   const addBrM = useMutation({
     mutationFn: addTrainerBranchFn,
     onSuccess: async () => {
-      toast.success("Branch assigned");
+      toast.success(t("trainers.detail.toast.branchAssigned"));
       await qc.invalidateQueries({ queryKey: trainerKeys.detail(trainerId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
   const addQualM = useMutation({
     mutationFn: addTrainerQualificationFn,
     onSuccess: async () => {
-      toast.success("Program qualification added");
+      toast.success(t("trainers.detail.toast.qualificationAdded"));
       await qc.invalidateQueries({ queryKey: trainerKeys.detail(trainerId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
   const addAvM = useMutation({
     mutationFn: addTrainerAvailabilityFn,
     onSuccess: async () => {
-      toast.success("Availability window added");
+      toast.success(t("trainers.detail.toast.availabilityAdded"));
       await qc.invalidateQueries({ queryKey: trainerKeys.detail(trainerId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  const t = q.data;
+  const trainer = q.data;
 
   return (
     <ProtectedRoute permission="trainers.view" screenCode="SCR-TRN-03">
       <div className="space-y-6">
         <PageHeader
-          title={t?.name ?? "Trainer"}
-          description={t ? `${t.specialization ?? "General"} · ${t.status}` : ""}
+          title={trainer?.name ?? t("trainers.detail.defaultTitle")}
+          description={
+            trainer
+              ? `${trainer.specialization ?? t("trainers.detail.generalSpecialization")} · ${formatStatusLabel(trainer.status, locale, "trainers.status")}`
+              : ""
+          }
         />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle className="text-base">Branch Assignments</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">{t("trainers.detail.branchesTitle")}</CardTitle>
+            </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
-                {(t?.branches ?? []).map((b) => (
+                {(trainer?.branches ?? []).map((b) => (
                   <Badge key={b.id} variant={b.isPrimary ? "default" : "outline"}>
-                    {b.branchName}{b.isPrimary ? " (Primary)" : ""}
+                    {b.branchName}
+                    {b.isPrimary ? ` ${t("trainers.detail.primarySuffix")}` : ""}
                   </Badge>
                 ))}
               </div>
               <PermissionGuard permission="trainers.assign_branch">
                 <div className="flex gap-2">
                   <Select value={branchId} onValueChange={setBranchId}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Assign branch" /></SelectTrigger>
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder={t("trainers.detail.assignBranchPlaceholder")} />
+                    </SelectTrigger>
                     <SelectContent>
                       {(branchesQ.data?.items ?? []).map((b) => (
-                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                        <SelectItem key={b.id} value={b.id}>
+                          {b.name}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button size="sm" disabled={!branchId || addBrM.isPending} onClick={() => addBrM.mutate({ data: { trainerId, branchId, isPrimary: false } })}>
+                  <Button
+                    size="sm"
+                    disabled={!branchId || addBrM.isPending}
+                    onClick={() =>
+                      addBrM.mutate({ data: { trainerId, branchId, isPrimary: false } })
+                    }
+                  >
                     <Plus className="size-4" aria-hidden="true" />
-                    Add
+                    {t("trainers.action.add")}
                   </Button>
                 </div>
               </PermissionGuard>
@@ -113,26 +154,42 @@ function TrainerDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-base">Program Qualifications</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("trainers.detail.qualificationsTitle")}
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
-                {(t?.qualifications ?? []).map((qu) => (
-                  <Badge key={qu.id} variant="outline">{qu.programName}</Badge>
+                {(trainer?.qualifications ?? []).map((qu) => (
+                  <Badge key={qu.id} variant="outline">
+                    {qu.programName}
+                  </Badge>
                 ))}
               </div>
               <PermissionGuard permission="training_programs.assign_trainers">
                 <div className="flex gap-2">
                   <Select value={programId} onValueChange={setProgramId}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Add qualification" /></SelectTrigger>
+                    <SelectTrigger className="flex-1">
+                      <SelectValue
+                        placeholder={t("trainers.detail.addQualificationPlaceholder")}
+                      />
+                    </SelectTrigger>
                     <SelectContent>
                       {(programsQ.data ?? []).map((p) => (
-                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button size="sm" disabled={!programId || addQualM.isPending} onClick={() => addQualM.mutate({ data: { trainerId, programId } })}>
+                  <Button
+                    size="sm"
+                    disabled={!programId || addQualM.isPending}
+                    onClick={() => addQualM.mutate({ data: { trainerId, programId } })}
+                  >
                     <Plus className="size-4" aria-hidden="true" />
-                    Add
+                    {t("trainers.action.add")}
                   </Button>
                 </div>
               </PermissionGuard>
@@ -141,7 +198,9 @@ function TrainerDetailPage() {
         </div>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Weekly Availability &amp; Leave</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base">{t("trainers.detail.availabilityTitle")}</CardTitle>
+          </CardHeader>
           <CardContent className="space-y-4">
             <PermissionGuard permission="trainers.manage_availability">
               <form
@@ -160,51 +219,103 @@ function TrainerDetailPage() {
                 }}
               >
                 <div className="space-y-1">
-                  <Label>Day</Label>
+                  <Label>{t("trainers.detail.field.day")}</Label>
                   <Select value={avDay} onValueChange={setAvDay}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      {DAYS.map((d, i) => <SelectItem key={d} value={String(i)}>{d}</SelectItem>)}
+                      {DAY_INDICES.map((idx) => (
+                        <SelectItem key={idx} value={String(idx)}>
+                          {t(`trainers.day.${idx}`)}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Type</Label>
+                  <Label>{t("trainers.detail.field.type")}</Label>
                   <Select value={avType} onValueChange={(v) => setAvType(v as typeof avType)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="available">Available</SelectItem>
-                      <SelectItem value="unavailable">Unavailable</SelectItem>
+                      <SelectItem value="available">
+                        {t("trainers.availability.available")}
+                      </SelectItem>
+                      <SelectItem value="unavailable">
+                        {t("trainers.availability.unavailable")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Start</Label>
-                  <Input type="time" value={avStart} onChange={(e) => setAvStart(e.target.value)} />
+                  <Label>{t("trainers.detail.field.start")}</Label>
+                  <Input
+                    type="time"
+                    dir="ltr"
+                    value={avStart}
+                    onChange={(e) => setAvStart(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-1">
-                  <Label>End</Label>
-                  <Input type="time" value={avEnd} onChange={(e) => setAvEnd(e.target.value)} />
+                  <Label>{t("trainers.detail.field.end")}</Label>
+                  <Input
+                    type="time"
+                    dir="ltr"
+                    value={avEnd}
+                    onChange={(e) => setAvEnd(e.target.value)}
+                  />
                 </div>
                 <Button type="submit" disabled={addAvM.isPending}>
                   <Plus className="size-4" aria-hidden="true" />
-                  Add
+                  {t("trainers.action.add")}
                 </Button>
               </form>
             </PermissionGuard>
             <DataTable
-              data={t?.availabilities ?? []}
+              data={trainer?.availabilities ?? []}
               isLoading={q.isPending}
-              emptyMessage="No availability windows configured."
+              emptyMessage={t("trainers.detail.availabilityEmpty")}
               columns={[
                 {
                   id: "when",
-                  header: "Day / Date",
+                  header: t("trainers.detail.table.dayDate"),
                   cell: ({ row }) =>
-                    row.original.specificDate ?? (row.original.dayOfWeek !== null ? DAYS[row.original.dayOfWeek] : "—"),
+                    row.original.specificDate ? (
+                      <span dir="ltr">{formatLocaleDate(row.original.specificDate, locale)}</span>
+                    ) : row.original.dayOfWeek !== null ? (
+                      t(`trainers.day.${row.original.dayOfWeek}`)
+                    ) : (
+                      "—"
+                    ),
                 },
-                { accessorKey: "availabilityType", header: "Type", cell: ({ row }) => <Badge variant={row.original.availabilityType === "available" ? "default" : "destructive"} className="capitalize">{row.original.availabilityType}</Badge> },
-                { id: "window", header: "Window", cell: ({ row }) => `${row.original.startTime}–${row.original.endTime}` },
+                {
+                  accessorKey: "availabilityType",
+                  header: t("trainers.detail.table.type"),
+                  cell: ({ row }) => (
+                    <Badge
+                      variant={
+                        row.original.availabilityType === "available" ? "default" : "destructive"
+                      }
+                    >
+                      {formatStatusLabel(
+                        row.original.availabilityType,
+                        locale,
+                        "trainers.availability",
+                      )}
+                    </Badge>
+                  ),
+                },
+                {
+                  id: "window",
+                  header: t("trainers.detail.table.window"),
+                  cell: ({ row }) => (
+                    <span dir="ltr">
+                      {row.original.startTime}–{row.original.endTime}
+                    </span>
+                  ),
+                },
               ]}
             />
           </CardContent>
@@ -214,15 +325,14 @@ function TrainerDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between text-base">
-                <span>Assigned Member Training Programs</span>
+                <span>{t("trainers.detail.assignmentsTitle")}</span>
                 <Button asChild size="sm" variant="outline">
-                  <a href="/program-assignments">View All Assignments</a>
+                  <Link to="/program-assignments">{t("trainers.action.viewAssignments")}</Link>
                 </Button>
               </CardTitle>
             </CardHeader>
             <CardContent className="text-muted-foreground text-sm">
-              Manage active and supporting member training program assignments for this trainer in
-              the Program Assignments module.
+              {t("trainers.detail.assignmentsDescription")}
             </CardContent>
           </Card>
         </PermissionGuard>

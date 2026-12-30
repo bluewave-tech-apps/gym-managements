@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { breadcrumbsFromPathname } from "@/components/layout/breadcrumbs-utils";
 import { AppError } from "@/lib/errors";
 import {
@@ -6,6 +7,7 @@ import {
   formatLocaleDate,
   formatLocaleNumber,
   formatLocaleTime,
+  formatStatusLabel,
   getIntlLocale,
   getLocaleDir,
   getLocalizedErrorMessage,
@@ -14,6 +16,7 @@ import {
   resolveLocale,
   translate,
 } from "@/lib/i18n-utils";
+import { createLocalizedZodErrorMap, translateValidationError } from "@/lib/i18n/validation";
 
 describe("i18n and RTL helpers", () => {
   it("resolves LTR for English and RTL for Arabic", () => {
@@ -71,5 +74,44 @@ describe("i18n and RTL helpers", () => {
     const err = AppError.forbidden("Forbidden");
     expect(getLocalizedErrorMessage(err, "ar")).toBe("ليس لديك صلاحية لتنفيذ هذا الإجراء.");
     expect(getLocalizedErrorMessage(err, "en")).toBe("Forbidden");
+  });
+
+  it("translates Zod validation issues and common schema strings in AR and EN", () => {
+    const emailSchema = z.string().email();
+    const parsed = emailSchema.safeParse("not-an-email");
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(translateValidationError(parsed.error, "ar")).toBe("يرجى إدخال بريد إلكتروني صحيح.");
+      expect(translateValidationError(parsed.error, "en")).toContain("email");
+    }
+    expect(translateValidationError("First name is required", "ar")).toBe("الاسم الأول مطلوب.");
+    expect(translateValidationError("Use YYYY-MM-DD format", "ar")).toBe(
+      "يرجى إدخال تاريخ صحيح بصيغة YYYY-MM-DD.",
+    );
+    const arMap = createLocalizedZodErrorMap("ar");
+    const minResult = z.string().min(5).safeParse("abc", { errorMap: arMap });
+    expect(minResult.success).toBe(false);
+    if (!minResult.success) {
+      expect(minResult.error.issues[0]?.message).toBe("يجب ألا يقل عن 5 أحرف.");
+    }
+  });
+
+  it("formats status labels with localized lookup and safe fallback", () => {
+    expect(formatStatusLabel("pending_review", "en")).toBe("Pending Review");
+    expect(formatStatusLabel(null, "ar")).toBe("—");
+    expect(formatStatusLabel("active", "ar", "members.status")).toBeTruthy();
+  });
+
+  it("keeps interpolation placeholders in parity across EN and AR", () => {
+    const tokenRe = /\{(\w+)\}/g;
+    const mismatches: string[] = [];
+    for (const key of Object.keys(MESSAGES.en) as Array<keyof typeof MESSAGES.en>) {
+      const enTokens = [...MESSAGES.en[key].matchAll(tokenRe)].map((m) => m[1]).sort();
+      const arTokens = [...MESSAGES.ar[key].matchAll(tokenRe)].map((m) => m[1]).sort();
+      if (enTokens.join(",") !== arTokens.join(",")) {
+        mismatches.push(`${key}: en=[${enTokens}] ar=[${arTokens}]`);
+      }
+    }
+    expect(mismatches).toEqual([]);
   });
 });

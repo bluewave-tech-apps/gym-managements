@@ -28,9 +28,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
-import { getErrorMessage } from "@/lib/errors";
+import { formatLocaleDateTime, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   createAccessDeviceFn,
@@ -59,8 +60,9 @@ interface DeviceRow {
 }
 
 function AccessDevicesPage() {
+  useDocumentTitle("access.devices.title");
   const auth = useAuthorization();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [branchId, setBranchId] = React.useState(auth.accessibleBranches[0]?.id ?? "");
@@ -88,78 +90,101 @@ function AccessDevicesPage() {
   const createMutation = useMutation({
     mutationFn: createAccessDeviceFn,
     onSuccess: async (res) => {
-      toast.success("Scanner device registered");
+      toast.success(t("access.devices.registered"));
       setOpen(false);
       setDeviceCode("");
       setName("");
       if (res.rawApiKey) setOneTimeKey(res.rawApiKey);
       await qc.invalidateQueries({ queryKey: membershipKeys.access.devices() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const updateMutation = useMutation({
     mutationFn: updateAccessDeviceFn,
     onSuccess: async () => {
-      toast.success("Device status updated");
+      toast.success(t("access.devices.statusUpdated"));
       await qc.invalidateQueries({ queryKey: membershipKeys.access.devices() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const rotateMutation = useMutation({
     mutationFn: rotateAccessDeviceApiKeyFn,
     onSuccess: (res) => {
-      toast.success("API key rotated");
+      toast.success(t("access.devices.keyRotated"));
       setOneTimeKey(res.rawApiKey);
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const columns: ColumnDef<DeviceRow>[] = [
     {
       accessorKey: "name",
-      header: "Device",
+      header: t("access.devices.device"),
       cell: ({ row }) => (
         <div>
           <div className="font-medium">{row.original.name}</div>
-          <span className="font-mono text-xs text-muted-foreground">{row.original.deviceCode}</span>
+          <span dir="ltr" className="inline-block font-mono text-xs text-muted-foreground">
+            {row.original.deviceCode}
+          </span>
         </div>
       ),
     },
-    { accessorKey: "branchName", header: "Branch" },
+    { accessorKey: "branchName", header: t("common.branch") },
     {
       accessorKey: "accessPointName",
-      header: "Access Point",
+      header: t("access.devices.accessPoint"),
       cell: ({ row }) => (
         <span>
           {row.original.accessPointName}{" "}
-          <span className="text-xs text-muted-foreground capitalize">({row.original.accessPointDirection})</span>
+          <span className="text-xs text-muted-foreground">
+            (
+            {t(
+              `access.enum.directionShort.${row.original.accessPointDirection}`,
+              row.original.accessPointDirection,
+            )}
+            )
+          </span>
         </span>
       ),
     },
     {
       accessorKey: "deviceType",
-      header: "Type",
-      cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.deviceType.replace(/_/g, " ")}</Badge>,
+      header: t("access.devices.type"),
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {t(
+            `access.enum.deviceType.${row.original.deviceType}`,
+            row.original.deviceType.replace(/_/g, " "),
+          )}
+        </Badge>
+      ),
     },
     {
       accessorKey: "status",
-      header: "Status",
+      header: t("access.devices.status"),
       cell: ({ row }) => (
         <Badge
-          variant={row.original.status === "online" ? "default" : row.original.status === "retired" ? "destructive" : "secondary"}
-          className="capitalize"
+          variant={
+            row.original.status === "online"
+              ? "default"
+              : row.original.status === "retired"
+                ? "destructive"
+                : "secondary"
+          }
         >
-          {row.original.status}
+          {t(`access.enum.deviceStatus.${row.original.status}`, row.original.status)}
         </Badge>
       ),
     },
     {
       accessorKey: "lastSeenAt",
-      header: "Last Seen",
+      header: t("access.devices.lastSeen"),
       cell: ({ row }) =>
-        row.original.lastSeenAt ? new Date(row.original.lastSeenAt).toLocaleString() : "Never",
+        row.original.lastSeenAt
+          ? formatLocaleDateTime(row.original.lastSeenAt, locale)
+          : t("access.devices.never"),
     },
     {
       id: "actions",
@@ -173,7 +198,7 @@ function AccessDevicesPage() {
             onClick={() => rotateMutation.mutate({ data: { id: row.original.id } })}
           >
             <KeyRound className="size-3.5" aria-hidden="true" />
-            Rotate Key
+            {t("access.devices.rotateKey")}
           </Button>
           <Button
             size="sm"
@@ -188,7 +213,9 @@ function AccessDevicesPage() {
               })
             }
           >
-            {row.original.status === "retired" ? "Reactivate" : "Retire"}
+            {row.original.status === "retired"
+              ? t("access.devices.reactivate")
+              : t("access.devices.retire")}
           </Button>
         </div>
       ),
@@ -224,65 +251,113 @@ function AccessDevicesPage() {
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Register Scanner Device</DialogTitle>
-              <DialogDescription>
-                A SHA-256 hashed API key (`gmdv_…`) is generated automatically for headless API scans.
-              </DialogDescription>
+              <DialogTitle>{t("access.devices.dialogTitle")}</DialogTitle>
+              <DialogDescription>{t("access.devices.dialogDescription")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label>Branch</Label>
-                <Select value={branchId} onValueChange={(v) => { setBranchId(v); setAccessPointId(""); }}>
-                  <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                <Label>{t("common.branch")}</Label>
+                <Select
+                  value={branchId}
+                  onValueChange={(v) => {
+                    setBranchId(v);
+                    setAccessPointId("");
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("access.devices.selectBranch")} />
+                  </SelectTrigger>
                   <SelectContent>
-                    {auth.accessibleBranches.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                    {auth.accessibleBranches.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Access Point</Label>
+                <Label>{t("access.devices.accessPoint")}</Label>
                 <Select value={accessPointId} onValueChange={setAccessPointId}>
-                  <SelectTrigger><SelectValue placeholder="Select access point" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("access.devices.selectAccessPoint")} />
+                  </SelectTrigger>
                   <SelectContent>
                     {(pointsQuery.data ?? []).map((p) => (
-                      <SelectItem key={p.id} value={p.id}>{p.name} ({p.direction})</SelectItem>
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name} ({t(`access.enum.directionShort.${p.direction}`, p.direction)})
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {(pointsQuery.data ?? []).length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Create an access point first on <Link to="/access/points" className="underline">Access Points</Link>.
+                    {t("access.devices.createPointHint")}{" "}
+                    <Link to="/access/points" className="underline">
+                      {t("access.points.title")}
+                    </Link>
+                    .
                   </p>
                 ) : null}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label>Device Code</Label>
-                  <Input placeholder="DESK-QR-01" value={deviceCode} onChange={(e) => setDeviceCode(e.target.value)} />
+                  <Label>{t("access.devices.code")}</Label>
+                  <Input
+                    dir="ltr"
+                    placeholder={t("access.devices.codePlaceholder")}
+                    value={deviceCode}
+                    onChange={(e) => setDeviceCode(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-1">
-                  <Label>Name</Label>
-                  <Input placeholder="Front Desk Tablet" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Label>{t("access.devices.name")}</Label>
+                  <Input
+                    placeholder={t("access.devices.namePlaceholder")}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
                 </div>
               </div>
               <div className="space-y-1">
-                <Label>Device Type</Label>
-                <Select value={deviceType} onValueChange={(v) => setDeviceType(v as typeof deviceType)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Label>{t("access.devices.type")}</Label>
+                <Select
+                  value={deviceType}
+                  onValueChange={(v) => setDeviceType(v as typeof deviceType)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="qr_scanner">QR Scanner</SelectItem>
-                    <SelectItem value="tablet">Tablet / Kiosk</SelectItem>
-                    <SelectItem value="turnstile_controller">Turnstile Controller</SelectItem>
-                    <SelectItem value="barcode_scanner">Barcode Scanner</SelectItem>
-                    <SelectItem value="rfid_reader">RFID Reader</SelectItem>
+                    <SelectItem value="qr_scanner">
+                      {t("access.enum.deviceType.qr_scanner")}
+                    </SelectItem>
+                    <SelectItem value="tablet">{t("access.enum.deviceType.tablet")}</SelectItem>
+                    <SelectItem value="turnstile_controller">
+                      {t("access.enum.deviceType.turnstile_controller")}
+                    </SelectItem>
+                    <SelectItem value="barcode_scanner">
+                      {t("access.enum.deviceType.barcode_scanner")}
+                    </SelectItem>
+                    <SelectItem value="rfid_reader">
+                      {t("access.enum.deviceType.rfid_reader")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                {t("common.cancel")}
+              </Button>
               <Button
-                disabled={createMutation.isPending || !branchId || !accessPointId || !deviceCode.trim() || !name.trim()}
+                disabled={
+                  createMutation.isPending ||
+                  !branchId ||
+                  !accessPointId ||
+                  !deviceCode.trim() ||
+                  !name.trim()
+                }
                 onClick={() =>
                   createMutation.mutate({
                     data: {
@@ -297,7 +372,7 @@ function AccessDevicesPage() {
                   })
                 }
               >
-                Register & Issue Key
+                {t("access.devices.registerAndIssue")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -306,23 +381,26 @@ function AccessDevicesPage() {
         <Dialog open={Boolean(oneTimeKey)} onOpenChange={(o) => !o && setOneTimeKey(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>One-Time Device API Key</DialogTitle>
-              <DialogDescription>
-                Save this key securely on the scanner device now. Only its SHA-256 hash is stored and it cannot be shown again.
-              </DialogDescription>
+              <DialogTitle>{t("access.devices.oneTimeKeyTitle")}</DialogTitle>
+              <DialogDescription>{t("access.devices.oneTimeKeyDescription")}</DialogDescription>
             </DialogHeader>
             <Alert>
-              <AlertTitle>x-device-api-key</AlertTitle>
+              <AlertTitle dir="ltr" className="font-mono text-xs">
+                x-device-api-key
+              </AlertTitle>
               <AlertDescription className="flex items-center justify-between gap-2 pt-1">
-                <code className="truncate text-xs">{oneTimeKey}</code>
+                <code dir="ltr" className="truncate text-xs">
+                  {oneTimeKey}
+                </code>
                 <Button
                   size="icon-sm"
                   variant="outline"
+                  aria-label={t("access.devices.copyKeyAria")}
                   onClick={async () => {
                     if (!oneTimeKey) return;
                     await navigator.clipboard.writeText(oneTimeKey);
                     setCopied(true);
-                    toast.success("Device API key copied");
+                    toast.success(t("access.devices.keyCopied"));
                     setTimeout(() => setCopied(false), 1800);
                   }}
                 >
@@ -331,7 +409,7 @@ function AccessDevicesPage() {
               </AlertDescription>
             </Alert>
             <DialogFooter>
-              <Button onClick={() => setOneTimeKey(null)}>Done</Button>
+              <Button onClick={() => setOneTimeKey(null)}>{t("access.devices.done")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

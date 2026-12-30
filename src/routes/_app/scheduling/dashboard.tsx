@@ -13,6 +13,8 @@ import { schedulingKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import { getSchedulingDashboardFn } from "@/server/functions/class-sessions";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber } from "@/lib/i18n/index";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 
 export const Route = createFileRoute("/_app/scheduling/dashboard")({
   head: () => ({ meta: [{ title: `Scheduling Dashboard · ${APP_NAME}` }] }),
@@ -20,19 +22,20 @@ export const Route = createFileRoute("/_app/scheduling/dashboard")({
 });
 
 function BarList({ title, items }: { title: string; items: Array<{ label: string; count: number }> }) {
+  const { t, locale } = useI18n();
   const max = Math.max(1, ...items.map((i) => i.count));
   return (
     <Card>
       <CardHeader><CardTitle className="text-sm font-semibold">{title}</CardTitle></CardHeader>
       <CardContent className="space-y-2.5">
         {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No sessions in this window.</p>
+          <p className="text-sm text-muted-foreground">{t("scheduling.dashboard.noSessionsInWindow")}</p>
         ) : (
           items.map((i) => (
             <div key={i.label} className="space-y-1">
               <div className="flex justify-between text-xs">
                 <span className="truncate font-medium">{i.label}</span>
-                <span className="text-muted-foreground">{i.count}</span>
+                <span className="text-muted-foreground">{formatLocaleNumber(i.count, locale)}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary" style={{ width: `${(i.count / max) * 100}%` }} />
@@ -46,7 +49,8 @@ function BarList({ title, items }: { title: string; items: Array<{ label: string
 }
 
 function SchedulingDashboardPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.dashboard.title");
   const [branchId, setBranchId] = React.useState<string>("all");
   const branchesQ = useQuery({
     queryKey: ["branches", "list"],
@@ -61,14 +65,14 @@ function SchedulingDashboardPage() {
   const k = q.data?.kpis;
 
   const cards = [
-    { label: "Today's Sessions", value: k?.todaySessions ?? 0 },
-    { label: "Upcoming (7d)", value: k?.upcomingWeekSessions ?? 0 },
-    { label: "In Progress", value: k?.inProgressSessions ?? 0 },
-    { label: "Cancelled", value: k?.cancelledSessions ?? 0 },
-    { label: "Trainer Conflicts", value: k?.trainerConflicts ?? 0 },
-    { label: "Facility Conflicts", value: k?.facilityConflicts ?? 0 },
-    { label: "Requiring Attention", value: k?.requiringAttention ?? 0 },
-    { label: "Capacity Utilization", value: `${k?.capacityUtilizationPercent ?? 0}%` },
+    { label: t("scheduling.dashboard.kpi.todaySessions"), value: formatLocaleNumber(k?.todaySessions ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.upcomingWeek"), value: formatLocaleNumber(k?.upcomingWeekSessions ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.inProgress"), value: formatLocaleNumber(k?.inProgressSessions ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.cancelled"), value: formatLocaleNumber(k?.cancelledSessions ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.trainerConflicts"), value: formatLocaleNumber(k?.trainerConflicts ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.facilityConflicts"), value: formatLocaleNumber(k?.facilityConflicts ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.requiringAttention"), value: formatLocaleNumber(k?.requiringAttention ?? 0, locale) },
+    { label: t("scheduling.dashboard.kpi.capacityUtilization"), value: `${formatLocaleNumber(k?.capacityUtilizationPercent ?? 0, locale)}%` },
   ];
 
   return (
@@ -98,7 +102,7 @@ function SchedulingDashboardPage() {
                 <Button asChild size="sm">
                   <Link to="/scheduling/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    New Schedule
+                    {t("scheduling.action.newSchedule")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -118,9 +122,9 @@ function SchedulingDashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <BarList title="Sessions by Branch" items={q.data?.byBranch ?? []} />
-          <BarList title="Sessions by Class" items={q.data?.byClass ?? []} />
-          <BarList title="Sessions by Trainer" items={q.data?.byTrainer ?? []} />
+          <BarList title={t("scheduling.dashboard.chart.byBranch")} items={q.data?.byBranch ?? []} />
+          <BarList title={t("scheduling.dashboard.chart.byClass")} items={q.data?.byClass ?? []} />
+          <BarList title={t("scheduling.dashboard.chart.byTrainer")} items={q.data?.byTrainer ?? []} />
         </div>
       </div>
     </ProtectedRoute>

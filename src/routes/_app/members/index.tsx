@@ -34,9 +34,11 @@ import {
   membersListQueryOptions,
   memberTagsQueryOptions,
 } from "@/features/members/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleDate } from "@/lib/i18n-utils";
+import { formatStatusLabel } from "@/lib/i18n/index";
 import type { MemberRow } from "@/server/functions/members";
 
 export const Route = createFileRoute("/_app/members/")({
@@ -61,6 +63,7 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 function MembersListPage() {
   const auth = useAuthorization();
   const { t, locale } = useI18n();
+  useDocumentTitle("members.title");
 
   const [rawSearch, setRawSearch] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
@@ -101,9 +104,21 @@ function MembersListPage() {
       query: debouncedSearch || undefined,
       status: status !== "all" ? (status as MemberRow["status"] & "pending") : undefined,
       branchId: branchId !== "all" ? branchId : null,
-      gender: gender !== "all" ? (gender as "male" | "female" | "other" | "prefer_not_to_say") : undefined,
+      gender:
+        gender !== "all"
+          ? (gender as "male" | "female" | "other" | "prefer_not_to_say")
+          : undefined,
       tagIds: tagId !== "all" ? [tagId] : undefined,
-      subscriptionStatus: subStatus !== "any" ? (subStatus as "none" | "active" | "frozen" | "expired" | "scheduled" | "pending_payment") : undefined,
+      subscriptionStatus:
+        subStatus !== "any"
+          ? (subStatus as
+              | "none"
+              | "active"
+              | "frozen"
+              | "expired"
+              | "scheduled"
+              | "pending_payment")
+          : undefined,
       sortBy: sortCol ?? "created_at",
       sortDir,
       page: pagination.pageIndex + 1,
@@ -119,17 +134,19 @@ function MembersListPage() {
         id: "member_number",
         accessorKey: "memberNumber",
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("members.col.code", "Member Code")} />
+          <DataTableColumnHeader column={column} title={t("members.col.code")} />
         ),
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-medium">{row.original.memberNumber}</span>
+          <span className="font-mono text-xs font-medium" dir="ltr">
+            {row.original.memberNumber}
+          </span>
         ),
       },
       {
         id: "first_name",
         accessorKey: "fullName",
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("members.col.name", "Full Name")} />
+          <DataTableColumnHeader column={column} title={t("members.col.name")} />
         ),
         cell: ({ row }) => {
           const initials = row.original.fullName
@@ -174,28 +191,38 @@ function MembersListPage() {
         id: "primaryPhone",
         accessorKey: "primaryPhone",
         enableSorting: false,
-        header: t("members.col.phone", "Primary Phone"),
-        cell: ({ row }) => <span className="font-mono text-xs">{row.original.primaryPhone ?? "—"}</span>,
+        header: t("members.col.phone"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs" dir="ltr">
+            {row.original.primaryPhone ?? "—"}
+          </span>
+        ),
       },
       {
         id: "email",
         accessorKey: "email",
         enableSorting: false,
-        header: t("members.col.email", "Email"),
-        cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.email ?? "—"}</span>,
+        header: t("members.col.email"),
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground" dir="ltr">
+            {row.original.email ?? "—"}
+          </span>
+        ),
       },
       {
         id: "branch",
         accessorKey: "registrationBranchName",
         enableSorting: false,
-        header: t("members.col.branch", "Registration Branch"),
-        cell: ({ row }) => <span className="text-xs">{row.original.registrationBranchName ?? "—"}</span>,
+        header: t("members.col.branch"),
+        cell: ({ row }) => (
+          <span className="text-xs">{row.original.registrationBranchName ?? "—"}</span>
+        ),
       },
       {
         id: "created_at",
         accessorKey: "createdAt",
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("members.col.date", "Registered")} />
+          <DataTableColumnHeader column={column} title={t("members.col.date")} />
         ),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
@@ -207,11 +234,11 @@ function MembersListPage() {
         id: "status",
         accessorKey: "status",
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("members.col.status", "Status")} />
+          <DataTableColumnHeader column={column} title={t("members.col.status")} />
         ),
         cell: ({ row }) => (
           <Badge variant={statusVariant(row.original.status)}>
-            {t(`members.status.${row.original.status}`, row.original.status)}
+            {formatStatusLabel(row.original.status, locale, "members.status")}
           </Badge>
         ),
       },
@@ -219,15 +246,19 @@ function MembersListPage() {
         id: "subscription",
         accessorKey: "currentSubscriptionStatus",
         enableSorting: false,
-        header: t("members.col.subscription", "Subscription"),
+        header: t("members.col.subscription"),
         cell: ({ row }) =>
           row.original.currentSubscriptionStatus === null ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : row.original.currentSubscriptionStatus === "none" ? (
-            <span className="text-xs text-muted-foreground">{t("members.noSubscription", "No subscription")}</span>
+            <span className="text-xs text-muted-foreground">{t("members.noSubscription")}</span>
           ) : (
             <Badge variant="outline">
-              {t(`members.subStatus.${row.original.currentSubscriptionStatus}`, row.original.currentSubscriptionStatus)}
+              {formatStatusLabel(
+                row.original.currentSubscriptionStatus,
+                locale,
+                "members.subStatus",
+              )}
             </Badge>
           ),
       },
@@ -235,7 +266,7 @@ function MembersListPage() {
         id: "actions",
         enableHiding: false,
         enableSorting: false,
-        header: t("common.actions", "Actions"),
+        header: t("common.actions"),
         cell: ({ row }) => (
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon-sm" asChild aria-label={t("members.viewProfile")}>
@@ -261,21 +292,21 @@ function MembersListPage() {
     <ProtectedRoute permission="members.view" screenCode="SCR-MEM-01">
       <div className="space-y-6">
         <PageHeader
-          title={t("members.title", "Members")}
-          description={t("members.subtitle", "Master member profiles, contacts, documents, consents, and status history.")}
+          title={t("members.title")}
+          description={t("members.subtitle")}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members/dashboard">
                   <LayoutDashboard className="size-4" />
-                  {t("members.dashboard", "Dashboard")}
+                  {t("members.dashboard")}
                 </Link>
               </Button>
               <PermissionGuard permission="members.manage_tags">
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/members/tags">
                     <Tags className="size-4" />
-                    {t("members.tags", "Tags")}
+                    {t("members.tags")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -283,7 +314,7 @@ function MembersListPage() {
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/members/duplicates">
                     <GitMerge className="size-4" />
-                    {t("members.duplicates", "Duplicates")}
+                    {t("members.duplicates")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -291,14 +322,14 @@ function MembersListPage() {
                 <Button variant="outline" size="sm" asChild>
                   <Link to="/members/import">
                     <Upload className="size-4" />
-                    {t("members.import", "Import")}
+                    {t("members.import")}
                   </Link>
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="members.export">
                 <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
                   <Download className="size-4" />
-                  {t("members.export", "Export")}
+                  {t("members.export")}
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="settings.view">
@@ -312,7 +343,7 @@ function MembersListPage() {
                 <Button size="sm" asChild>
                   <Link to="/members/new">
                     <Plus className="size-4" />
-                    {t("members.register", "Register Member")}
+                    {t("members.register")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -323,44 +354,78 @@ function MembersListPage() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
           <Input
             className="sm:col-span-2"
-            placeholder={t("members.searchPlaceholder", "Search code, name, phone, email…")}
+            placeholder={t("members.searchPlaceholder")}
             value={rawSearch}
             onChange={(e) => setRawSearch(e.target.value)}
           />
-          <Select value={status} onValueChange={(v) => { setStatus(v); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-            <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
+          <Select
+            value={status}
+            onValueChange={(v) => {
+              setStatus(v);
+              setPagination((p) => ({ ...p, pageIndex: 0 }));
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={t("members.filter.statusPlaceholder")} />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-              <SelectItem value="suspended">Suspended</SelectItem>
-              <SelectItem value="blocked">Blocked</SelectItem>
-              <SelectItem value="archived">Archived</SelectItem>
+              <SelectItem value="all">{t("members.filter.allStatuses")}</SelectItem>
+              <SelectItem value="active">{t("members.status.active")}</SelectItem>
+              <SelectItem value="pending">{t("members.status.pending")}</SelectItem>
+              <SelectItem value="inactive">{t("members.status.inactive")}</SelectItem>
+              <SelectItem value="suspended">{t("members.status.suspended")}</SelectItem>
+              <SelectItem value="blocked">{t("members.status.blocked")}</SelectItem>
+              <SelectItem value="archived">{t("members.status.archived")}</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={branchId} onValueChange={(v) => { setBranchId(v); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-            <SelectTrigger><SelectValue placeholder="Branch" /></SelectTrigger>
+          <Select
+            value={branchId}
+            onValueChange={(v) => {
+              setBranchId(v);
+              setPagination((p) => ({ ...p, pageIndex: 0 }));
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={t("members.filter.branchPlaceholder")} />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Accessible Branches</SelectItem>
+              <SelectItem value="all">{t("members.filter.allAccessibleBranches")}</SelectItem>
               {auth.accessibleBranches.map((b) => (
-                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                <SelectItem key={b.id} value={b.id}>
+                  {b.name}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={gender} onValueChange={(v) => { setGender(v); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-            <SelectTrigger><SelectValue placeholder="Gender" /></SelectTrigger>
+          <Select
+            value={gender}
+            onValueChange={(v) => {
+              setGender(v);
+              setPagination((p) => ({ ...p, pageIndex: 0 }));
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={t("members.filter.genderPlaceholder")} />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Genders</SelectItem>
-              <SelectItem value="male">Male</SelectItem>
-              <SelectItem value="female">Female</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
+              <SelectItem value="all">{t("members.filter.allGenders")}</SelectItem>
+              <SelectItem value="male">{t("members.gender.male")}</SelectItem>
+              <SelectItem value="female">{t("members.gender.female")}</SelectItem>
+              <SelectItem value="other">{t("members.gender.other")}</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={tagId} onValueChange={(v) => { setTagId(v); setPagination((p) => ({ ...p, pageIndex: 0 })); }}>
-            <SelectTrigger><SelectValue placeholder="Tag" /></SelectTrigger>
+          <Select
+            value={tagId}
+            onValueChange={(v) => {
+              setTagId(v);
+              setPagination((p) => ({ ...p, pageIndex: 0 }));
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={t("members.filter.tagPlaceholder")} />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Tags</SelectItem>
+              <SelectItem value="all">{t("members.filter.allTags")}</SelectItem>
               {(tagsQ.data ?? []).map((tag) => (
                 <SelectItem key={tag.id} value={tag.id}>
                   {locale === "ar" ? tag.nameAr : tag.nameEn}
@@ -371,9 +436,9 @@ function MembersListPage() {
         </div>
 
         <PermissionGuard permission="subscriptions.view">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground">Subscription filter:</span>
-            {["any", "none", "active", "frozen", "expired", "scheduled"].map((s) => (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-muted-foreground">{t("members.filter.subscriptionLabel")}</span>
+            {(["any", "none", "active", "frozen", "expired", "scheduled"] as const).map((s) => (
               <Button
                 key={s}
                 variant={subStatus === s ? "default" : "outline"}
@@ -384,7 +449,7 @@ function MembersListPage() {
                   setPagination((p) => ({ ...p, pageIndex: 0 }));
                 }}
               >
-                {s === "any" ? "Any" : s}
+                {s === "any" ? t("members.filter.any") : t(`members.subStatus.${s}`)}
               </Button>
             ))}
           </div>
@@ -407,7 +472,7 @@ function MembersListPage() {
             onPaginationChange={setPagination}
             sorting={sorting}
             onSortingChange={setSorting}
-            emptyMessage={t("members.empty", "No members match the current filters.")}
+            emptyMessage={t("members.empty")}
           />
         )}
 

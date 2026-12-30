@@ -7,6 +7,9 @@ import { DataTable } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDate, formatStatusLabel } from "@/lib/i18n-utils";
 import { listWorkoutsFn } from "@/server/functions/training-workouts";
 
 export const Route = createFileRoute("/_app/workouts/reviews")({
@@ -15,6 +18,9 @@ export const Route = createFileRoute("/_app/workouts/reviews")({
 });
 
 function TrainerReviewsQueuePage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("workouts.reviews.pageTitle");
+
   const q = useQuery({
     queryKey: ["workouts", "reviews_queue"],
     queryFn: () => listWorkoutsFn({ data: { status: "completed", reviewStatus: "pending" } }),
@@ -24,12 +30,12 @@ function TrainerReviewsQueuePage() {
     <ProtectedRoute permission="training_programs.workouts.review" screenCode="SCR-WRK-03">
       <div className="space-y-6">
         <PageHeader
-          title="Trainer Review Queue"
-          description="Completed workouts awaiting trainer feedback."
+          title={t("workouts.reviews.title")}
+          description={t("workouts.reviews.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/workouts">
-                <ArrowLeft className="size-4 rtl:rotate-180" /> All Workouts
+                <ArrowLeft className="size-4 rtl:rotate-180" /> {t("workouts.action.allWorkouts")}
               </Link>
             </Button>
           }
@@ -37,11 +43,11 @@ function TrainerReviewsQueuePage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="All completed workouts have been reviewed."
+          emptyMessage={t("workouts.reviews.empty")}
           columns={[
             {
               accessorKey: "sessionName",
-              header: "Session",
+              header: t("workouts.table.session"),
               cell: ({ row }) => (
                 <Link
                   to="/workouts/$workoutId"
@@ -52,15 +58,21 @@ function TrainerReviewsQueuePage() {
                 </Link>
               ),
             },
-            { accessorKey: "memberName", header: "Member" },
-            { accessorKey: "programName", header: "Program" },
-            { accessorKey: "scheduledDate", header: "Date" },
+            { accessorKey: "memberName", header: t("workouts.table.member") },
+            { accessorKey: "programName", header: t("workouts.table.program") },
+            {
+              accessorKey: "scheduledDate",
+              header: t("workouts.table.date"),
+              cell: ({ row }) => (
+                <span dir="ltr">{formatLocaleDate(row.original.scheduledDate, locale)}</span>
+              ),
+            },
             {
               accessorKey: "reviewStatus",
-              header: "Review Status",
+              header: t("workouts.table.reviewStatus"),
               cell: ({ row }) => (
-                <Badge variant="secondary" className="capitalize">
-                  {row.original.reviewStatus.replace("_", " ")}
+                <Badge variant="secondary">
+                  {formatStatusLabel(row.original.reviewStatus, locale, "workouts.reviewStatus")}
                 </Badge>
               ),
             },

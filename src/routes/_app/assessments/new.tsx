@@ -19,7 +19,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { assessmentKeys } from "@/lib/query-keys";
 import {
   createAssessmentFn,
@@ -31,17 +33,12 @@ export const Route = createFileRoute("/_app/assessments/new")({
   component: NewAssessmentPage,
 });
 
-const DAYS = [
-  { n: 1, label: "Mon" },
-  { n: 2, label: "Tue" },
-  { n: 3, label: "Wed" },
-  { n: 4, label: "Thu" },
-  { n: 5, label: "Fri" },
-  { n: 6, label: "Sat" },
-  { n: 7, label: "Sun" },
-];
+const DAY_NUMBERS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 function NewAssessmentPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("assessments.new.pageTitle");
+
   const qc = useQueryClient();
   const navigate = useNavigate();
 
@@ -63,8 +60,20 @@ function NewAssessmentPage() {
   const [metrics, setMetrics] = useState<
     Array<{ code: string; label: string; category: string; value: string; unit: string }>
   >([
-    { code: "weight_kg", label: "Body Weight", category: "physical", value: "", unit: "kg" },
-    { code: "height_cm", label: "Height", category: "physical", value: "", unit: "cm" },
+    {
+      code: "weight_kg",
+      label: t("assessments.new.metrics.bodyWeight"),
+      category: "physical",
+      value: "",
+      unit: "kg",
+    },
+    {
+      code: "height_cm",
+      label: t("assessments.new.metrics.height"),
+      category: "physical",
+      value: "",
+      unit: "cm",
+    },
   ]);
 
   const mut = useMutation({
@@ -95,23 +104,23 @@ function NewAssessmentPage() {
         },
       }),
     onSuccess: (res) => {
-      toast.success(`Created assessment ${res.assessmentNumber}.`);
+      toast.success(t("assessments.new.toast.created", { number: res.assessmentNumber }));
       void qc.invalidateQueries({ queryKey: assessmentKeys.all() });
       void navigate({ to: "/assessments/$assessmentId", params: { assessmentId: res.id } });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   return (
     <ProtectedRoute permission="training_programs.assessments.create" screenCode="SCR-ASM-02">
       <div className="space-y-6">
         <PageHeader
-          title="New Member Assessment"
-          description="Record member baseline metrics, goals, and schedule preferences before assigning a program."
+          title={t("assessments.new.title")}
+          description={t("assessments.new.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/assessments">
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Back
+                <ArrowLeft className="size-4 rtl:rotate-180" /> {t("assessments.action.back")}
               </Link>
             </Button>
           }
@@ -121,7 +130,7 @@ function NewAssessmentPage() {
           <CardContent className="space-y-6 pt-6">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Member *</Label>
+                <Label>{t("assessments.new.field.member")}</Label>
                 <Select
                   value={memberId}
                   onValueChange={(v) => {
@@ -131,22 +140,22 @@ function NewAssessmentPage() {
                   }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select member" />
+                    <SelectValue placeholder={t("assessments.new.field.memberPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {(optsQ.data?.members ?? []).map((m) => (
                       <SelectItem key={m.id} value={m.id}>
-                        {m.fullName} ({m.memberNumber})
+                        {m.fullName} (<span dir="ltr">{m.memberNumber}</span>)
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Branch *</Label>
+                <Label>{t("assessments.new.field.branch")}</Label>
                 <Select value={branchId} onValueChange={setBranchId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select branch" />
+                    <SelectValue placeholder={t("assessments.new.field.branchPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {(optsQ.data?.branches ?? []).map((b) => (
@@ -158,32 +167,35 @@ function NewAssessmentPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Assessment Date *</Label>
+                <Label>{t("assessments.new.field.date")}</Label>
                 <Input
                   type="date"
+                  dir="ltr"
                   value={assessmentDate}
                   onChange={(e) => setAssessmentDate(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Fitness Level *</Label>
+                <Label>{t("assessments.new.field.fitnessLevel")}</Label>
                 <Select value={fitnessLevel} onValueChange={setFitnessLevel}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="beginner">Beginner</SelectItem>
-                    <SelectItem value="intermediate">Intermediate</SelectItem>
-                    <SelectItem value="advanced">Advanced</SelectItem>
-                    <SelectItem value="all_levels">All levels</SelectItem>
+                    <SelectItem value="beginner">{t("assessments.level.beginner")}</SelectItem>
+                    <SelectItem value="intermediate">
+                      {t("assessments.level.intermediate")}
+                    </SelectItem>
+                    <SelectItem value="advanced">{t("assessments.level.advanced")}</SelectItem>
+                    <SelectItem value="all_levels">{t("assessments.level.all_levels")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Primary Goal *</Label>
+                <Label>{t("assessments.new.field.primaryGoal")}</Label>
                 <Select value={primaryGoalId} onValueChange={setPrimaryGoalId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select primary goal" />
+                    <SelectValue placeholder={t("assessments.new.field.primaryGoalPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {(optsQ.data?.goals ?? []).map((g) => (
@@ -195,9 +207,10 @@ function NewAssessmentPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Preferred Session Duration (min)</Label>
+                <Label>{t("assessments.new.field.sessionDuration")}</Label>
                 <Input
                   type="number"
+                  dir="ltr"
                   min={10}
                   max={300}
                   value={prefDuration}
@@ -207,19 +220,21 @@ function NewAssessmentPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Preferred Training Days</Label>
+              <Label>{t("assessments.new.field.preferredDays")}</Label>
               <div className="flex flex-wrap gap-3">
-                {DAYS.map((d) => (
-                  <label key={d.n} className="flex items-center gap-1.5 text-sm">
+                {DAY_NUMBERS.map((dayNum) => (
+                  <label key={dayNum} className="flex items-center gap-1.5 text-sm">
                     <Checkbox
-                      checked={prefDays.includes(d.n)}
+                      checked={prefDays.includes(dayNum)}
                       onCheckedChange={() =>
                         setPrefDays((prev) =>
-                          prev.includes(d.n) ? prev.filter((x) => x !== d.n) : [...prev, d.n],
+                          prev.includes(dayNum)
+                            ? prev.filter((x) => x !== dayNum)
+                            : [...prev, dayNum],
                         )
                       }
                     />
-                    {d.label}
+                    {t(`assessments.day.${dayNum}`)}
                   </label>
                 ))}
               </div>
@@ -227,7 +242,7 @@ function NewAssessmentPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-sm">Measurements & Fitness Metrics</CardTitle>
+                <CardTitle className="text-sm">{t("assessments.new.metrics.title")}</CardTitle>
                 <Button
                   size="sm"
                   variant="outline"
@@ -238,7 +253,7 @@ function NewAssessmentPage() {
                     ])
                   }
                 >
-                  <Plus className="size-4" /> Add Metric
+                  <Plus className="size-4" /> {t("assessments.action.addMetric")}
                 </Button>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -246,7 +261,7 @@ function NewAssessmentPage() {
                   <div key={idx} className="grid grid-cols-12 gap-2">
                     <Input
                       className="col-span-4"
-                      placeholder="Label"
+                      placeholder={t("assessments.new.metrics.labelPlaceholder")}
                       value={m.label}
                       onChange={(e) =>
                         setMetrics((prev) =>
@@ -256,7 +271,8 @@ function NewAssessmentPage() {
                     />
                     <Input
                       className="col-span-3"
-                      placeholder="Value"
+                      dir="ltr"
+                      placeholder={t("assessments.new.metrics.valuePlaceholder")}
                       value={m.value}
                       onChange={(e) =>
                         setMetrics((prev) =>
@@ -266,7 +282,8 @@ function NewAssessmentPage() {
                     />
                     <Input
                       className="col-span-3"
-                      placeholder="Unit (kg, cm, %)"
+                      dir="ltr"
+                      placeholder={t("assessments.new.metrics.unitPlaceholder")}
                       value={m.unit}
                       onChange={(e) =>
                         setMetrics((prev) =>
@@ -278,6 +295,7 @@ function NewAssessmentPage() {
                       className="col-span-2"
                       size="icon"
                       variant="ghost"
+                      aria-label={t("assessments.action.removeMetric")}
                       onClick={() => setMetrics((prev) => prev.filter((_, i) => i !== idx))}
                     >
                       <Trash2 className="text-destructive size-4" />
@@ -289,18 +307,18 @@ function NewAssessmentPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Training Experience</Label>
+                <Label>{t("assessments.new.field.experience")}</Label>
                 <Textarea
                   value={trainingExperience}
                   onChange={(e) => setTrainingExperience(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Trainer Notes</Label>
+                <Label>{t("assessments.new.field.trainerNotes")}</Label>
                 <Textarea value={trainerNotes} onChange={(e) => setTrainerNotes(e.target.value)} />
               </div>
               <div className="space-y-1.5 md:col-span-2">
-                <Label>Recommendations</Label>
+                <Label>{t("assessments.new.field.recommendations")}</Label>
                 <Textarea
                   value={recommendations}
                   onChange={(e) => setRecommendations(e.target.value)}
@@ -310,13 +328,13 @@ function NewAssessmentPage() {
 
             <div className="flex justify-end gap-2">
               <Button asChild variant="outline">
-                <Link to="/assessments">Cancel</Link>
+                <Link to="/assessments">{t("assessments.action.cancel")}</Link>
               </Button>
               <Button
                 disabled={mut.isPending || !branchId || !memberId || !primaryGoalId}
                 onClick={() => mut.mutate()}
               >
-                {mut.isPending ? "Saving..." : "Save Draft Assessment"}
+                {mut.isPending ? t("assessments.action.saving") : t("assessments.action.saveDraft")}
               </Button>
             </div>
           </CardContent>

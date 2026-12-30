@@ -16,6 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDate, formatStatusLabel } from "@/lib/i18n-utils";
 import { assignmentKeys } from "@/lib/query-keys";
 import { listProgramAssignmentsFn } from "@/server/functions/training-assignments";
 
@@ -25,6 +28,9 @@ export const Route = createFileRoute("/_app/program-assignments/")({
 });
 
 function ProgramAssignmentsListPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("assignments.pageTitle");
+
   const [status, setStatus] = useState<
     "all" | "scheduled" | "active" | "paused" | "completed" | "cancelled"
   >("all");
@@ -40,13 +46,13 @@ function ProgramAssignmentsListPage() {
     <ProtectedRoute permission="training_programs.assignments.view" screenCode="SCR-ASN-01">
       <div className="space-y-6">
         <PageHeader
-          title="Program Assignments"
-          description="Independent member training program snapshots, active plans, and assigned trainers."
+          title={t("assignments.title")}
+          description={t("assignments.subtitle")}
           actions={
             <PermissionGuard permission="training_programs.assignments.create">
               <Button asChild size="sm">
                 <Link to="/program-assignments/new">
-                  <Plus className="size-4" /> Assign Program
+                  <Plus className="size-4" /> {t("assignments.action.assign")}
                 </Link>
               </Button>
             </PermissionGuard>
@@ -59,12 +65,12 @@ function ProgramAssignmentsListPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="scheduled">Scheduled</SelectItem>
-              <SelectItem value="paused">Paused</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="all">{t("assignments.status.all")}</SelectItem>
+              <SelectItem value="active">{t("assignments.status.active")}</SelectItem>
+              <SelectItem value="scheduled">{t("assignments.status.scheduled")}</SelectItem>
+              <SelectItem value="paused">{t("assignments.status.paused")}</SelectItem>
+              <SelectItem value="completed">{t("assignments.status.completed")}</SelectItem>
+              <SelectItem value="cancelled">{t("assignments.status.cancelled")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -72,55 +78,54 @@ function ProgramAssignmentsListPage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No member training programs assigned yet."
+          emptyMessage={t("assignments.empty")}
           columns={[
             {
               accessorKey: "assignmentNumber",
-              header: "Assignment #",
+              header: t("assignments.table.assignmentNumber"),
               cell: ({ row }) => (
                 <Link
                   to="/program-assignments/$assignmentId"
                   params={{ assignmentId: row.original.id }}
+                  dir="ltr"
                   className="font-medium hover:underline"
                 >
                   {row.original.assignmentNumber}
                 </Link>
               ),
             },
-            { accessorKey: "memberName", header: "Member" },
+            { accessorKey: "memberName", header: t("assignments.table.member") },
             {
               accessorKey: "programName",
-              header: "Program",
+              header: t("assignments.table.program"),
               cell: ({ row }) => (
                 <div>
                   <div>{row.original.programName}</div>
                   <div className="text-muted-foreground text-xs">
-                    Source V{row.original.sourceVersionNumber}
-                    {row.original.isCustomized ? " · Customized" : ""}
+                    {t("assignments.sourceVersion", { version: row.original.sourceVersionNumber })}
+                    {row.original.isCustomized ? ` · ${t("assignments.customized")}` : ""}
                   </div>
                 </div>
               ),
             },
-            { accessorKey: "branchName", header: "Branch" },
-            { accessorKey: "primaryTrainerName", header: "Primary Trainer" },
+            { accessorKey: "branchName", header: t("assignments.table.branch") },
+            { accessorKey: "primaryTrainerName", header: t("assignments.table.primaryTrainer") },
             {
               id: "dates",
-              header: "Dates",
+              header: t("assignments.table.dates"),
               cell: ({ row }) => (
-                <span className="text-xs">
-                  {row.original.startDate} → {row.original.plannedEndDate}
+                <span className="text-xs" dir="ltr">
+                  {formatLocaleDate(row.original.startDate, locale)} →{" "}
+                  {formatLocaleDate(row.original.plannedEndDate, locale)}
                 </span>
               ),
             },
             {
               accessorKey: "status",
-              header: "Status",
+              header: t("assignments.table.status"),
               cell: ({ row }) => (
-                <Badge
-                  variant={row.original.status === "active" ? "default" : "outline"}
-                  className="capitalize"
-                >
-                  {row.original.status}
+                <Badge variant={row.original.status === "active" ? "default" : "outline"}>
+                  {formatStatusLabel(row.original.status, locale, "assignments.status")}
                 </Badge>
               ),
             },

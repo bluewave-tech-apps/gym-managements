@@ -8,6 +8,7 @@ export {
   formatLocaleDateTime,
   formatLocaleNumber,
   formatLocaleTime,
+  formatStatusLabel,
   getIntlLocale,
   getLocaleDir,
   getLocalizedErrorMessage,

@@ -10,6 +10,7 @@ import { ScheduleCalendarView } from "@/features/scheduling/components/schedule-
 import { schedulingKeys, trainerKeys } from "@/lib/query-keys";
 import { listTrainersDetailedFn } from "@/server/functions/trainers-admin";
 import { listClassSessionsFn } from "@/server/functions/class-sessions";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/scheduling/trainers")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/_app/scheduling/trainers")({
 
 function TrainerScheduleCalendarPage() {
   const { t } = useI18n();
+  useDocumentTitle("scheduling.trainers.title");
   const [mode, setMode] = React.useState<"day" | "week" | "month">("week");
   const [anchorDate, setAnchorDate] = React.useState(() => new Date());
   const [trainerId, setTrainerId] = React.useState("all");
@@ -42,10 +44,10 @@ function TrainerScheduleCalendarPage() {
           description={t("scheduling.trainers.subtitle")}
           actions={
             <Select value={trainerId} onValueChange={setTrainerId}>
-              <SelectTrigger className="w-56"><SelectValue placeholder={t("common.all")} /></SelectTrigger>
+              <SelectTrigger className="w-56"><SelectValue placeholder={t("scheduling.filter.allTrainers")} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{t("common.all")}</SelectItem>
-                {(trainersQ.data ?? []).map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                <SelectItem value="all">{t("scheduling.filter.allTrainers")}</SelectItem>
+                {(trainersQ.data ?? []).map((tr) => <SelectItem key={tr.id} value={tr.id}>{tr.name}</SelectItem>)}
               </SelectContent>
             </Select>
           }

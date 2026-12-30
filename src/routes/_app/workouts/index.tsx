@@ -16,6 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDate, formatStatusLabel } from "@/lib/i18n-utils";
 import { listWorkoutsFn } from "@/server/functions/training-workouts";
 
 export const Route = createFileRoute("/_app/workouts/")({
@@ -24,6 +27,9 @@ export const Route = createFileRoute("/_app/workouts/")({
 });
 
 function WorkoutsListPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("workouts.pageTitle");
+
   const [status, setStatus] = useState<
     "all" | "scheduled" | "in_progress" | "completed" | "skipped" | "cancelled"
   >("all");
@@ -38,13 +44,13 @@ function WorkoutsListPage() {
     <ProtectedRoute permission="training_programs.workouts.view" screenCode="SCR-WRK-01">
       <div className="space-y-6">
         <PageHeader
-          title="Workouts"
-          description="Member workout execution logs and trainer review status."
+          title={t("workouts.title")}
+          description={t("workouts.subtitle")}
           actions={
             <PermissionGuard permission="training_programs.workouts.review">
               <Button asChild size="sm" variant="outline">
                 <Link to="/workouts/reviews">
-                  <ClipboardCheck className="size-4" /> Review Queue
+                  <ClipboardCheck className="size-4" /> {t("workouts.action.reviewQueue")}
                 </Link>
               </Button>
             </PermissionGuard>
@@ -56,10 +62,10 @@ function WorkoutsListPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="in_progress">In Progress</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="skipped">Skipped</SelectItem>
+              <SelectItem value="all">{t("workouts.status.all")}</SelectItem>
+              <SelectItem value="in_progress">{t("workouts.status.in_progress")}</SelectItem>
+              <SelectItem value="completed">{t("workouts.status.completed")}</SelectItem>
+              <SelectItem value="skipped">{t("workouts.status.skipped")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -67,11 +73,11 @@ function WorkoutsListPage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No logged workout sessions yet."
+          emptyMessage={t("workouts.empty")}
           columns={[
             {
               accessorKey: "sessionName",
-              header: "Session",
+              header: t("workouts.table.session"),
               cell: ({ row }) => (
                 <Link
                   to="/workouts/$workoutId"
@@ -82,32 +88,34 @@ function WorkoutsListPage() {
                 </Link>
               ),
             },
-            { accessorKey: "memberName", header: "Member" },
-            { accessorKey: "programName", header: "Program" },
-            { accessorKey: "scheduledDate", header: "Date" },
+            { accessorKey: "memberName", header: t("workouts.table.member") },
+            { accessorKey: "programName", header: t("workouts.table.program") },
+            {
+              accessorKey: "scheduledDate",
+              header: t("workouts.table.date"),
+              cell: ({ row }) => (
+                <span dir="ltr">{formatLocaleDate(row.original.scheduledDate, locale)}</span>
+              ),
+            },
             {
               accessorKey: "status",
-              header: "Status",
+              header: t("workouts.table.status"),
               cell: ({ row }) => (
-                <Badge
-                  variant={row.original.status === "completed" ? "default" : "outline"}
-                  className="capitalize"
-                >
-                  {row.original.status.replace("_", " ")}
+                <Badge variant={row.original.status === "completed" ? "default" : "outline"}>
+                  {formatStatusLabel(row.original.status, locale, "workouts.status")}
                 </Badge>
               ),
             },
             {
               accessorKey: "reviewStatus",
-              header: "Trainer Review",
+              header: t("workouts.table.trainerReview"),
               cell: ({ row }) => (
                 <Badge
                   variant={
                     row.original.reviewStatus === "needs_attention" ? "destructive" : "secondary"
                   }
-                  className="capitalize"
                 >
-                  {row.original.reviewStatus.replace("_", " ")}
+                  {formatStatusLabel(row.original.reviewStatus, locale, "workouts.reviewStatus")}
                 </Badge>
               ),
             },

@@ -6,6 +6,9 @@ import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
 import { Input } from "@/components/ui/input";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime } from "@/lib/i18n-utils";
 import { programKeys } from "@/lib/query-keys";
 import { listTrainingAuditLogsFn } from "@/server/functions/training-settings";
 
@@ -15,6 +18,9 @@ export const Route = createFileRoute("/_app/training-programs/audit")({
 });
 
 function TrainingAuditLogsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.audit.pageTitle");
+
   const [actionFilter, setActionFilter] = useState("");
   const q = useQuery({
     queryKey: programKeys.audit({ action: actionFilter }),
@@ -25,42 +31,59 @@ function TrainingAuditLogsPage() {
     <ProtectedRoute permission="training_programs.audit.view" screenCode="SCR-PRG-10">
       <div className="space-y-6">
         <PageHeader
-          title="Training Programs Audit Logs"
-          description="Immutable append-only history of program publishing, assignments, snapshot customizations, trainer changes, and lifecycle actions."
+          title={t("training.audit.title")}
+          description={t("training.audit.description")}
         />
         <Input
           className="max-w-sm"
-          placeholder="Filter by action (e.g. snapshot, pause, extended)..."
+          placeholder={t("training.audit.filterPlaceholder")}
+          aria-label={t("training.audit.filterAria")}
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
         />
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No training audit logs found."
+          emptyMessage={t("training.audit.empty")}
           columns={[
             {
               accessorKey: "createdAt",
-              header: "Timestamp",
+              header: t("training.audit.col.timestamp"),
               cell: ({ row }) => (
-                <span className="text-xs">
-                  {row.original.createdAt.slice(0, 19).replace("T", " ")}
+                <span dir="ltr" className="text-xs">
+                  {formatLocaleDateTime(row.original.createdAt, locale)}
                 </span>
               ),
             },
-            { accessorKey: "action", header: "Action" },
-            { accessorKey: "entityType", header: "Entity" },
-            { accessorKey: "changedByName", header: "Actor" },
+            {
+              accessorKey: "action",
+              header: t("training.audit.col.action"),
+              cell: ({ row }) => (
+                <span dir="ltr" className="font-mono text-xs">
+                  {row.original.action}
+                </span>
+              ),
+            },
+            {
+              accessorKey: "entityType",
+              header: t("training.audit.col.entity"),
+              cell: ({ row }) => (
+                <span dir="ltr" className="font-mono text-xs">
+                  {row.original.entityType}
+                </span>
+              ),
+            },
+            { accessorKey: "changedByName", header: t("training.audit.col.actor") },
             {
               accessorKey: "reason",
-              header: "Reason",
+              header: t("training.audit.col.reason"),
               cell: ({ row }) => row.original.reason ?? "—",
             },
             {
               id: "diff",
-              header: "Changes",
+              header: t("training.audit.col.changes"),
               cell: ({ row }) => (
-                <pre className="bg-muted max-w-xs overflow-auto rounded p-1.5 text-[10px]">
+                <pre dir="ltr" className="bg-muted max-w-xs overflow-auto rounded p-1.5 text-start text-[10px]">
                   {JSON.stringify(
                     { old: row.original.oldValues, new: row.original.newValues },
                     null,

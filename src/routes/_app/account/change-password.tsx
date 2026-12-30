@@ -6,10 +6,19 @@ import { APP_NAME } from "@/config/app";
 import { changePasswordSchema } from "@/features/auth/schemas";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { changePasswordFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/_app/account/change-password")({
@@ -20,6 +29,8 @@ export const Route = createFileRoute("/_app/account/change-password")({
 });
 
 function ChangePasswordPage() {
+  useDocumentTitle("account.password.title");
+  const { locale, t } = useI18n();
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -37,7 +48,7 @@ function ChangePasswordPage() {
     },
     onError: (err) => {
       setSuccess(false);
-      setErrorMsg(getErrorMessage(err));
+      setErrorMsg(getLocalizedErrorMessage(err, locale));
     },
   });
 
@@ -51,7 +62,11 @@ function ChangePasswordPage() {
       confirmPassword,
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? "Check your password fields.");
+      setErrorMsg(
+        parsed.error.issues[0]
+          ? translateValidationError(parsed.error.issues[0], locale)
+          : t("account.password.invalidFields"),
+      );
       return;
     }
     mutation.mutate({ data: parsed.data });
@@ -59,12 +74,15 @@ function ChangePasswordPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Change password" description="Update your account password securely." />
+      <PageHeader
+        title={t("account.password.title")}
+        description={t("account.password.subtitle")}
+      />
       <Card className="max-w-lg">
         <CardHeader>
-          <CardTitle>Password</CardTitle>
+          <CardTitle>{t("account.password.cardTitle")}</CardTitle>
           <CardDescription>
-            Minimum 10 characters including uppercase, lowercase, a number, and a special character.
+            {t("account.password.cardDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -73,19 +91,27 @@ function ChangePasswordPage() {
               role="alert"
               className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
             >
-              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
               <span>{errorMsg}</span>
             </div>
           ) : null}
           {success ? (
             <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>Your password has been updated.</span>
+              <CheckCircle2
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{t("account.password.successMessage")}</span>
             </div>
           ) : null}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="cp-current">Current password</Label>
+              <Label htmlFor="cp-current">
+                {t("account.password.currentLabel")}
+              </Label>
               <Input
                 id="cp-current"
                 type="password"
@@ -96,7 +122,7 @@ function ChangePasswordPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cp-new">New password</Label>
+              <Label htmlFor="cp-new">{t("account.password.newLabel")}</Label>
               <Input
                 id="cp-new"
                 type="password"
@@ -107,7 +133,9 @@ function ChangePasswordPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cp-confirm">Confirm new password</Label>
+              <Label htmlFor="cp-confirm">
+                {t("account.password.confirmLabel")}
+              </Label>
               <Input
                 id="cp-confirm"
                 type="password"
@@ -121,10 +149,10 @@ function ChangePasswordPage() {
               {mutation.isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Updating…
+                  {t("account.password.submitting")}
                 </>
               ) : (
-                "Update password"
+                t("account.password.submitButton")
               )}
             </Button>
           </form>

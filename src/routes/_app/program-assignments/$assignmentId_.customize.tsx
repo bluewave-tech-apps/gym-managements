@@ -36,7 +36,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { assignmentKeys, exerciseKeys } from "@/lib/query-keys";
 import { listExercisesFn } from "@/server/functions/training-exercises";
 import {
@@ -76,9 +78,20 @@ function SortableSnapshotRow({
 }: {
   ex: SnapshotEx;
   busy: boolean;
-  onSave: (id: string, patch: { sets: number | null; minReps: number | null; maxReps: number | null; targetWeight: number | null; restSeconds: number | null; targetDurationSeconds: number | null }) => void;
+  onSave: (
+    id: string,
+    patch: {
+      sets: number | null;
+      minReps: number | null;
+      maxReps: number | null;
+      targetWeight: number | null;
+      restSeconds: number | null;
+      targetDurationSeconds: number | null;
+    },
+  ) => void;
   onRemove: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: ex.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
 
@@ -107,12 +120,12 @@ function SortableSnapshotRow({
             className="text-muted-foreground cursor-grab"
             {...attributes}
             {...listeners}
-            aria-label="Drag to reorder"
+            aria-label={t("assignments.action.dragToReorder")}
           >
             <GripVertical className="size-4" />
           </button>
           <span className="font-medium">{ex.exerciseName}</span>
-          {ex.isCustomized ? <Badge variant="secondary">Customized</Badge> : null}
+          {ex.isCustomized ? <Badge variant="secondary">{t("assignments.customized")}</Badge> : null}
         </div>
         <div className="flex gap-1">
           <Button
@@ -130,29 +143,77 @@ function SortableSnapshotRow({
               })
             }
           >
-            <Save className="size-3.5" /> Save
+            <Save className="size-3.5" /> {t("assignments.action.save")}
           </Button>
-          <Button size="icon" variant="ghost" disabled={busy} onClick={() => onRemove(ex.id)}>
+          <Button
+            size="icon"
+            variant="ghost"
+            disabled={busy}
+            aria-label={t("assignments.action.removeExercise")}
+            onClick={() => onRemove(ex.id)}
+          >
             <Trash2 className="text-destructive size-4" />
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
-        <Input type="number" placeholder="Sets" value={sets} onChange={(e) => setSets(e.target.value)} />
-        <Input type="number" placeholder="Min" value={minReps} onChange={(e) => setMinReps(e.target.value)} />
-        <Input type="number" placeholder="Max" value={maxReps} onChange={(e) => setMaxReps(e.target.value)} />
-        <Input type="number" placeholder={`Wt (${ex.weightUnit})`} value={weight} onChange={(e) => setWeight(e.target.value)} />
-        <Input type="number" placeholder="Rest (s)" value={rest} onChange={(e) => setRest(e.target.value)} />
-        <Input type="number" placeholder="Dur (s)" value={dur} onChange={(e) => setDur(e.target.value)} />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("assignments.customize.placeholder.sets")}
+          value={sets}
+          onChange={(e) => setSets(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("assignments.customize.placeholder.minReps")}
+          value={minReps}
+          onChange={(e) => setMinReps(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("assignments.customize.placeholder.maxReps")}
+          value={maxReps}
+          onChange={(e) => setMaxReps(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("assignments.customize.placeholder.weight", {
+            unit: ex.weightUnit.toUpperCase(),
+          })}
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("assignments.customize.placeholder.rest")}
+          value={rest}
+          onChange={(e) => setRest(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("assignments.customize.placeholder.duration")}
+          value={dur}
+          onChange={(e) => setDur(e.target.value)}
+        />
       </div>
 
       {orig && Object.keys(orig).length > 0 ? (
         <div className="text-muted-foreground text-[11px]">
-          Original template prescription: sets={String(orig.sets ?? "—")}, reps=
-          {String(orig.minReps ?? "—")}–{String(orig.maxReps ?? "—")}, wt=
-          {String(orig.targetWeight ?? "—")}, dur={String(orig.targetDurationSeconds ?? "—")}s, rest=
-          {String(orig.restSeconds ?? "—")}s
+          {t("assignments.customize.originalPrescription", {
+            sets: String(orig.sets ?? "—"),
+            min: String(orig.minReps ?? "—"),
+            max: String(orig.maxReps ?? "—"),
+            weight: String(orig.targetWeight ?? "—"),
+            dur: String(orig.targetDurationSeconds ?? "—"),
+            rest: String(orig.restSeconds ?? "—"),
+          })}
         </div>
       ) : null}
     </div>
@@ -160,6 +221,9 @@ function SortableSnapshotRow({
 }
 
 function CustomizeSnapshotPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("assignments.customize.pageTitle");
+
   const { assignmentId } = Route.useParams();
   const qc = useQueryClient();
   const sensors = useSensors(
@@ -181,7 +245,8 @@ function CustomizeSnapshotPage() {
   const [targetSessionId, setTargetSessionId] = useState("");
   const [newExerciseId, setNewExerciseId] = useState("");
 
-  const invalidate = () => void qc.invalidateQueries({ queryKey: assignmentKeys.detail(assignmentId) });
+  const invalidate = () =>
+    void qc.invalidateQueries({ queryKey: assignmentKeys.detail(assignmentId) });
 
   const updateMut = useMutation({
     mutationFn: (vars: {
@@ -210,10 +275,10 @@ function CustomizeSnapshotPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Snapshot exercise updated and audited.");
+      toast.success(t("assignments.customize.toast.updated"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const addMut = useMutation({
@@ -238,11 +303,11 @@ function CustomizeSnapshotPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Exercise added to member snapshot.");
+      toast.success(t("assignments.customize.toast.added"));
       setNewExerciseId("");
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const removeMut = useMutation({
@@ -255,20 +320,20 @@ function CustomizeSnapshotPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Exercise removed from member snapshot.");
+      toast.success(t("assignments.customize.toast.removed"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const reorderMut = useMutation({
     mutationFn: (vars: { snapshotSessionId: string; orderedIds: string[] }) =>
       reorderSnapshotExercisesFn({ data: { assignmentId, ...vars } }),
     onSuccess: () => {
-      toast.success("Order updated.");
+      toast.success(t("assignments.customize.toast.reordered"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -280,19 +345,27 @@ function CustomizeSnapshotPage() {
     const oldIndex = ids.indexOf(String(active.id));
     const newIndex = ids.indexOf(String(over.id));
     if (oldIndex < 0 || newIndex < 0) return;
-    reorderMut.mutate({ snapshotSessionId: sessionId, orderedIds: arrayMove(ids, oldIndex, newIndex) });
+    reorderMut.mutate({
+      snapshotSessionId: sessionId,
+      orderedIds: arrayMove(ids, oldIndex, newIndex),
+    });
   };
 
   return (
     <ProtectedRoute permission="training_programs.assignments.customize" screenCode="SCR-ASN-04">
       <div className="space-y-6">
         <PageHeader
-          title={p ? `Customize Snapshot — ${p.programName}` : "Customize Snapshot"}
-          description="Edits apply ONLY to this member's independent snapshot and never modify the original template. Every change is audited."
+          title={
+            p
+              ? t("assignments.customize.titleWithProgram", { program: p.programName })
+              : t("assignments.customize.defaultTitle")
+          }
+          description={t("assignments.customize.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/program-assignments/$assignmentId" params={{ assignmentId }}>
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Back to Program
+                <ArrowLeft className="size-4 rtl:rotate-180" />{" "}
+                {t("assignments.action.backToProgram")}
               </Link>
             </Button>
           }
@@ -301,24 +374,28 @@ function CustomizeSnapshotPage() {
         <Card>
           <CardContent className="grid gap-3 pt-6 md:grid-cols-4">
             <div className="space-y-1">
-              <Label className="text-xs">Change Reason (Audit)</Label>
+              <Label className="text-xs">{t("assignments.customize.field.reason")}</Label>
               <Input
-                placeholder="e.g. Adjusted for knee recovery"
+                placeholder={t("assignments.customize.field.reasonPlaceholder")}
                 value={changeReason}
                 onChange={(e) => setChangeReason(e.target.value)}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Add Exercise to Session</Label>
+              <Label className="text-xs">{t("assignments.customize.field.session")}</Label>
               <Select value={targetSessionId} onValueChange={setTargetSessionId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Session" />
+                  <SelectValue placeholder={t("assignments.customize.field.sessionPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {(p?.weeks ?? []).flatMap((w) =>
                     w.sessions.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        W{w.weekNumber} D{s.dayNumber}: {s.name}
+                        {t("assignments.customize.sessionOption", {
+                          week: w.weekNumber,
+                          day: s.dayNumber,
+                          name: s.name,
+                        })}
                       </SelectItem>
                     )),
                   )}
@@ -326,10 +403,10 @@ function CustomizeSnapshotPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Exercise</Label>
+              <Label className="text-xs">{t("assignments.customize.field.exercise")}</Label>
               <Select value={newExerciseId} onValueChange={setNewExerciseId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Choose exercise" />
+                  <SelectValue placeholder={t("assignments.customize.field.exercisePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {(exQ.data?.items ?? []).map((e) => (
@@ -346,7 +423,7 @@ function CustomizeSnapshotPage() {
                 disabled={!targetSessionId || !newExerciseId || addMut.isPending}
                 onClick={() => addMut.mutate()}
               >
-                <Plus className="size-4" /> Add to Snapshot
+                <Plus className="size-4" /> {t("assignments.action.addToSnapshot")}
               </Button>
             </div>
           </CardContent>
@@ -356,7 +433,10 @@ function CustomizeSnapshotPage() {
           <Card key={w.id}>
             <CardHeader>
               <CardTitle className="text-base">
-                Week {w.weekNumber}: {w.title}
+                {t("assignments.detail.weekTitle", {
+                  week: formatLocaleNumber(w.weekNumber, locale),
+                  title: w.title ?? "",
+                })}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -365,7 +445,10 @@ function CustomizeSnapshotPage() {
                 return (
                   <div key={s.id} className="bg-muted/30 space-y-2 rounded-md border p-3">
                     <div className="font-medium">
-                      Day {s.dayNumber}: {s.name}
+                      {t("assignments.detail.dayTitle", {
+                        day: formatLocaleNumber(s.dayNumber, locale),
+                        name: s.name,
+                      })}
                     </div>
                     <DndContext
                       sensors={sensors}

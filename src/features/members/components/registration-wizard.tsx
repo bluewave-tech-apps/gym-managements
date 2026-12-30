@@ -35,8 +35,8 @@ import {
   membershipSettingsQueryOptions,
 } from "@/features/members/queries";
 import { MemberQrCardDialog } from "@/features/members/components/member-qr-card";
-import { getErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   checkMemberDuplicatesFn,
@@ -156,17 +156,17 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
 
   const handleAvatarChange = async (file: File) => {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      toast.error("Only JPG, PNG, or WebP images are allowed.");
+      toast.error(t("members.wizard.err.imageType"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Profile photo must be 5 MB or smaller.");
+      toast.error(t("members.wizard.err.imageSize"));
       return;
     }
     const base64Data = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result ?? ""));
-      reader.onerror = () => reject(new Error("Could not read image."));
+      reader.onerror = () => reject(new Error(t("members.wizard.err.imageRead")));
       reader.readAsDataURL(file);
     });
     setAvatarUpload({ fileName: file.name, mimeType: file.type, base64Data });
@@ -174,33 +174,35 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
 
   const validateStep = (s: number): string | null => {
     if (s === 1) {
-      if (!registrationBranchId) return "Please select a registration branch.";
-      if (!firstName.trim()) return "First name is required.";
-      if (!lastName.trim()) return "Last name is required.";
+      if (!registrationBranchId) return t("members.wizard.err.selectBranch");
+      if (!firstName.trim()) return t("members.wizard.err.firstNameRequired");
+      if (!lastName.trim()) return t("members.wizard.err.lastNameRequired");
       if (settings?.requireDateOfBirth && !dateOfBirth)
-        return "Date of birth is required by organization policy.";
+        return t("members.wizard.err.dobRequired");
       if (dateOfBirth && dateOfBirth > new Date().toISOString().slice(0, 10))
-        return "Date of birth cannot be in the future.";
+        return t("members.wizard.err.dobFuture");
       if (settings?.requireNationalId && !nationalId.trim())
-        return "National ID is required by organization policy.";
+        return t("members.wizard.err.nationalIdRequired");
       if (settings?.requireProfilePhoto && !avatarUpload)
-        return "Profile photo is required by organization policy.";
+        return t("members.wizard.err.photoRequired");
     }
     if (s === 2) {
-      if (primaryPhone.trim().length < 6) return "Valid primary phone is required.";
+      if (primaryPhone.trim().length < 6) return t("members.wizard.err.phoneRequired");
       if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
-        return "Invalid email address.";
+        return t("members.wizard.err.invalidEmail");
     }
     if (s === 3) {
       if (guardianRequired && (!gName.trim() || gPhone.trim().length < 6)) {
-        return `Guardian name and phone are required for members under age ${minorThreshold}.`;
+        return t("members.wizard.err.guardianRequired", {
+          age: formatLocaleNumber(minorThreshold, locale),
+        });
       }
     }
     if (s === 4) {
       if (settings?.privacyConsentRequired && !privacyAccepted)
-        return "Privacy consent is required.";
+        return t("members.wizard.err.privacyRequired");
       if (settings?.memberAgreementRequired && !agreementAccepted)
-        return "Member agreement acceptance is required.";
+        return t("members.wizard.err.agreementRequired");
     }
     return null;
   };
@@ -305,12 +307,14 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
 
       if (!res.created) {
         setDupResult(res.duplicateResult);
-        toast.warning("Duplicate check requires review before creating this member.");
+        toast.warning(t("members.wizard.duplicateReviewWarning"));
         return;
       }
 
       await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
-      toast.success(`Member ${res.memberNumber} registered successfully`);
+      toast.success(
+        t("members.wizard.registeredSuccess", { memberNumber: res.memberNumber ?? "" }),
+      );
 
       if (res.issuedQrToken && res.memberId && res.memberNumber) {
         setIssuedQr({
@@ -323,18 +327,18 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
         void navigate({ to: "/members/$memberId", params: { memberId: res.memberId } });
       }
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(getLocalizedErrorMessage(err, locale));
     } finally {
       setSubmitting(false);
     }
   };
 
   const steps = [
-    { num: 1, label: t("members.wizard.step1", "Personal Info") },
-    { num: 2, label: t("members.wizard.step2", "Contacts") },
-    { num: 3, label: t("members.wizard.step3", "Address & Emergency") },
-    { num: 4, label: t("members.wizard.step4", "Documents & Consents") },
-    { num: 5, label: t("members.wizard.step5", "Review & Create") },
+    { num: 1, label: t("members.wizard.step1") },
+    { num: 2, label: t("members.wizard.step2") },
+    { num: 3, label: t("members.wizard.step3") },
+    { num: 4, label: t("members.wizard.step4") },
+    { num: 5, label: t("members.wizard.step5") },
   ];
 
   const regBranchName = branches.find((b) => b.id === registrationBranchId)?.name ?? null;
@@ -346,7 +350,9 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
           <button
             key={s.num}
             type="button"
-            onClick={() => (s.num < step ? setStep(s.num) : undefined)}
+            onClick={() => {
+              if (s.num < step) setStep(s.num);
+            }}
             className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
               s.num === step
                 ? "border-primary bg-primary text-primary-foreground"
@@ -356,7 +362,7 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
             }`}
           >
             <span className="flex size-5 items-center justify-center rounded-full bg-background/20">
-              {s.num < step ? <Check className="size-3" /> : s.num}
+              {s.num < step ? <Check className="size-3" /> : formatLocaleNumber(s.num, locale)}
             </span>
             {s.label}
           </button>
@@ -366,39 +372,47 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
       <Card>
         <CardHeader>
           <CardTitle>{steps[step - 1]?.label}</CardTitle>
-          <CardDescription>
-            Registering a member creates their profile independently — no subscription or payment is automatically generated.
-          </CardDescription>
+          <CardDescription>{t("members.wizard.stepCardDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {step === 1 ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1.5">
-                <Label>Registration Branch *</Label>
+                <Label>{t("members.wizard.registrationBranch")} *</Label>
                 <Select value={registrationBranchId} onValueChange={setRegistrationBranchId}>
-                  <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("members.wizard.selectBranch")} />
+                  </SelectTrigger>
                   <SelectContent>
                     {branches.map((b) => (
-                      <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Preferred Branch</Label>
+                <Label>{t("members.wizard.preferredBranch")}</Label>
                 <Select value={preferredBranchId} onValueChange={setPreferredBranchId}>
-                  <SelectTrigger><SelectValue placeholder="Same as registration" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("members.wizard.sameAsRegistration")} />
+                  </SelectTrigger>
                   <SelectContent>
                     {branches.map((b) => (
-                      <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Nationality</Label>
+                <Label>{t("members.wizard.nationality")}</Label>
                 <Select value={nationalityCountryId} onValueChange={setNationalityCountryId}>
-                  <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("members.wizard.selectCountry")} />
+                  </SelectTrigger>
                   <SelectContent>
                     {countries.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
@@ -409,46 +423,72 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>First Name *</Label>
+                <Label>{t("members.wizard.firstName")} *</Label>
                 <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Middle Name</Label>
+                <Label>{t("members.wizard.middleName")}</Label>
                 <Input value={middleName} onChange={(e) => setMiddleName(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Last Name *</Label>
+                <Label>{t("members.wizard.lastName")} *</Label>
                 <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Date of Birth {settings?.requireDateOfBirth ? "*" : ""}</Label>
-                <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                <Label>
+                  {t("members.wizard.dateOfBirth")} {settings?.requireDateOfBirth ? "*" : ""}
+                </Label>
+                <Input
+                  type="date"
+                  dir="ltr"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                />
                 {isMinor ? (
-                  <p className="text-xs text-amber-600">Minor detected (age {age}). Guardian details appear in Step 3.</p>
+                  <p className="text-xs text-amber-600">
+                    {t("members.wizard.minorDetected", {
+                      age: formatLocaleNumber(age, locale),
+                    })}
+                  </p>
                 ) : null}
               </div>
               <div className="space-y-1.5">
-                <Label>Gender</Label>
+                <Label>{t("members.wizard.gender")}</Label>
                 <Select value={gender} onValueChange={setGender}>
-                  <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("members.wizard.selectGender")} />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="male">Male</SelectItem>
-                    <SelectItem value="female">Female</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                    <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
+                    <SelectItem value="male">{t("members.gender.male")}</SelectItem>
+                    <SelectItem value="female">{t("members.gender.female")}</SelectItem>
+                    <SelectItem value="other">{t("members.gender.other")}</SelectItem>
+                    <SelectItem value="prefer_not_to_say">
+                      {t("members.gender.prefer_not_to_say")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>National ID {settings?.requireNationalId ? "*" : ""}</Label>
-                <Input value={nationalId} onChange={(e) => setNationalId(e.target.value)} />
+                <Label>
+                  {t("members.wizard.nationalId")} {settings?.requireNationalId ? "*" : ""}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={nationalId}
+                  onChange={(e) => setNationalId(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
-                <Label>Profile Photo {settings?.requireProfilePhoto ? "*" : "(optional)"}</Label>
+                <Label>
+                  {t("members.wizard.profilePhoto")}{" "}
+                  {settings?.requireProfilePhoto ? "*" : t("members.wizard.optionalTag")}
+                </Label>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
                     <Upload className="size-4" aria-hidden="true" />
-                    {avatarUpload ? avatarUpload.fileName : "Choose image (JPG/PNG/WebP)"}
+                    <span dir={avatarUpload ? "ltr" : undefined}>
+                      {avatarUpload ? avatarUpload.fileName : t("members.wizard.chooseImage")}
+                    </span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -461,7 +501,7 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                   </label>
                   {avatarUpload ? (
                     <Button variant="ghost" size="sm" onClick={() => setAvatarUpload(null)}>
-                      Remove
+                      {t("members.wizard.remove")}
                     </Button>
                   ) : null}
                 </div>
@@ -472,32 +512,52 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
           {step === 2 ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Primary Phone *</Label>
-                <Input placeholder="+2010..." value={primaryPhone} onChange={(e) => setPrimaryPhone(e.target.value)} />
+                <Label>{t("members.wizard.primaryPhone")} *</Label>
+                <Input
+                  dir="ltr"
+                  placeholder="+2010..."
+                  value={primaryPhone}
+                  onChange={(e) => setPrimaryPhone(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>Secondary Phone</Label>
-                <Input value={alternativePhone} onChange={(e) => setAlternativePhone(e.target.value)} />
+                <Label>{t("members.wizard.secondaryPhone")}</Label>
+                <Input
+                  dir="ltr"
+                  value={alternativePhone}
+                  onChange={(e) => setAlternativePhone(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>WhatsApp</Label>
-                <Input value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)} />
+                <Label>{t("members.wizard.whatsapp")}</Label>
+                <Input
+                  dir="ltr"
+                  value={whatsappPhone}
+                  onChange={(e) => setWhatsappPhone(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>Email</Label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Label>{t("members.wizard.email")}</Label>
+                <Input
+                  dir="ltr"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label>Preferred Contact Method</Label>
+                <Label>{t("members.wizard.preferredContactMethod")}</Label>
                 <Select
                   value={preferredContactMethod}
                   onValueChange={(v) => setPreferredContactMethod(v as typeof preferredContactMethod)}
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="phone">Phone</SelectItem>
-                    <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                    <SelectItem value="email">Email</SelectItem>
+                    <SelectItem value="phone">{t("members.contactMethod.phone")}</SelectItem>
+                    <SelectItem value="whatsapp">{t("members.contactMethod.whatsapp")}</SelectItem>
+                    <SelectItem value="email">{t("members.contactMethod.email")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -507,10 +567,10 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
           {step === 3 ? (
             <div className="space-y-6">
               <div>
-                <h3 className="mb-3 text-sm font-semibold">Primary Address</h3>
+                <h3 className="mb-3 text-sm font-semibold">{t("members.wizard.primaryAddress")}</h3>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-1.5">
-                    <Label>Country</Label>
+                    <Label>{t("members.wizard.country")}</Label>
                     <Select
                       value={countryId}
                       onValueChange={(v) => {
@@ -519,7 +579,9 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                         setCityId("");
                       }}
                     >
-                      <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("members.wizard.selectCountry")} />
+                      </SelectTrigger>
                       <SelectContent>
                         {countries.map((c) => (
                           <SelectItem key={c.id} value={c.id}>
@@ -530,7 +592,7 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Governorate / Region</Label>
+                    <Label>{t("members.wizard.governorate")}</Label>
                     <Select
                       value={governorateId}
                       onValueChange={(v) => {
@@ -539,7 +601,9 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                       }}
                       disabled={!countryId}
                     >
-                      <SelectTrigger><SelectValue placeholder="Select region" /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("members.wizard.selectRegion")} />
+                      </SelectTrigger>
                       <SelectContent>
                         {(govsQuery.data ?? []).map((g) => (
                           <SelectItem key={g.id} value={g.id}>
@@ -550,9 +614,11 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>City</Label>
+                    <Label>{t("members.wizard.city")}</Label>
                     <Select value={cityId} onValueChange={setCityId} disabled={!governorateId}>
-                      <SelectTrigger><SelectValue placeholder="Select city" /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("members.wizard.selectCity")} />
+                      </SelectTrigger>
                       <SelectContent>
                         {(citiesQuery.data ?? []).map((c) => (
                           <SelectItem key={c.id} value={c.id}>
@@ -563,78 +629,112 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>District</Label>
+                    <Label>{t("members.wizard.district")}</Label>
                     <Input value={district} onChange={(e) => setDistrict(e.target.value)} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label>Street</Label>
+                    <Label>{t("members.wizard.street")}</Label>
                     <Input value={street} onChange={(e) => setStreet(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Building #</Label>
-                    <Input value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
+                    <Label>{t("members.wizard.buildingNumber")}</Label>
+                    <Input
+                      dir="ltr"
+                      value={buildingNumber}
+                      onChange={(e) => setBuildingNumber(e.target.value)}
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Apartment #</Label>
-                    <Input value={apartmentNumber} onChange={(e) => setApartmentNumber(e.target.value)} />
+                    <Label>{t("members.wizard.apartmentNumber")}</Label>
+                    <Input
+                      dir="ltr"
+                      value={apartmentNumber}
+                      onChange={(e) => setApartmentNumber(e.target.value)}
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Postal Code</Label>
-                    <Input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-t pt-4">
-                <h3 className="mb-3 text-sm font-semibold">Emergency Contact</h3>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label>Contact Name</Label>
-                    <Input value={ecName} onChange={(e) => setEcName(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Relationship</Label>
-                    <Input value={ecRelationship} onChange={(e) => setEcRelationship(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Phone</Label>
-                    <Input value={ecPhone} onChange={(e) => setEcPhone(e.target.value)} />
+                    <Label>{t("members.wizard.postalCode")}</Label>
+                    <Input
+                      dir="ltr"
+                      value={postalCode}
+                      onChange={(e) => setPostalCode(e.target.value)}
+                    />
                   </div>
                 </div>
               </div>
 
               <div className="border-t pt-4">
                 <h3 className="mb-3 text-sm font-semibold">
-                  Guardian Information {guardianRequired ? "(Required for Minor)" : "(Optional)"}
+                  {t("members.wizard.emergencyContact")}
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label>{t("members.wizard.contactName")}</Label>
+                    <Input value={ecName} onChange={(e) => setEcName(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>{t("members.wizard.relationship")}</Label>
+                    <Input value={ecRelationship} onChange={(e) => setEcRelationship(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>{t("members.wizard.phone")}</Label>
+                    <Input dir="ltr" value={ecPhone} onChange={(e) => setEcPhone(e.target.value)} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h3 className="mb-3 text-sm font-semibold">
+                  {t("members.wizard.guardianInfo")}{" "}
+                  {guardianRequired
+                    ? t("members.wizard.guardianRequiredTag")
+                    : t("members.wizard.guardianOptionalTag")}
                 </h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Guardian Full Name {guardianRequired ? "*" : ""}</Label>
+                    <Label>
+                      {t("members.wizard.guardianFullName")} {guardianRequired ? "*" : ""}
+                    </Label>
                     <Input value={gName} onChange={(e) => setGName(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Guardian Phone {guardianRequired ? "*" : ""}</Label>
-                    <Input value={gPhone} onChange={(e) => setGPhone(e.target.value)} />
+                    <Label>
+                      {t("members.wizard.guardianPhone")} {guardianRequired ? "*" : ""}
+                    </Label>
+                    <Input dir="ltr" value={gPhone} onChange={(e) => setGPhone(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Guardian Email</Label>
-                    <Input type="email" value={gEmail} onChange={(e) => setGEmail(e.target.value)} />
+                    <Label>{t("members.wizard.guardianEmail")}</Label>
+                    <Input
+                      dir="ltr"
+                      type="email"
+                      value={gEmail}
+                      onChange={(e) => setGEmail(e.target.value)}
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Relationship</Label>
+                    <Label>{t("members.wizard.relationship")}</Label>
                     <Select value={gRelationship} onValueChange={setGRelationship}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="parent">Parent</SelectItem>
-                        <SelectItem value="legal_guardian">Legal Guardian</SelectItem>
-                        <SelectItem value="sibling">Sibling</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        <SelectItem value="parent">{t("members.relationship.parent")}</SelectItem>
+                        <SelectItem value="legal_guardian">
+                          {t("members.relationship.legal_guardian")}
+                        </SelectItem>
+                        <SelectItem value="sibling">{t("members.relationship.sibling")}</SelectItem>
+                        <SelectItem value="other">{t("members.relationship.other")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="flex items-center gap-2 sm:col-span-2">
-                    <Checkbox checked={gConsent} onCheckedChange={(v) => setGConsent(v === true)} id="g-consent" />
-                    <Label htmlFor="g-consent">Guardian consent granted for registration</Label>
+                    <Checkbox
+                      checked={gConsent}
+                      onCheckedChange={(v) => setGConsent(v === true)}
+                      id="g-consent"
+                    />
+                    <Label htmlFor="g-consent">{t("members.wizard.guardianConsentGranted")}</Label>
                   </div>
                 </div>
               </div>
@@ -646,29 +746,51 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
               <div className="space-y-3 rounded-lg border p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <ShieldCheck className="size-4" aria-hidden="true" />
-                  Consents & Agreements
+                  {t("members.wizard.consentsAndAgreements")}
                 </h3>
                 <div className="flex items-center gap-2">
-                  <Checkbox id="c-privacy" checked={privacyAccepted} onCheckedChange={(v) => setPrivacyAccepted(v === true)} />
-                  <Label htmlFor="c-privacy">Privacy policy accepted {settings?.privacyConsentRequired ? "*" : ""}</Label>
+                  <Checkbox
+                    id="c-privacy"
+                    checked={privacyAccepted}
+                    onCheckedChange={(v) => setPrivacyAccepted(v === true)}
+                  />
+                  <Label htmlFor="c-privacy">
+                    {t("members.wizard.privacyAccepted")}{" "}
+                    {settings?.privacyConsentRequired ? "*" : ""}
+                  </Label>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Checkbox id="c-agreement" checked={agreementAccepted} onCheckedChange={(v) => setAgreementAccepted(v === true)} />
-                  <Label htmlFor="c-agreement">Member agreement accepted {settings?.memberAgreementRequired ? "*" : ""}</Label>
+                  <Checkbox
+                    id="c-agreement"
+                    checked={agreementAccepted}
+                    onCheckedChange={(v) => setAgreementAccepted(v === true)}
+                  />
+                  <Label htmlFor="c-agreement">
+                    {t("members.wizard.agreementAccepted")}{" "}
+                    {settings?.memberAgreementRequired ? "*" : ""}
+                  </Label>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Checkbox id="c-terms" checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} />
-                  <Label htmlFor="c-terms">Terms & conditions accepted</Label>
+                  <Checkbox
+                    id="c-terms"
+                    checked={termsAccepted}
+                    onCheckedChange={(v) => setTermsAccepted(v === true)}
+                  />
+                  <Label htmlFor="c-terms">{t("members.wizard.termsAccepted")}</Label>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Checkbox id="c-marketing" checked={marketingAccepted} onCheckedChange={(v) => setMarketingAccepted(v === true)} />
-                  <Label htmlFor="c-marketing">Marketing communications consent (optional)</Label>
+                  <Checkbox
+                    id="c-marketing"
+                    checked={marketingAccepted}
+                    onCheckedChange={(v) => setMarketingAccepted(v === true)}
+                  />
+                  <Label htmlFor="c-marketing">{t("members.wizard.marketingAccepted")}</Label>
                 </div>
               </div>
 
               {tags.length > 0 ? (
                 <div className="space-y-2">
-                  <Label>Tags</Label>
+                  <Label>{t("members.wizard.tags")}</Label>
                   <div className="flex flex-wrap gap-2">
                     {tags.map((tag) => {
                       const active = selectedTags.includes(tag.id);
@@ -696,14 +818,16 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
               ) : null}
 
               <div className="space-y-1.5">
-                <Label>Internal Notes</Label>
+                <Label>{t("members.wizard.internalNotes")}</Label>
                 <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
 
               <div className="flex items-center justify-between rounded-lg border p-3">
                 <div>
-                  <p className="text-sm font-medium">Issue QR access credential</p>
-                  <p className="text-xs text-muted-foreground">Generates an opaque zero-PII QR token displayed once after creation.</p>
+                  <p className="text-sm font-medium">{t("members.wizard.issueQrTitle")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("members.wizard.issueQrDescription")}
+                  </p>
                 </div>
                 <Switch checked={issueQrCredential} onCheckedChange={setIssueQrCredential} />
               </div>
@@ -717,14 +841,18 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                   <AlertTriangle className="size-4" aria-hidden="true" />
                   <AlertTitle>
                     {dupResult.hasBlockingMatch
-                      ? "Exact duplicate detected"
-                      : "Possible duplicate member(s) found"}
+                      ? t("members.wizard.exactDuplicateTitle")
+                      : t("members.wizard.possibleDuplicateTitle")}
                   </AlertTitle>
                   <AlertDescription className="space-y-2">
                     <ul className="list-disc ps-5 text-xs">
                       {dupResult.matches.map((m) => (
                         <li key={m.memberId}>
-                          <strong>{m.fullName}</strong> ({m.memberNumber}) — {m.matchedFields.join(", ")}
+                          <strong>{m.fullName}</strong> (
+                          <span dir="ltr">{m.memberNumber}</span>) —{" "}
+                          {m.matchedFields
+                            .map((f) => t(`members.duplicateField.${f}`, f))
+                            .join(", ")}
                         </li>
                       ))}
                     </ul>
@@ -735,12 +863,12 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
                         onCheckedChange={(v) => setConfirmOverride(v === true)}
                       />
                       <Label htmlFor="dup-override" className="text-xs">
-                        I have verified this is a distinct person and wish to proceed
+                        {t("members.wizard.confirmOverride")}
                       </Label>
                     </div>
                     {confirmOverride && dupResult.hasBlockingMatch ? (
                       <Input
-                        placeholder="Override reason (required, min 5 chars)"
+                        placeholder={t("members.wizard.overrideReasonPlaceholder")}
                         value={overrideReason}
                         onChange={(e) => setOverrideReason(e.target.value)}
                       />
@@ -750,44 +878,56 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
               ) : (
                 <Alert>
                   <Check className="size-4" aria-hidden="true" />
-                  <AlertTitle>No duplicate matches found</AlertTitle>
-                  <AlertDescription>Ready to register this member profile.</AlertDescription>
+                  <AlertTitle>{t("members.wizard.noDuplicatesTitle")}</AlertTitle>
+                  <AlertDescription>{t("members.wizard.noDuplicatesDescription")}</AlertDescription>
                 </Alert>
               )}
 
               <dl className="grid gap-3 rounded-lg border p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Full Name</dt>
-                  <dd className="font-medium">{`${firstName} ${middleName} ${lastName}`.replace(/\s+/g, " ").trim()}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Primary Phone</dt>
-                  <dd className="font-medium">{primaryPhone || "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Email</dt>
-                  <dd className="font-medium">{email || "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Registration Branch</dt>
-                  <dd className="font-medium">{regBranchName || "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Consents</dt>
+                  <dt className="text-xs text-muted-foreground">{t("members.col.name")}</dt>
                   <dd className="font-medium">
-                    {[
-                      privacyAccepted ? "Privacy" : null,
-                      agreementAccepted ? "Agreement" : null,
-                      termsAccepted ? "Terms" : null,
-                      marketingAccepted ? "Marketing" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", ") || "None"}
+                    {`${firstName} ${middleName} ${lastName}`.replace(/\s+/g, " ").trim()}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">QR Credential</dt>
-                  <dd className="font-medium">{issueQrCredential ? "Issue on create" : "Skip"}</dd>
+                  <dt className="text-xs text-muted-foreground">{t("members.col.phone")}</dt>
+                  <dd className="font-medium" dir="ltr">
+                    {primaryPhone || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("members.col.email")}</dt>
+                  <dd className="font-medium" dir="ltr">
+                    {email || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("members.col.branch")}</dt>
+                  <dd className="font-medium">{regBranchName || "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {t("members.wizard.reviewConsents")}
+                  </dt>
+                  <dd className="font-medium">
+                    {[
+                      privacyAccepted ? t("members.consentType.privacy") : null,
+                      agreementAccepted ? t("members.consentType.member_agreement") : null,
+                      termsAccepted ? t("members.consentType.terms") : null,
+                      marketingAccepted ? t("members.consentType.marketing") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || t("common.none")}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("members.wizard.reviewQr")}</dt>
+                  <dd className="font-medium">
+                    {issueQrCredential
+                      ? t("members.wizard.issueOnCreate")
+                      : t("members.wizard.skip")}
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -801,25 +941,22 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
               onClick={() => setStep((s) => Math.max(1, s - 1))}
             >
               <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-              {t("common.previous", "Previous")}
+              {t("common.previous")}
             </Button>
 
             {step < 5 ? (
               <Button type="button" onClick={() => void goNext()}>
-                {t("common.next", "Next")}
+                {t("common.next")}
                 <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
               </Button>
             ) : (
               <Button
                 type="button"
-                disabled={
-                  submitting ||
-                  (Boolean(dupResult?.matches.length) && !confirmOverride)
-                }
+                disabled={submitting || (Boolean(dupResult?.matches.length) && !confirmOverride)}
                 onClick={() => void handleSubmit()}
               >
                 {submitting ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                {submitting ? "Creating…" : "Create Member"}
+                {submitting ? t("members.wizard.creating") : t("members.wizard.createMember")}
               </Button>
             )}
           </div>

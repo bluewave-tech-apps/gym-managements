@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -6,6 +7,9 @@ import { DataTable } from "@/components/shared/data-table";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime, formatLocaleNumber } from "@/lib/i18n-utils";
 import { listAuditLogsFn, type AuditLogRow } from "@/server/functions/audit";
 
 export const Route = createFileRoute("/_app/audit/")({
@@ -13,27 +17,65 @@ export const Route = createFileRoute("/_app/audit/")({
   component: AuditLogsPage,
 });
 
-const columns: ColumnDef<AuditLogRow>[] = [
-  { accessorKey: "createdAt", header: "Timestamp", cell: ({ row }) => new Date(row.original.createdAt).toLocaleString() },
-  { accessorKey: "actorName", header: "Actor" },
-  { accessorKey: "action", header: "Action", cell: ({ row }) => <span className="font-mono text-xs">{row.original.action}</span> },
-  { accessorKey: "entityType", header: "Entity" },
-  { accessorKey: "changeCount", header: "Diffs" },
-  { accessorKey: "source", header: "Source", cell: ({ row }) => <Badge variant="outline">{row.original.source}</Badge> },
-];
-
 function AuditLogsPage() {
+  useDocumentTitle("audit.logs.title");
+  const { locale, t } = useI18n();
   const query = useQuery({
     queryKey: ["audit", "list"],
-    queryFn: () => listAuditLogsFn({ data: { page: 1, pageSize: 50, permissionOnly: false } }),
+    queryFn: () =>
+      listAuditLogsFn({
+        data: { page: 1, pageSize: 50, permissionOnly: false },
+      }),
   });
 
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const columns = React.useMemo<ColumnDef<AuditLogRow>[]>(
+    () => [
+      {
+        accessorKey: "createdAt",
+        header: t("audit.logs.colTimestamp"),
+        cell: ({ row }) => formatLocaleDateTime(row.original.createdAt, locale),
+      },
+      { accessorKey: "actorName", header: t("audit.logs.colActor") },
+      {
+        accessorKey: "action",
+        header: t("audit.logs.colAction"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs" dir="ltr">
+            {row.original.action}
+          </span>
+        ),
+      },
+      { accessorKey: "entityType", header: t("audit.logs.colEntity") },
+      {
+        accessorKey: "changeCount",
+        header: t("audit.logs.colDiffs"),
+        cell: ({ row }) => formatLocaleNumber(row.original.changeCount, locale),
+      },
+      {
+        accessorKey: "source",
+        header: t("audit.logs.colSource"),
+        cell: ({ row }) => <Badge variant="outline">{row.original.source}</Badge>,
+      },
+    ],
+    [locale, t],
+  );
+
+  if (query.isError) {
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  }
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Audit Log Explorer" description="Immutable business change history with redacted field diffs." />
-      <DataTable columns={columns} data={query.data?.items ?? []} isLoading={query.isPending} emptyMessage="No audit logs recorded yet." />
+      <PageHeader
+        title={t("audit.logs.title")}
+        description={t("audit.logs.subtitle")}
+      />
+      <DataTable
+        columns={columns}
+        data={query.data?.items ?? []}
+        isLoading={query.isPending}
+        emptyMessage={t("audit.logs.empty")}
+      />
     </div>
   );
 }

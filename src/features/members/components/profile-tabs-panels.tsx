@@ -33,9 +33,14 @@ import {
   memberStatusHistoryQueryOptions,
   memberTagsQueryOptions,
 } from "@/features/members/queries";
-import { getErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { formatLocaleDate, formatLocaleDateTime } from "@/lib/i18n-utils";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
+import { formatStatusLabel } from "@/lib/i18n/index";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   deleteMemberDocumentFn,
@@ -61,68 +66,94 @@ import {
 
 export function MemberContactsPanel({ memberId, canManage }: { memberId: string; canManage: boolean }) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const q = useQuery(memberContactsQueryOptions(memberId));
   const [type, setType] = React.useState<"phone" | "email" | "whatsapp">("phone");
   const [value, setValue] = React.useState("");
   const [isPrimary, setIsPrimary] = React.useState(false);
 
   const save = useMutation({
-    mutationFn: () => upsertMemberContactFn({ data: { memberId, contactType: type, contactValue: value, isPrimary, isVerified: false } }),
+    mutationFn: () =>
+      upsertMemberContactFn({
+        data: { memberId, contactType: type, contactValue: value, isPrimary, isVerified: false },
+      }),
     onSuccess: async () => {
       setValue("");
-      toast.success("Contact saved");
+      toast.success(t("members.panels.contactSaved"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.contacts(memberId) });
       await qc.invalidateQueries({ queryKey: membershipKeys.members.detail(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const del = useMutation({
     mutationFn: (id: string) => deleteMemberContactFn({ data: { memberId, id } }),
     onSuccess: async () => {
-      toast.success("Contact removed");
+      toast.success(t("members.panels.contactRemoved"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.contacts(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Contacts</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.contactsTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
           {(q.data ?? []).map((c) => (
             <div key={c.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{c.contactType}</Badge>
-                <span className="font-mono">{c.contactValue}</span>
-                {c.isPrimary ? <Badge>Primary</Badge> : null}
+                <Badge variant="outline">
+                  {formatStatusLabel(c.contactType, locale, "members.contactMethod")}
+                </Badge>
+                <span className="font-mono" dir="ltr">
+                  {c.contactValue}
+                </span>
+                {c.isPrimary ? <Badge>{t("members.panels.primary")}</Badge> : null}
               </div>
               {canManage ? (
-                <Button size="icon-sm" variant="ghost" onClick={() => del.mutate(c.id)} aria-label="Delete contact">
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => del.mutate(c.id)}
+                  aria-label={t("members.panels.deleteContactAria")}
+                >
                   <Trash2 className="size-4" />
                 </Button>
               ) : null}
             </div>
           ))}
-          {(q.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No contacts recorded.</p> : null}
+          {(q.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("members.panels.noContacts")}</p>
+          ) : null}
         </div>
         {canManage ? (
           <div className="flex flex-wrap items-end gap-2 border-t pt-3">
             <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="phone">Phone</SelectItem>
-                <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                <SelectItem value="email">Email</SelectItem>
+                <SelectItem value="phone">{t("members.contactMethod.phone")}</SelectItem>
+                <SelectItem value="whatsapp">{t("members.contactMethod.whatsapp")}</SelectItem>
+                <SelectItem value="email">{t("members.contactMethod.email")}</SelectItem>
               </SelectContent>
             </Select>
-            <Input className="max-w-xs" placeholder="Contact value" value={value} onChange={(e) => setValue(e.target.value)} />
+            <Input
+              className="max-w-xs"
+              dir="ltr"
+              placeholder={t("members.panels.contactValuePlaceholder")}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
             <label className="flex items-center gap-1.5 text-xs">
-              <Checkbox checked={isPrimary} onCheckedChange={(v) => setIsPrimary(v === true)} /> Primary
+              <Checkbox checked={isPrimary} onCheckedChange={(v) => setIsPrimary(v === true)} />{" "}
+              {t("members.panels.primary")}
             </label>
             <Button size="sm" disabled={!value.trim() || save.isPending} onClick={() => save.mutate()}>
-              <Plus className="size-4" /> Add
+              <Plus className="size-4" /> {t("common.add")}
             </Button>
           </div>
         ) : null}
@@ -131,9 +162,17 @@ export function MemberContactsPanel({ memberId, canManage }: { memberId: string;
   );
 }
 
-export function MemberAddressesPanel({ memberId, canView, canManage }: { memberId: string; canView: boolean; canManage: boolean }) {
+export function MemberAddressesPanel({
+  memberId,
+  canView,
+  canManage,
+}: {
+  memberId: string;
+  canView: boolean;
+  canManage: boolean;
+}) {
   const qc = useQueryClient();
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const q = useQuery({ ...memberAddressesQueryOptions(memberId), enabled: canView });
   const countries = useQuery(geoCountriesQueryOptions);
   const [countryId, setCountryId] = React.useState("");
@@ -163,59 +202,135 @@ export function MemberAddressesPanel({ memberId, canView, canManage }: { memberI
     onSuccess: async () => {
       setStreet("");
       setDistrict("");
-      toast.success("Address added");
+      toast.success(t("members.panels.addressAdded"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.addresses(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const del = useMutation({
     mutationFn: (id: string) => deleteMemberAddressFn({ data: { memberId, id } }),
     onSuccess: async () => {
-      toast.success("Address deleted");
+      toast.success(t("members.panels.addressDeleted"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.addresses(memberId) });
     },
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
-  if (!canView) return <Alert><Lock className="size-4" /><AlertTitle>Restricted</AlertTitle><AlertDescription>Viewing addresses requires members.view_sensitive.</AlertDescription></Alert>;
+  if (!canView) {
+    return (
+      <Alert>
+        <Lock className="size-4" />
+        <AlertTitle>{t("members.panels.restrictedTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.addressesRestricted")}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Addresses</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.addressesTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {(q.data ?? []).map((a) => (
           <div key={a.id} className="flex items-start justify-between rounded-md border p-3 text-sm">
             <div>
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{a.addressType}</Badge>
-                {a.isPrimary ? <Badge>Primary</Badge> : null}
+                <Badge variant="outline">
+                  {formatStatusLabel(a.addressType, locale, "members.addressType")}
+                </Badge>
+                {a.isPrimary ? <Badge>{t("members.panels.primary")}</Badge> : null}
               </div>
               <p className="mt-1">
-                {[a.street, a.district, locale === "ar" ? a.cityNameAr : a.cityNameEn, locale === "ar" ? a.governorateNameAr : a.governorateNameEn, locale === "ar" ? a.countryNameAr : a.countryNameEn]
+                {[
+                  a.street,
+                  a.district,
+                  locale === "ar" ? a.cityNameAr : a.cityNameEn,
+                  locale === "ar" ? a.governorateNameAr : a.governorateNameEn,
+                  locale === "ar" ? a.countryNameAr : a.countryNameEn,
+                ]
                   .filter(Boolean)
                   .join(", ") || "—"}
               </p>
             </div>
-            {canManage ? <Button size="icon-sm" variant="ghost" onClick={() => del.mutate(a.id)}><Trash2 className="size-4" /></Button> : null}
+            {canManage ? (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => del.mutate(a.id)}
+                aria-label={t("members.panels.deleteAddressAria")}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            ) : null}
           </div>
         ))}
         {canManage ? (
           <div className="grid gap-2 border-t pt-3 sm:grid-cols-3">
-            <Select value={countryId} onValueChange={(v) => { setCountryId(v); setGovId(""); setCityId(""); }}>
-              <SelectTrigger><SelectValue placeholder="Country" /></SelectTrigger>
-              <SelectContent>{(countries.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{locale === "ar" ? c.nameAr : c.nameEn}</SelectItem>)}</SelectContent>
+            <Select
+              value={countryId}
+              onValueChange={(v) => {
+                setCountryId(v);
+                setGovId("");
+                setCityId("");
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={t("members.panels.countryPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {(countries.data ?? []).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {locale === "ar" ? c.nameAr : c.nameEn}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
-            <Select value={govId} onValueChange={(v) => { setGovId(v); setCityId(""); }} disabled={!countryId}>
-              <SelectTrigger><SelectValue placeholder="Governorate" /></SelectTrigger>
-              <SelectContent>{(govs.data ?? []).map((g) => <SelectItem key={g.id} value={g.id}>{locale === "ar" ? g.nameAr : g.nameEn}</SelectItem>)}</SelectContent>
+            <Select
+              value={govId}
+              onValueChange={(v) => {
+                setGovId(v);
+                setCityId("");
+              }}
+              disabled={!countryId}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={t("members.panels.governoratePlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {(govs.data ?? []).map((g) => (
+                  <SelectItem key={g.id} value={g.id}>
+                    {locale === "ar" ? g.nameAr : g.nameEn}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
             <Select value={cityId} onValueChange={setCityId} disabled={!govId}>
-              <SelectTrigger><SelectValue placeholder="City" /></SelectTrigger>
-              <SelectContent>{(cities.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{locale === "ar" ? c.nameAr : c.nameEn}</SelectItem>)}</SelectContent>
+              <SelectTrigger>
+                <SelectValue placeholder={t("members.panels.cityPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {(cities.data ?? []).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {locale === "ar" ? c.nameAr : c.nameEn}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
-            <Input placeholder="District" value={district} onChange={(e) => setDistrict(e.target.value)} />
-            <Input placeholder="Street" value={street} onChange={(e) => setStreet(e.target.value)} />
-            <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}><Plus className="size-4" /> Add Address</Button>
+            <Input
+              placeholder={t("members.panels.districtPlaceholder")}
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+            />
+            <Input
+              placeholder={t("members.panels.streetPlaceholder")}
+              value={street}
+              onChange={(e) => setStreet(e.target.value)}
+            />
+            <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+              <Plus className="size-4" /> {t("members.panels.addAddress")}
+            </Button>
           </div>
         ) : null}
       </CardContent>
@@ -223,50 +338,115 @@ export function MemberAddressesPanel({ memberId, canView, canManage }: { memberI
   );
 }
 
-export function MemberEmergencyPanel({ memberId, canView, canManage }: { memberId: string; canView: boolean; canManage: boolean }) {
+export function MemberEmergencyPanel({
+  memberId,
+  canView,
+  canManage,
+}: {
+  memberId: string;
+  canView: boolean;
+  canManage: boolean;
+}) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const q = useQuery({ ...memberEmergencyQueryOptions(memberId), enabled: canView });
   const [name, setName] = React.useState("");
   const [rel, setRel] = React.useState("family");
   const [phone, setPhone] = React.useState("");
 
   const save = useMutation({
-    mutationFn: () => upsertEmergencyContactFn({ data: { memberId, contactName: name, relationship: rel, primaryPhone: phone, isPrimary: (q.data ?? []).length === 0 } }),
+    mutationFn: () =>
+      upsertEmergencyContactFn({
+        data: {
+          memberId,
+          contactName: name,
+          relationship: rel,
+          primaryPhone: phone,
+          isPrimary: (q.data ?? []).length === 0,
+        },
+      }),
     onSuccess: async () => {
-      setName(""); setPhone("");
-      toast.success("Emergency contact saved");
+      setName("");
+      setPhone("");
+      toast.success(t("members.panels.emergencySaved"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.emergency(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const del = useMutation({
     mutationFn: (id: string) => deleteEmergencyContactFn({ data: { memberId, id } }),
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: membershipKeys.members.emergency(memberId) }); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: membershipKeys.members.emergency(memberId) });
+    },
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
-  if (!canView) return <Alert><Lock className="size-4" /><AlertTitle>Restricted</AlertTitle><AlertDescription>Requires members.view_sensitive.</AlertDescription></Alert>;
+  if (!canView) {
+    return (
+      <Alert>
+        <Lock className="size-4" />
+        <AlertTitle>{t("members.panels.restrictedTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.emergencyRestricted")}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Emergency Contacts</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.emergencyTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {(q.data ?? []).map((e) => (
           <div key={e.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
             <div>
-              <p className="font-medium">{e.contactName} <span className="text-muted-foreground">({e.relationship})</span></p>
-              <p className="font-mono text-xs">{e.primaryPhone}</p>
+              <p className="font-medium">
+                {e.contactName}{" "}
+                <span className="text-muted-foreground">
+                  ({formatStatusLabel(e.relationship, locale, "members.relationship")})
+                </span>
+              </p>
+              <p className="font-mono text-xs" dir="ltr">
+                {e.primaryPhone}
+              </p>
             </div>
-            {canManage ? <Button size="icon-sm" variant="ghost" onClick={() => del.mutate(e.id)}><Trash2 className="size-4" /></Button> : null}
+            {canManage ? (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => del.mutate(e.id)}
+                aria-label={t("members.panels.deleteEmergencyAria")}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            ) : null}
           </div>
         ))}
         {canManage ? (
           <div className="grid gap-2 border-t pt-3 sm:grid-cols-4">
-            <Input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-            <Input placeholder="Relationship" value={rel} onChange={(e) => setRel(e.target.value)} />
-            <Input placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <Button size="sm" disabled={!name.trim() || phone.trim().length < 6 || save.isPending} onClick={() => save.mutate()}>
-              <Plus className="size-4" /> Add
+            <Input
+              placeholder={t("members.panels.namePlaceholder")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Input
+              placeholder={t("members.panels.relationshipPlaceholder")}
+              value={rel}
+              onChange={(e) => setRel(e.target.value)}
+            />
+            <Input
+              dir="ltr"
+              placeholder={t("members.panels.phonePlaceholder")}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            <Button
+              size="sm"
+              disabled={!name.trim() || phone.trim().length < 6 || save.isPending}
+              onClick={() => save.mutate()}
+            >
+              <Plus className="size-4" /> {t("common.add")}
             </Button>
           </div>
         ) : null}
@@ -277,6 +457,7 @@ export function MemberEmergencyPanel({ memberId, canView, canManage }: { memberI
 
 export function MemberGuardiansPanel({ memberId, canManage }: { memberId: string; canManage: boolean }) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const q = useQuery(memberGuardiansQueryOptions(memberId));
   const [fullName, setFullName] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -284,46 +465,103 @@ export function MemberGuardiansPanel({ memberId, canManage }: { memberId: string
   const [consent, setConsent] = React.useState(false);
 
   const link = useMutation({
-    mutationFn: () => linkMemberGuardianFn({ data: { memberId, fullName, phone, relationshipType: relType, isPrimary: (q.data ?? []).length === 0, consentStatus: consent ? "granted" : "pending", consentDate: consent ? new Date().toISOString().slice(0, 10) : null } }),
+    mutationFn: () =>
+      linkMemberGuardianFn({
+        data: {
+          memberId,
+          fullName,
+          phone,
+          relationshipType: relType,
+          isPrimary: (q.data ?? []).length === 0,
+          consentStatus: consent ? "granted" : "pending",
+          consentDate: consent ? new Date().toISOString().slice(0, 10) : null,
+        },
+      }),
     onSuccess: async () => {
-      setFullName(""); setPhone(""); setConsent(false);
-      toast.success("Guardian linked");
+      setFullName("");
+      setPhone("");
+      setConsent(false);
+      toast.success(t("members.panels.guardianLinked"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.guardians(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const unlink = useMutation({
     mutationFn: (id: string) => unlinkMemberGuardianFn({ data: { memberId, id } }),
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: membershipKeys.members.guardians(memberId) }); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: membershipKeys.members.guardians(memberId) });
+    },
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Guardians</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.guardiansTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {(q.data ?? []).map((g) => (
           <div key={g.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
             <div>
-              <p className="font-medium">{g.fullName} <span className="text-muted-foreground">({g.relationshipType})</span></p>
-              <p className="font-mono text-xs">{g.phone}</p>
+              <p className="font-medium">
+                {g.fullName}{" "}
+                <span className="text-muted-foreground">
+                  ({formatStatusLabel(g.relationshipType, locale, "members.relationship")})
+                </span>
+              </p>
+              <p className="font-mono text-xs" dir="ltr">
+                {g.phone}
+              </p>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant={g.consentStatus === "granted" ? "default" : "outline"}>{g.consentStatus}</Badge>
-              {canManage ? <Button size="icon-sm" variant="ghost" onClick={() => unlink.mutate(g.id)}><Trash2 className="size-4" /></Button> : null}
+              <Badge variant={g.consentStatus === "granted" ? "default" : "outline"}>
+                {formatStatusLabel(g.consentStatus, locale, "members.consentStatus")}
+              </Badge>
+              {canManage ? (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => unlink.mutate(g.id)}
+                  aria-label={t("members.panels.deleteGuardianAria")}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              ) : null}
             </div>
           </div>
         ))}
-        {(q.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No guardians linked.</p> : null}
+        {(q.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("members.panels.noGuardians")}</p>
+        ) : null}
         {canManage ? (
           <div className="grid gap-2 border-t pt-3 sm:grid-cols-4">
-            <Input placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            <Input placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <Input placeholder="Relationship" value={relType} onChange={(e) => setRelType(e.target.value)} />
+            <Input
+              placeholder={t("members.panels.fullNamePlaceholder")}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+            <Input
+              dir="ltr"
+              placeholder={t("members.panels.phonePlaceholder")}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            <Input
+              placeholder={t("members.panels.relationshipPlaceholder")}
+              value={relType}
+              onChange={(e) => setRelType(e.target.value)}
+            />
             <div className="flex items-center gap-2">
               <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} />
-              <span className="text-xs">Consent</span>
-              <Button size="sm" disabled={!fullName.trim() || phone.trim().length < 6 || link.isPending} onClick={() => link.mutate()}>Link</Button>
+              <span className="text-xs">{t("members.panels.consentLabel")}</span>
+              <Button
+                size="sm"
+                disabled={!fullName.trim() || phone.trim().length < 6 || link.isPending}
+                onClick={() => link.mutate()}
+              >
+                {t("members.panels.linkAction")}
+              </Button>
             </div>
           </div>
         ) : null}
@@ -332,8 +570,17 @@ export function MemberGuardiansPanel({ memberId, canManage }: { memberId: string
   );
 }
 
-export function MemberMedicalPanel({ memberId, canView, canUpdate }: { memberId: string; canView: boolean; canUpdate: boolean }) {
+export function MemberMedicalPanel({
+  memberId,
+  canView,
+  canUpdate,
+}: {
+  memberId: string;
+  canView: boolean;
+  canUpdate: boolean;
+}) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const q = useQuery(memberMedicalQueryOptions(memberId, canView));
   const [hasConditions, setHasConditions] = React.useState(false);
   const [medicalNotes, setMedicalNotes] = React.useState("");
@@ -364,49 +611,89 @@ export function MemberMedicalPanel({ memberId, canView, canUpdate }: { memberId:
         },
       }),
     onSuccess: async () => {
-      toast.success("Medical profile updated (logged)");
+      toast.success(t("members.panels.medicalUpdated"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.medical(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
-  if (!canView) return <Alert variant="destructive"><Shield className="size-4" /><AlertTitle>Access Denied</AlertTitle><AlertDescription>Medical records require members.view_medical permission.</AlertDescription></Alert>;
-  if (q.data && !q.data.enabled) return <Alert><AlertTitle>Disabled</AlertTitle><AlertDescription>Medical profile module is disabled in organization settings.</AlertDescription></Alert>;
+  if (!canView) {
+    return (
+      <Alert variant="destructive">
+        <Shield className="size-4" />
+        <AlertTitle>{t("members.panels.accessDeniedTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.medicalDenied")}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (q.data && !q.data.enabled) {
+    return (
+      <Alert>
+        <AlertTitle>{t("members.panels.disabledTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.medicalDisabled")}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Shield className="size-4 text-destructive" aria-hidden="true" />
-          Restricted Medical Profile
+          {t("members.panels.medicalTitle")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2">
-          <Checkbox checked={hasConditions} disabled={!canUpdate} onCheckedChange={(v) => setHasConditions(v === true)} id="has-med" />
-          <Label htmlFor="has-med">Member reports medical conditions</Label>
+          <Checkbox
+            checked={hasConditions}
+            disabled={!canUpdate}
+            onCheckedChange={(v) => setHasConditions(v === true)}
+            id="has-med"
+          />
+          <Label htmlFor="has-med">{t("members.panels.hasMedicalConditions")}</Label>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Allergies</Label>
-            <Textarea disabled={!canUpdate} rows={2} value={allergies} onChange={(e) => setAllergies(e.target.value)} />
+            <Label>{t("members.panels.allergies")}</Label>
+            <Textarea
+              disabled={!canUpdate}
+              rows={2}
+              value={allergies}
+              onChange={(e) => setAllergies(e.target.value)}
+            />
           </div>
           <div className="space-y-1.5">
-            <Label>Physical Restrictions</Label>
-            <Textarea disabled={!canUpdate} rows={2} value={restrictions} onChange={(e) => setRestrictions(e.target.value)} />
+            <Label>{t("members.panels.physicalRestrictions")}</Label>
+            <Textarea
+              disabled={!canUpdate}
+              rows={2}
+              value={restrictions}
+              onChange={(e) => setRestrictions(e.target.value)}
+            />
           </div>
           <div className="space-y-1.5">
-            <Label>Medical Notes</Label>
-            <Textarea disabled={!canUpdate} rows={3} value={medicalNotes} onChange={(e) => setMedicalNotes(e.target.value)} />
+            <Label>{t("members.panels.medicalNotes")}</Label>
+            <Textarea
+              disabled={!canUpdate}
+              rows={3}
+              value={medicalNotes}
+              onChange={(e) => setMedicalNotes(e.target.value)}
+            />
           </div>
           <div className="space-y-1.5">
-            <Label>Emergency Medical Notes</Label>
-            <Textarea disabled={!canUpdate} rows={3} value={emergencyNotes} onChange={(e) => setEmergencyNotes(e.target.value)} />
+            <Label>{t("members.panels.emergencyMedicalNotes")}</Label>
+            <Textarea
+              disabled={!canUpdate}
+              rows={3}
+              value={emergencyNotes}
+              onChange={(e) => setEmergencyNotes(e.target.value)}
+            />
           </div>
         </div>
         {canUpdate ? (
           <Button disabled={save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? "Saving…" : "Save Medical Profile"}
+            {save.isPending ? t("common.saving") : t("members.panels.saveMedical")}
           </Button>
         ) : null}
       </CardContent>
@@ -414,9 +701,17 @@ export function MemberMedicalPanel({ memberId, canView, canUpdate }: { memberId:
   );
 }
 
-export function MemberDocumentsPanel({ memberId, canView, canUpload }: { memberId: string; canView: boolean; canUpload: boolean }) {
+export function MemberDocumentsPanel({
+  memberId,
+  canView,
+  canUpload,
+}: {
+  memberId: string;
+  canView: boolean;
+  canUpload: boolean;
+}) {
   const qc = useQueryClient();
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const docsQ = useQuery({ ...memberDocumentsQueryOptions(memberId), enabled: canView });
   const typesQ = useQuery(memberDocumentTypesQueryOptions);
   const [docTypeId, setDocTypeId] = React.useState("");
@@ -428,23 +723,33 @@ export function MemberDocumentsPanel({ memberId, canView, canUpload }: { memberI
   }, [docTypeId, typesQ.data]);
 
   const handleUpload = async (file: File) => {
-    if (!docTypeId) { toast.error("Select a document type."); return; }
+    if (!docTypeId) {
+      toast.error(t("members.panels.selectDocType"));
+      return;
+    }
     setUploading(true);
     try {
       const base64Data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result ?? ""));
-        reader.onerror = () => reject(new Error("Read error"));
+        reader.onerror = () => reject(new Error(t("members.panels.docReadError")));
         reader.readAsDataURL(file);
       });
       await uploadMemberDocumentFn({
-        data: { memberId, documentTypeId: docTypeId, fileName: file.name, mimeType: file.type || "application/octet-stream", base64Data, expiryDate: expiryDate || null },
+        data: {
+          memberId,
+          documentTypeId: docTypeId,
+          fileName: file.name,
+          mimeType: file.type || "application/octet-stream",
+          base64Data,
+          expiryDate: expiryDate || null,
+        },
       });
       setExpiryDate("");
-      toast.success("Document uploaded to private storage");
+      toast.success(t("members.panels.docUploaded"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.documents(memberId) });
     } catch (e) {
-      toast.error(getErrorMessage(e));
+      toast.error(getLocalizedErrorMessage(e, locale));
     } finally {
       setUploading(false);
     }
@@ -455,39 +760,59 @@ export function MemberDocumentsPanel({ memberId, canView, canUpload }: { memberI
       const res = await getMemberDocumentSignedUrlFn({ data: { memberId, id } });
       window.open(res.signedUrl, "_blank", "noopener,noreferrer");
     } catch (e) {
-      toast.error(getErrorMessage(e));
+      toast.error(getLocalizedErrorMessage(e, locale));
     }
   };
 
   const del = useMutation({
     mutationFn: (id: string) => deleteMemberDocumentFn({ data: { memberId, id } }),
     onSuccess: async () => {
-      toast.success("Document archived");
+      toast.success(t("members.panels.docArchived"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.documents(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
-  if (!canView) return <Alert><Lock className="size-4" /><AlertTitle>Restricted</AlertTitle><AlertDescription>Requires members.view_documents.</AlertDescription></Alert>;
+  if (!canView) {
+    return (
+      <Alert>
+        <Lock className="size-4" />
+        <AlertTitle>{t("members.panels.restrictedTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.documentsRestricted")}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Private Documents</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.documentsTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {canUpload ? (
           <div className="flex flex-wrap items-end gap-2 rounded-md border border-dashed p-3">
             <Select value={docTypeId} onValueChange={setDocTypeId}>
-              <SelectTrigger className="w-48"><SelectValue placeholder="Document type" /></SelectTrigger>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder={t("members.panels.docTypePlaceholder")} />
+              </SelectTrigger>
               <SelectContent>
                 {(typesQ.data ?? []).map((dt) => (
-                  <SelectItem key={dt.id} value={dt.id}>{locale === "ar" ? dt.nameAr : dt.nameEn}</SelectItem>
+                  <SelectItem key={dt.id} value={dt.id}>
+                    {locale === "ar" ? dt.nameAr : dt.nameEn}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Input type="date" className="w-40" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+            <Input
+              type="date"
+              dir="ltr"
+              className="w-40"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+            />
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
               <Upload className="size-4" />
-              {uploading ? "Uploading…" : "Upload File"}
+              {uploading ? t("members.panels.uploading") : t("members.panels.uploadFile")}
               <input
                 type="file"
                 accept=".jpg,.jpeg,.png,.webp,.pdf,.docx"
@@ -505,26 +830,47 @@ export function MemberDocumentsPanel({ memberId, canView, canUpload }: { memberI
 
         <div className="space-y-2">
           {(docsQ.data ?? []).map((d) => (
-            <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+            <div
+              key={d.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+            >
               <div className="flex items-center gap-2">
                 <FileText className="size-4 text-muted-foreground" />
                 <div>
-                  <p className="font-medium">{d.fileName}</p>
+                  <p className="font-medium" dir="ltr">
+                    {d.fileName}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    {locale === "ar" ? d.documentTypeNameAr : d.documentTypeNameEn} · {Math.round(d.fileSize / 1024)} KB
-                    {d.expiryDate ? ` · Exp: ${formatLocaleDate(d.expiryDate, locale)}` : ""}
+                    {locale === "ar" ? d.documentTypeNameAr : d.documentTypeNameEn} ·{" "}
+                    {t("members.panels.fileSizeKb", {
+                      size: formatLocaleNumber(Math.round(d.fileSize / 1024), locale),
+                    })}
+                    {d.expiryDate
+                      ? ` · ${t("members.panels.expDate", { date: formatLocaleDate(d.expiryDate, locale) })}`
+                      : ""}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
                 <Button size="sm" variant="outline" onClick={() => void handleDownload(d.id)}>
-                  <Download className="size-3.5" /> Signed Link
+                  <Download className="size-3.5" /> {t("members.panels.signedLink")}
                 </Button>
-                {canUpload ? <Button size="icon-sm" variant="ghost" onClick={() => del.mutate(d.id)}><Trash2 className="size-4" /></Button> : null}
+                {canUpload ? (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => del.mutate(d.id)}
+                    aria-label={t("members.panels.deleteDocAria")}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                ) : null}
               </div>
             </div>
           ))}
-          {(docsQ.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No documents uploaded.</p> : null}
+          {(docsQ.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("members.panels.noDocuments")}</p>
+          ) : null}
         </div>
       </CardContent>
     </Card>
@@ -533,57 +879,85 @@ export function MemberDocumentsPanel({ memberId, canView, canUpload }: { memberI
 
 export function MemberConsentsPanel({ memberId, canManage }: { memberId: string; canManage: boolean }) {
   const qc = useQueryClient();
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const q = useQuery(memberConsentsQueryOptions(memberId));
-  const [type, setType] = React.useState<"privacy" | "member_agreement" | "terms" | "marketing" | "guardian" | "other">("privacy");
+  const [type, setType] = React.useState<
+    "privacy" | "member_agreement" | "terms" | "marketing" | "guardian" | "other"
+  >("privacy");
   const [status, setStatus] = React.useState<"accepted" | "revoked">("accepted");
   const [version, setVersion] = React.useState("1.0");
 
   const record = useMutation({
-    mutationFn: () => recordMemberConsentFn({ data: { memberId, consentType: type, consentVersion: version, status } }),
+    mutationFn: () =>
+      recordMemberConsentFn({ data: { memberId, consentType: type, consentVersion: version, status } }),
     onSuccess: async () => {
-      toast.success("Consent version recorded");
+      toast.success(t("members.panels.consentRecorded"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.consents(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Consents (Versioned History)</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.consentsTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {canManage ? (
           <div className="flex flex-wrap items-end gap-2 border-b pb-3">
             <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
-              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="privacy">Privacy</SelectItem>
-                <SelectItem value="member_agreement">Member Agreement</SelectItem>
-                <SelectItem value="terms">Terms</SelectItem>
-                <SelectItem value="marketing">Marketing</SelectItem>
-                <SelectItem value="guardian">Guardian</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
+                <SelectItem value="privacy">{t("members.consentType.privacy")}</SelectItem>
+                <SelectItem value="member_agreement">
+                  {t("members.consentType.member_agreement")}
+                </SelectItem>
+                <SelectItem value="terms">{t("members.consentType.terms")}</SelectItem>
+                <SelectItem value="marketing">{t("members.consentType.marketing")}</SelectItem>
+                <SelectItem value="guardian">{t("members.consentType.guardian")}</SelectItem>
+                <SelectItem value="other">{t("members.consentType.other")}</SelectItem>
               </SelectContent>
             </Select>
-            <Input className="w-24" placeholder="Version" value={version} onChange={(e) => setVersion(e.target.value)} />
+            <Input
+              className="w-24"
+              dir="ltr"
+              placeholder={t("members.panels.versionPlaceholder")}
+              value={version}
+              onChange={(e) => setVersion(e.target.value)}
+            />
             <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-32">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="accepted">Accept</SelectItem>
-                <SelectItem value="revoked">Revoke</SelectItem>
+                <SelectItem value="accepted">{t("members.consentAction.accept")}</SelectItem>
+                <SelectItem value="revoked">{t("members.consentAction.revoke")}</SelectItem>
               </SelectContent>
             </Select>
-            <Button size="sm" onClick={() => record.mutate()} disabled={record.isPending}>Record</Button>
+            <Button size="sm" onClick={() => record.mutate()} disabled={record.isPending}>
+              {t("members.panels.recordAction")}
+            </Button>
           </div>
         ) : null}
         <div className="space-y-2">
           {(q.data ?? []).map((c) => (
             <div key={c.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
               <div>
-                <p className="font-medium">{c.consentType} <span className="text-xs text-muted-foreground">v{c.consentVersion}</span></p>
-                <p className="text-xs text-muted-foreground">{c.recordedByName} · {formatLocaleDateTime(c.createdAt, locale)}</p>
+                <p className="font-medium">
+                  {formatStatusLabel(c.consentType, locale, "members.consentType")}{" "}
+                  <span className="text-xs text-muted-foreground" dir="ltr">
+                    {t("members.panels.versionPrefix", { version: c.consentVersion })}
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {c.recordedByName} · {formatLocaleDateTime(c.createdAt, locale)}
+                </p>
               </div>
-              <Badge variant={c.status === "accepted" ? "default" : "destructive"}>{c.status}</Badge>
+              <Badge variant={c.status === "accepted" ? "default" : "destructive"}>
+                {formatStatusLabel(c.status, locale, "members.consentStatus")}
+              </Badge>
             </div>
           ))}
         </div>
@@ -592,46 +966,77 @@ export function MemberConsentsPanel({ memberId, canManage }: { memberId: string;
   );
 }
 
-export function MemberNotesPanel({ memberId, canView, canManage }: { memberId: string; canView: boolean; canManage: boolean }) {
+export function MemberNotesPanel({
+  memberId,
+  canView,
+  canManage,
+}: {
+  memberId: string;
+  canView: boolean;
+  canManage: boolean;
+}) {
   const qc = useQueryClient();
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const q = useQuery({ ...memberNotesQueryOptions(memberId), enabled: canView });
   const [content, setContent] = React.useState("");
   const [visibility, setVisibility] = React.useState<"internal" | "restricted">("internal");
 
   const save = useMutation({
-    mutationFn: () => upsertMemberNoteFn({ data: { memberId, noteType: "general", content, visibility } }),
+    mutationFn: () =>
+      upsertMemberNoteFn({ data: { memberId, noteType: "general", content, visibility } }),
     onSuccess: async () => {
       setContent("");
-      toast.success("Note saved");
+      toast.success(t("members.panels.noteSaved"));
       await qc.invalidateQueries({ queryKey: membershipKeys.members.notes(memberId) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const del = useMutation({
     mutationFn: (id: string) => deleteMemberNoteFn({ data: { memberId, id } }),
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: membershipKeys.members.notes(memberId) }); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: membershipKeys.members.notes(memberId) });
+    },
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
-  if (!canView) return <Alert><Lock className="size-4" /><AlertTitle>Restricted</AlertTitle><AlertDescription>Requires members.view_notes.</AlertDescription></Alert>;
+  if (!canView) {
+    return (
+      <Alert>
+        <Lock className="size-4" />
+        <AlertTitle>{t("members.panels.restrictedTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.notesRestricted")}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Notes</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.notesTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         {canManage ? (
           <div className="space-y-2 border-b pb-3">
-            <Textarea rows={2} placeholder="Write a note…" value={content} onChange={(e) => setContent(e.target.value)} />
+            <Textarea
+              rows={2}
+              placeholder={t("members.panels.notePlaceholder")}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+            />
             <div className="flex items-center justify-between gap-2">
               <Select value={visibility} onValueChange={(v) => setVisibility(v as typeof visibility)}>
-                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-36">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="internal">Internal</SelectItem>
-                  <SelectItem value="restricted">Restricted</SelectItem>
+                  <SelectItem value="internal">{t("members.visibility.internal")}</SelectItem>
+                  <SelectItem value="restricted">{t("members.visibility.restricted")}</SelectItem>
                 </SelectContent>
               </Select>
-              <Button size="sm" disabled={!content.trim() || save.isPending} onClick={() => save.mutate()}>Add Note</Button>
+              <Button size="sm" disabled={!content.trim() || save.isPending} onClick={() => save.mutate()}>
+                {t("members.panels.addNote")}
+              </Button>
             </div>
           </div>
         ) : null}
@@ -639,10 +1044,23 @@ export function MemberNotesPanel({ memberId, canView, canManage }: { memberId: s
           <div key={n.id} className="rounded-md border p-3 text-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Badge variant={n.visibility === "restricted" ? "destructive" : "outline"}>{n.visibility}</Badge>
-                <span className="text-xs text-muted-foreground">{n.createdByName} · {formatLocaleDateTime(n.createdAt, locale)}</span>
+                <Badge variant={n.visibility === "restricted" ? "destructive" : "outline"}>
+                  {formatStatusLabel(n.visibility, locale, "members.visibility")}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {n.createdByName} · {formatLocaleDateTime(n.createdAt, locale)}
+                </span>
               </div>
-              {canManage ? <Button size="icon-sm" variant="ghost" onClick={() => del.mutate(n.id)}><Trash2 className="size-4" /></Button> : null}
+              {canManage ? (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => del.mutate(n.id)}
+                  aria-label={t("members.panels.deleteNoteAria")}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              ) : null}
             </div>
             <p className="mt-2 whitespace-pre-wrap">{n.content}</p>
           </div>
@@ -652,7 +1070,15 @@ export function MemberNotesPanel({ memberId, canView, canManage }: { memberId: s
   );
 }
 
-export function MemberTagsControl({ memberId, assignedTagIds, canManage }: { memberId: string; assignedTagIds: string[]; canManage: boolean }) {
+export function MemberTagsControl({
+  memberId,
+  assignedTagIds,
+  canManage,
+}: {
+  memberId: string;
+  assignedTagIds: string[];
+  canManage: boolean;
+}) {
   const qc = useQueryClient();
   const { locale } = useI18n();
   const q = useQuery(memberTagsQueryOptions());
@@ -664,23 +1090,23 @@ export function MemberTagsControl({ memberId, assignedTagIds, canManage }: { mem
       await qc.invalidateQueries({ queryKey: membershipKeys.members.detail(memberId) });
       await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
     } catch (e) {
-      toast.error(getErrorMessage(e));
+      toast.error(getLocalizedErrorMessage(e, locale));
     }
   };
 
   return (
     <div className="flex flex-wrap gap-1.5">
-      {(q.data ?? []).map((t) => {
-        const assigned = assignedTagIds.includes(t.id);
+      {(q.data ?? []).map((tag) => {
+        const assigned = assignedTagIds.includes(tag.id);
         if (!assigned && !canManage) return null;
         return (
-          <button key={t.id} type="button" disabled={!canManage} onClick={() => void toggle(t.id, assigned)}>
+          <button key={tag.id} type="button" disabled={!canManage} onClick={() => void toggle(tag.id, assigned)}>
             <Badge
               variant={assigned ? "default" : "outline"}
-              style={assigned ? { backgroundColor: t.color, borderColor: t.color } : undefined}
+              style={assigned ? { backgroundColor: tag.color, borderColor: tag.color } : undefined}
               className={canManage ? "cursor-pointer" : undefined}
             >
-              {locale === "ar" ? t.nameAr : t.nameEn}
+              {locale === "ar" ? tag.nameAr : tag.nameEn}
             </Badge>
           </button>
         );
@@ -690,27 +1116,47 @@ export function MemberTagsControl({ memberId, assignedTagIds, canManage }: { mem
 }
 
 export function MemberStatusHistoryPanel({ memberId, canView }: { memberId: string; canView: boolean }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const q = useQuery({ ...memberStatusHistoryQueryOptions(memberId), enabled: canView });
-  if (!canView) return <Alert><Lock className="size-4" /><AlertTitle>Restricted</AlertTitle><AlertDescription>Requires members.view_history.</AlertDescription></Alert>;
+  if (!canView) {
+    return (
+      <Alert>
+        <Lock className="size-4" />
+        <AlertTitle>{t("members.panels.restrictedTitle")}</AlertTitle>
+        <AlertDescription>{t("members.panels.historyRestricted")}</AlertDescription>
+      </Alert>
+    );
+  }
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Status History</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">{t("members.panels.statusHistoryTitle")}</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-2">
         {(q.data ?? []).map((h) => (
           <div key={h.id} className="rounded-md border p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                {h.oldStatus ? <Badge variant="outline">{h.oldStatus}</Badge> : null}
-                <span>→</span>
-                <Badge>{h.newStatus}</Badge>
+                {h.oldStatus ? (
+                  <Badge variant="outline">
+                    {formatStatusLabel(h.oldStatus, locale, "members.status")}
+                  </Badge>
+                ) : null}
+                <span className="inline-block rtl:rotate-180" aria-hidden="true">
+                  →
+                </span>
+                <Badge>{formatStatusLabel(h.newStatus, locale, "members.status")}</Badge>
               </div>
-              <span className="text-xs text-muted-foreground">{h.changedByName} · {formatLocaleDateTime(h.createdAt, locale)}</span>
+              <span className="text-xs text-muted-foreground">
+                {h.changedByName} · {formatLocaleDateTime(h.createdAt, locale)}
+              </span>
             </div>
             {h.reason ? <p className="mt-1 text-xs text-muted-foreground">{h.reason}</p> : null}
           </div>
         ))}
-        {(q.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No status transitions recorded.</p> : null}
+        {(q.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("members.panels.noStatusHistory")}</p>
+        ) : null}
       </CardContent>
     </Card>
   );

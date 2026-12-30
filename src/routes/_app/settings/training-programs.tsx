@@ -18,7 +18,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { programKeys } from "@/lib/query-keys";
 import {
   getTrainingSettingsFn,
@@ -32,6 +35,9 @@ export const Route = createFileRoute("/_app/settings/training-programs")({
 });
 
 function TrainingSettingsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.settings.pageTitle");
+
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: programKeys.settings(null),
@@ -45,15 +51,15 @@ function TrainingSettingsPage() {
 
   const mut = useMutation({
     mutationFn: () => {
-      if (!form) throw new Error("Settings not loaded.");
+      if (!form) throw new Error(t("training.settings.notLoaded"));
       const { notificationPreferences: _np, ...rest } = form;
       return updateTrainingSettingsFn({ data: rest });
     },
     onSuccess: () => {
-      toast.success("Training program settings saved and audited.");
+      toast.success(t("training.settings.savedToast"));
       void qc.invalidateQueries({ queryKey: programKeys.settings(null) });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(translateValidationError(getLocalizedErrorMessage(e, locale), locale)),
   });
 
   const toggle = (key: keyof EffectiveTrainingSettings) =>
@@ -63,11 +69,12 @@ function TrainingSettingsPage() {
     <ProtectedRoute permission="training_programs.settings.manage" screenCode="SCR-PRG-09">
       <div className="space-y-6">
         <PageHeader
-          title="Training Programs Settings"
-          description="Organization-level policies for assessments, assignments, customization, workouts, and lifecycle controls."
+          title={t("training.settings.title")}
+          description={t("training.settings.description")}
           actions={
             <Button disabled={!form || mut.isPending} onClick={() => mut.mutate()}>
-              <Save className="size-4" /> {mut.isPending ? "Saving..." : "Save Settings"}
+              <Save className="size-4" aria-hidden="true" />{" "}
+              {mut.isPending ? t("training.settings.saving") : t("training.settings.save")}
             </Button>
           }
         />
@@ -76,11 +83,11 @@ function TrainingSettingsPage() {
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Assessment Settings</CardTitle>
+                <CardTitle className="text-base">{t("training.settings.assessment.title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
                 <div className="space-y-1">
-                  <Label>Validity Mode</Label>
+                  <Label>{t("training.settings.assessment.validityMode")}</Label>
                   <Select
                     value={form.assessmentValidityMode}
                     onValueChange={(v) =>
@@ -94,15 +101,18 @@ function TrainingSettingsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="no_expiry">No automatic expiry (NULL)</SelectItem>
-                      <SelectItem value="days_from_approval">Days from approval</SelectItem>
+                      <SelectItem value="no_expiry">{t("training.settings.assessment.noExpiry")}</SelectItem>
+                      <SelectItem value="days_from_approval">
+                        {t("training.settings.assessment.daysFromApproval")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 {form.assessmentValidityMode === "days_from_approval" ? (
                   <div className="space-y-1">
-                    <Label>Validity Days</Label>
+                    <Label>{t("training.settings.assessment.validityDays")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={1}
                       max={1825}
@@ -113,15 +123,15 @@ function TrainingSettingsPage() {
                     />
                   </div>
                 ) : null}
-                <div className="flex items-center justify-between">
-                  <Label>Require maker-checker (prevent self-approval)</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.assessment.requireMakerChecker")}</Label>
                   <Switch
                     checked={form.requireAssessmentMakerChecker}
                     onCheckedChange={() => toggle("requireAssessmentMakerChecker")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Allow reassessment</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.assessment.allowReassessment")}</Label>
                   <Switch
                     checked={form.allowReassessment}
                     onCheckedChange={() => toggle("allowReassessment")}
@@ -132,32 +142,32 @@ function TrainingSettingsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Assignment Settings</CardTitle>
+                <CardTitle className="text-base">{t("training.settings.assignment.title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
-                <div className="flex items-center justify-between">
-                  <Label>Allow multiple active programs per member</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.assignment.allowMultipleActive")}</Label>
                   <Switch
                     checked={form.allowMultipleActivePrograms}
                     onCheckedChange={() => toggle("allowMultipleActivePrograms")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Allow cross-branch trainer assignments</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.assignment.allowCrossBranch")}</Label>
                   <Switch
                     checked={form.allowCrossBranchAssignments}
                     onCheckedChange={() => toggle("allowCrossBranchAssignments")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Require active member status</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.assignment.requireActiveMember")}</Label>
                   <Switch
                     checked={form.requireActiveMemberStatus}
                     onCheckedChange={() => toggle("requireActiveMemberStatus")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Block assignments on conflict warnings</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.assignment.blockOnConflicts")}</Label>
                   <Switch
                     checked={form.blockOnScheduleConflicts}
                     onCheckedChange={() => toggle("blockOnScheduleConflicts")}
@@ -168,32 +178,32 @@ function TrainingSettingsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Customization & Workouts</CardTitle>
+                <CardTitle className="text-base">{t("training.settings.customization.title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
-                <div className="flex items-center justify-between">
-                  <Label>Enable snapshot customization</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.customization.enableSnapshot")}</Label>
                   <Switch
                     checked={form.enableSnapshotCustomization}
                     onCheckedChange={() => toggle("enableSnapshotCustomization")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Require change reason on edits</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.customization.requireReason")}</Label>
                   <Switch
                     checked={form.requireChangeReason}
                     onCheckedChange={() => toggle("requireChangeReason")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Allow member workout self-logging</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.customization.allowMemberLogging")}</Label>
                   <Switch
                     checked={form.allowMemberWorkoutLogging}
                     onCheckedChange={() => toggle("allowMemberWorkoutLogging")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Enable independent trainer reviews</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.customization.enableTrainerReview")}</Label>
                   <Switch
                     checked={form.enableTrainerReview}
                     onCheckedChange={() => toggle("enableTrainerReview")}
@@ -204,33 +214,34 @@ function TrainingSettingsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Pause, Resume & Extension</CardTitle>
+                <CardTitle className="text-base">{t("training.settings.lifecycle.title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
-                <div className="flex items-center justify-between">
-                  <Label>Enable manual pause</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.lifecycle.enablePause")}</Label>
                   <Switch
                     checked={form.enableManualPause}
                     onCheckedChange={() => toggle("enableManualPause")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Require pause reason</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.lifecycle.requirePauseReason")}</Label>
                   <Switch
                     checked={form.requirePauseReason}
                     onCheckedChange={() => toggle("requirePauseReason")}
                   />
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Enable manual extension</Label>
+                <div className="flex items-center justify-between gap-4">
+                  <Label>{t("training.settings.lifecycle.enableExtension")}</Label>
                   <Switch
                     checked={form.enableExtension}
                     onCheckedChange={() => toggle("enableExtension")}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Max Extension Days</Label>
+                  <Label>{t("training.settings.lifecycle.maxExtensionDays")}</Label>
                   <Input
+                    dir="ltr"
                     type="number"
                     min={1}
                     max={365}

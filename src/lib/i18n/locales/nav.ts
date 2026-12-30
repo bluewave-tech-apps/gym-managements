@@ -246,6 +246,19 @@ const en = {
   "nav.segment.change-password": "Change Password",
   "nav.segment.mfa": "MFA",
   "nav.segment.setup": "Setup",
+  "nav.segment.accept": "Accept",
+  "nav.segment.account-suspended": "Account Suspended",
+  "nav.segment.auth": "Authentication",
+  "nav.segment.callback": "Callback",
+  "nav.segment.forgot-password": "Forgot Password",
+  "nav.segment.login": "Sign In",
+  "nav.segment.mfa-challenge": "MFA Challenge",
+  "nav.segment.register-request": "Registration Request",
+  "nav.segment.reset-password": "Reset Password",
+  "nav.segment.session-expired": "Session Expired",
+  "nav.segment.status": "Status",
+  "nav.segment.unauthorized": "Unauthorized",
+  "nav.segment.verify-email": "Verify Email",
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -494,6 +507,19 @@ const ar: Record<keyof typeof en, string> = {
   "nav.segment.change-password": "تغيير كلمة المرور",
   "nav.segment.mfa": "التحقق الثنائي",
   "nav.segment.setup": "الإعداد",
+  "nav.segment.accept": "قبول",
+  "nav.segment.account-suspended": "حساب موقوف",
+  "nav.segment.auth": "المصادقة",
+  "nav.segment.callback": "التحقق",
+  "nav.segment.forgot-password": "نسيت كلمة المرور",
+  "nav.segment.login": "تسجيل الدخول",
+  "nav.segment.mfa-challenge": "تحدي التحقق الثنائي",
+  "nav.segment.register-request": "طلب تسجيل",
+  "nav.segment.reset-password": "إعادة تعيين كلمة المرور",
+  "nav.segment.session-expired": "انتهت الجلسة",
+  "nav.segment.status": "الحالة",
+  "nav.segment.unauthorized": "غير مصرح",
+  "nav.segment.verify-email": "تأكيد البريد الإلكتروني",
 };
 
 export const navMessages: BilingualNamespace<typeof en> = { en, ar };

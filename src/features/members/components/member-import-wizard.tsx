@@ -16,7 +16,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { memberImportJobsQueryOptions } from "@/features/members/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
+import { formatStatusLabel } from "@/lib/i18n/index";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   executeMemberImportFn,
@@ -24,21 +30,22 @@ import {
 } from "@/server/functions/member-admin";
 import type { BranchOption } from "./registration-wizard";
 
-const TARGET_FIELDS = [
-  { key: "firstName", label: "First Name *" },
-  { key: "middleName", label: "Middle Name" },
-  { key: "lastName", label: "Last Name *" },
-  { key: "primaryPhone", label: "Primary Phone *" },
-  { key: "alternativePhone", label: "Alternative Phone" },
-  { key: "email", label: "Email" },
-  { key: "nationalId", label: "National ID" },
-  { key: "dateOfBirth", label: "Date of Birth (YYYY-MM-DD)" },
-  { key: "address", label: "Address" },
-  { key: "notes", label: "Notes" },
+const TARGET_FIELD_KEYS = [
+  "firstName",
+  "middleName",
+  "lastName",
+  "primaryPhone",
+  "alternativePhone",
+  "email",
+  "nationalId",
+  "dateOfBirth",
+  "address",
+  "notes",
 ] as const;
 
 export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const jobsQuery = useQuery(memberImportJobsQueryOptions);
 
   const [fileName, setFileName] = React.useState("");
@@ -68,7 +75,7 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
       const b64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result ?? ""));
-        reader.onerror = () => reject(new Error("Could not read file."));
+        reader.onerror = () => reject(new Error(t("members.import.errReadFile")));
         reader.readAsDataURL(file);
       });
       setBase64Data(b64);
@@ -78,17 +85,16 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
       setHeaders(preview.headers);
       setSampleRows(preview.sampleRows);
       setTotalRows(preview.totalRows);
-      // Auto-map obvious header names
       const autoMap: Record<string, string> = {};
-      for (const f of TARGET_FIELDS) {
+      for (const fieldKey of TARGET_FIELD_KEYS) {
         const match = preview.headers.find(
-          (h) => h.toLowerCase().replace(/[^a-z]/g, "") === f.key.toLowerCase(),
+          (h) => h.toLowerCase().replace(/[^a-z]/g, "") === fieldKey.toLowerCase(),
         );
-        if (match) autoMap[f.key] = match;
+        if (match) autoMap[fieldKey] = match;
       }
       setMapping(autoMap);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(getLocalizedErrorMessage(err, locale));
     } finally {
       setLoading(false);
     }
@@ -96,11 +102,11 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
 
   const handleExecute = async () => {
     if (!defaultBranchId) {
-      toast.error("Select a default registration branch.");
+      toast.error(t("members.import.errSelectBranch"));
       return;
     }
     if (!mapping.firstName || !mapping.lastName || !mapping.primaryPhone) {
-      toast.error("Map First Name, Last Name, and Primary Phone before importing.");
+      toast.error(t("members.import.errMapRequired"));
       return;
     }
     setLoading(true);
@@ -116,10 +122,14 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
         },
       });
       setResult(res);
-      toast.success(`Imported ${res.importedRows} member(s)`);
+      toast.success(
+        t("members.import.successToast", {
+          count: formatLocaleNumber(res.importedRows, locale),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(getLocalizedErrorMessage(err, locale));
     } finally {
       setLoading(false);
     }
@@ -131,17 +141,17 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileSpreadsheet className="size-5" aria-hidden="true" />
-            Upload CSV or Excel File
+            {t("members.import.uploadTitle")}
           </CardTitle>
-          <CardDescription>
-            Supports up to 2,000 rows per import with column mapping, duplicate detection, partial import, and row-level error reporting.
-          </CardDescription>
+          <CardDescription>{t("members.import.uploadDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm hover:bg-muted">
               <Upload className="size-4" aria-hidden="true" />
-              {fileName || "Select .csv or .xlsx file"}
+              <span dir={fileName ? "ltr" : undefined}>
+                {fileName || t("members.import.selectFile")}
+              </span>
               <input
                 type="file"
                 accept=".csv,.xlsx"
@@ -153,32 +163,42 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
                 }}
               />
             </label>
-            {totalRows > 0 ? <Badge variant="secondary">{totalRows} row(s) detected</Badge> : null}
+            {totalRows > 0 ? (
+              <Badge variant="secondary">
+                {t("members.import.rowsDetected", {
+                  count: formatLocaleNumber(totalRows, locale),
+                })}
+              </Badge>
+            ) : null}
           </div>
 
           {headers.length > 0 ? (
             <div className="space-y-4 border-t pt-4">
-              <h3 className="text-sm font-semibold">Map Columns</h3>
+              <h3 className="text-sm font-semibold">{t("members.import.mapColumns")}</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {TARGET_FIELDS.map((f) => (
-                  <div key={f.key} className="space-y-1">
-                    <Label className="text-xs">{f.label}</Label>
+                {TARGET_FIELD_KEYS.map((fieldKey) => (
+                  <div key={fieldKey} className="space-y-1">
+                    <Label className="text-xs">{t(`members.import.field.${fieldKey}`)}</Label>
                     <Select
-                      value={mapping[f.key] ?? "__none__"}
+                      value={mapping[fieldKey] ?? "__none__"}
                       onValueChange={(v) =>
                         setMapping((prev) => {
                           const next = { ...prev };
-                          if (v === "__none__") delete next[f.key];
-                          else next[f.key] = v;
+                          if (v === "__none__") delete next[fieldKey];
+                          else next[fieldKey] = v;
                           return next;
                         })
                       }
                     >
-                      <SelectTrigger><SelectValue placeholder="Skip column" /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("members.import.skipColumn")} />
+                      </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— Skip —</SelectItem>
+                        <SelectItem value="__none__">{t("members.import.skipOption")}</SelectItem>
                         {headers.map((h) => (
-                          <SelectItem key={h} value={h}>{h}</SelectItem>
+                          <SelectItem key={h} value={h}>
+                            {h}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -188,12 +208,16 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
 
               <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label>Default Registration Branch *</Label>
+                  <Label>{t("members.import.defaultBranch")}</Label>
                   <Select value={defaultBranchId} onValueChange={setDefaultBranchId}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {branches.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                        <SelectItem key={b.id} value={b.id}>
+                          {b.name}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -204,7 +228,7 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
                     checked={skipDuplicates}
                     onCheckedChange={(v) => setSkipDuplicates(v === true)}
                   />
-                  <Label htmlFor="skip-dup">Skip duplicate matches automatically</Label>
+                  <Label htmlFor="skip-dup">{t("members.import.skipDuplicates")}</Label>
                 </div>
               </div>
 
@@ -214,7 +238,9 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
                     <thead className="bg-muted">
                       <tr>
                         {headers.slice(0, 6).map((h) => (
-                          <th key={h} className="px-2 py-1.5 text-start font-medium">{h}</th>
+                          <th key={h} className="px-2 py-1.5 text-start font-medium">
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
@@ -222,7 +248,9 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
                       {sampleRows.slice(0, 5).map((row, idx) => (
                         <tr key={idx} className="border-t">
                           {headers.slice(0, 6).map((h) => (
-                            <td key={h} className="px-2 py-1">{row[h]}</td>
+                            <td key={h} className="px-2 py-1">
+                              {row[h]}
+                            </td>
                           ))}
                         </tr>
                       ))}
@@ -232,7 +260,11 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
               ) : null}
 
               <Button disabled={loading} onClick={() => void handleExecute()}>
-                {loading ? "Importing…" : `Import ${totalRows} Row(s)`}
+                {loading
+                  ? t("members.import.importing")
+                  : t("members.import.importRows", {
+                      count: formatLocaleNumber(totalRows, locale),
+                    })}
               </Button>
             </div>
           ) : null}
@@ -244,17 +276,24 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
               ) : (
                 <CheckCircle2 className="size-4" />
               )}
-              <AlertTitle>Import Complete</AlertTitle>
+              <AlertTitle>{t("members.import.completeTitle")}</AlertTitle>
               <AlertDescription className="space-y-2 text-xs">
                 <p>
-                  Imported: <strong>{result.importedRows}</strong> · Skipped:{" "}
-                  <strong>{result.skippedRows}</strong> · Failed:{" "}
-                  <strong>{result.failedRows}</strong>
+                  {t("members.import.summaryStats", {
+                    imported: formatLocaleNumber(result.importedRows, locale),
+                    skipped: formatLocaleNumber(result.skippedRows, locale),
+                    failed: formatLocaleNumber(result.failedRows, locale),
+                  })}
                 </p>
                 {result.errors.length > 0 ? (
                   <ul className="max-h-40 list-disc overflow-y-auto ps-5">
                     {result.errors.slice(0, 50).map((e, idx) => (
-                      <li key={idx}>Row {e.row}: {e.message}</li>
+                      <li key={idx}>
+                        {t("members.import.rowError", {
+                          row: formatLocaleNumber(e.row, locale),
+                          message: e.message,
+                        })}
+                      </li>
                     ))}
                   </ul>
                 ) : null}
@@ -266,25 +305,40 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Recent Import Jobs</CardTitle>
+          <CardTitle className="text-base">{t("members.import.recentJobs")}</CardTitle>
         </CardHeader>
         <CardContent>
           {(jobsQuery.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No imports recorded yet.</p>
+            <p className="text-sm text-muted-foreground">{t("members.import.noJobs")}</p>
           ) : (
             <div className="space-y-2">
               {(jobsQuery.data ?? []).map((j) => (
-                <div key={j.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                <div
+                  key={j.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+                >
                   <div>
-                    <p className="font-medium">{j.fileName}</p>
+                    <p className="font-medium" dir="ltr">
+                      {j.fileName}
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                      {j.createdByName} · {new Date(j.createdAt).toLocaleString()}
+                      {j.createdByName} · {formatLocaleDateTime(j.createdAt, locale)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
-                    <Badge variant="outline">{j.fileFormat.toUpperCase()}</Badge>
-                    <span>+{j.importedRows} / ~{j.skippedRows} / !{j.failedRows}</span>
-                    <Badge variant={j.status === "completed" ? "default" : "destructive"}>{j.status}</Badge>
+                    <Badge variant="outline" dir="ltr">
+                      {j.fileFormat.toUpperCase()}
+                    </Badge>
+                    <span dir="ltr">
+                      {t("members.import.jobCounts", {
+                        imported: formatLocaleNumber(j.importedRows, locale),
+                        skipped: formatLocaleNumber(j.skippedRows, locale),
+                        failed: formatLocaleNumber(j.failedRows, locale),
+                      })}
+                    </span>
+                    <Badge variant={j.status === "completed" ? "default" : "destructive"}>
+                      {formatStatusLabel(j.status, locale, "members.import.jobStatus")}
+                    </Badge>
                   </div>
                 </div>
               ))}

@@ -13,7 +13,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { exerciseKeys } from "@/lib/query-keys";
 import {
   cloneGlobalExerciseFn,
@@ -29,6 +32,9 @@ export const Route = createFileRoute("/_app/exercises/$exerciseId")({
 });
 
 function ExerciseDetailPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("exercises.detail.pageTitle");
+
   const { exerciseId } = Route.useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -48,20 +54,20 @@ function ExerciseDetailPage() {
     mutationFn: (status: "active" | "archived") =>
       setExerciseStatusFn({ data: { exerciseId, status } }),
     onSuccess: () => {
-      toast.success("Exercise status updated.");
+      toast.success(t("exercises.detail.statusUpdatedToast"));
       void qc.invalidateQueries({ queryKey: exerciseKeys.all() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const cloneMut = useMutation({
     mutationFn: () => cloneGlobalExerciseFn({ data: { globalExerciseId: exerciseId } }),
     onSuccess: (res) => {
-      toast.success("Cloned global exercise.");
+      toast.success(t("exercises.detail.clonedToast"));
       void qc.invalidateQueries({ queryKey: exerciseKeys.all() });
       void navigate({ to: "/exercises/$exerciseId", params: { exerciseId: res.id } });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const updateMut = useMutation({
@@ -76,11 +82,11 @@ function ExerciseDetailPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Exercise updated.");
+      toast.success(t("exercises.detail.updatedToast"));
       setEditMode(false);
       void qc.invalidateQueries({ queryKey: exerciseKeys.all() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(translateValidationError(getLocalizedErrorMessage(err, locale), locale)),
   });
 
   const uploadMut = useMutation({
@@ -90,12 +96,12 @@ function ExerciseDetailPage() {
       const isImage = allowedImages.includes(file.type);
       const isVideo = allowedVideos.includes(file.type);
       if (!isImage && !isVideo) {
-        throw new Error("Unsupported file type. Upload JPG, PNG, WEBP, MP4, or WEBM only.");
+        throw new Error(t("exercises.detail.errFileType"));
       }
       const maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
       if (file.size > maxBytes) {
         throw new Error(
-          `File is too large. Maximum size is ${isVideo ? "50 MB" : "10 MB"}.`,
+          t("exercises.detail.errFileSize", { max: formatLocaleNumber(isVideo ? 50 : 10, locale) }),
         );
       }
       const buf = await file.arrayBuffer();
@@ -110,14 +116,15 @@ function ExerciseDetailPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Media uploaded.");
+      toast.success(t("exercises.detail.mediaUploadedToast"));
       void qc.invalidateQueries({ queryKey: exerciseKeys.detail(exerciseId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const ex = q.data;
+  const displayName = ex ? (locale === "ar" && ex.nameAr ? ex.nameAr : ex.name) : t("exercises.detail.fallbackTitle");
 
   return (
     <ProtectedRoute
@@ -126,14 +133,14 @@ function ExerciseDetailPage() {
     >
       <div className="space-y-6">
         <PageHeader
-          title={ex?.name ?? "Exercise"}
-          description={ex ? `${ex.code} · ${ex.categoryName}` : "Loading..."}
+          title={displayName}
+          description={ex ? `${ex.code} · ${ex.categoryName}` : t("exercises.detail.loading")}
           actions={
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm">
                 <Link to="/exercises">
-                  <ArrowLeft className="size-4 rtl:rotate-180" />
-                  Back
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                  {t("exercises.detail.back")}
                 </Link>
               </Button>
               {ex?.isGlobal ? (
@@ -146,7 +153,7 @@ function ExerciseDetailPage() {
                     disabled={cloneMut.isPending}
                     onClick={() => cloneMut.mutate()}
                   >
-                    <Copy className="size-4" /> Clone to Gym
+                    <Copy className="size-4" aria-hidden="true" /> {t("exercises.detail.cloneToGym")}
                   </Button>
                 </PermissionGuard>
               ) : null}
@@ -163,7 +170,7 @@ function ExerciseDetailPage() {
                       setEditMode((v) => !v);
                     }}
                   >
-                    {editMode ? "Cancel Edit" : "Edit"}
+                    {editMode ? t("exercises.detail.cancelEdit") : t("exercises.detail.edit")}
                   </Button>
                   <Button
                     size="sm"
@@ -175,11 +182,11 @@ function ExerciseDetailPage() {
                   >
                     {ex.status === "active" ? (
                       <>
-                        <Archive className="size-4" /> Archive
+                        <Archive className="size-4" aria-hidden="true" /> {t("exercises.detail.archive")}
                       </>
                     ) : (
                       <>
-                        <RotateCcw className="size-4" /> Restore
+                        <RotateCcw className="size-4" aria-hidden="true" /> {t("exercises.detail.restore")}
                       </>
                     )}
                   </Button>
@@ -195,16 +202,16 @@ function ExerciseDetailPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    Details
+                    {t("exercises.detail.detailsTitle")}
                     {ex.isGlobal ? (
                       <Badge variant="secondary" className="gap-1">
-                        <Globe className="size-3" /> Global
+                        <Globe className="size-3" aria-hidden="true" /> {t("training.badge.global")}
                       </Badge>
                     ) : (
-                      <Badge variant="outline">Gym Custom</Badge>
+                      <Badge variant="outline">{t("training.badge.gymCustom")}</Badge>
                     )}
-                    <Badge variant="outline" className="capitalize">
-                      {ex.status}
+                    <Badge variant="outline">
+                      {formatStatusLabel(ex.status, locale, "exercises.status")}
                     </Badge>
                   </CardTitle>
                 </CardHeader>
@@ -212,11 +219,11 @@ function ExerciseDetailPage() {
                   {editMode ? (
                     <div className="space-y-3">
                       <div className="space-y-1">
-                        <Label>Name</Label>
+                        <Label>{t("exercises.detail.name")}</Label>
                         <Input value={name} onChange={(e) => setName(e.target.value)} />
                       </div>
                       <div className="space-y-1">
-                        <Label>Instructions</Label>
+                        <Label>{t("exercises.detail.instructions")}</Label>
                         <Textarea
                           rows={4}
                           value={instructions}
@@ -224,7 +231,7 @@ function ExerciseDetailPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label>Safety Instructions</Label>
+                        <Label>{t("exercises.detail.safetyInstructions")}</Label>
                         <Textarea
                           rows={3}
                           value={safetyInstructions}
@@ -232,23 +239,25 @@ function ExerciseDetailPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label>Video URL (https://)</Label>
-                        <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
+                        <Label>{t("exercises.detail.videoUrl")}</Label>
+                        <Input dir="ltr" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
                       </div>
                       <Button disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>
-                        {updateMut.isPending ? "Saving..." : "Save Changes"}
+                        {updateMut.isPending ? t("exercises.detail.saving") : t("exercises.detail.saveChanges")}
                       </Button>
                     </div>
                   ) : (
                     <>
-                      <p>{ex.description ?? "No description provided."}</p>
+                      <p>{ex.description ?? t("exercises.detail.noDescription")}</p>
                       <div>
-                        <div className="text-muted-foreground mb-1 font-medium">Instructions</div>
+                        <div className="text-muted-foreground mb-1 font-medium">
+                          {t("exercises.detail.instructions")}
+                        </div>
                         <p className="whitespace-pre-line">{ex.instructions ?? "—"}</p>
                       </div>
                       <div>
                         <div className="text-muted-foreground mb-1 font-medium">
-                          Safety Instructions
+                          {t("exercises.detail.safetyInstructions")}
                         </div>
                         <p className="whitespace-pre-line">{ex.safetyInstructions ?? "—"}</p>
                       </div>
@@ -259,13 +268,13 @@ function ExerciseDetailPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Media</CardTitle>
+                  <CardTitle className="text-base">{t("exercises.detail.mediaTitle")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {ex.imageUrl ? (
                     <img
                       src={ex.imageUrl}
-                      alt={ex.name}
+                      alt={displayName}
                       className="max-h-72 rounded-md border object-cover"
                     />
                   ) : null}
@@ -282,13 +291,13 @@ function ExerciseDetailPage() {
                       rel="noopener noreferrer"
                       className="text-primary text-sm underline"
                     >
-                      Open demo video ({ex.videoUrl})
+                      {t("exercises.detail.openDemoVideo", { url: ex.videoUrl })}
                     </a>
                   ) : null}
                   {ex.canEdit ? (
                     <div className="space-y-2">
                       <Label className="flex items-center gap-2">
-                        <Upload className="size-4" /> Upload Image (JPG/PNG/WEBP) or Video (MP4/WEBM)
+                        <Upload className="size-4" aria-hidden="true" /> {t("exercises.detail.uploadLabel")}
                       </Label>
                       <Input
                         type="file"
@@ -307,36 +316,38 @@ function ExerciseDetailPage() {
 
             <Card className="h-fit">
               <CardHeader>
-                <CardTitle className="text-base">Metadata</CardTitle>
+                <CardTitle className="text-base">{t("exercises.detail.metadataTitle")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Type</span>
-                  <span className="capitalize">{ex.exerciseType}</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.type")}</span>
+                  <span>{formatStatusLabel(ex.exerciseType, locale, "exercises.type")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Difficulty</span>
-                  <span className="capitalize">{ex.difficultyLevel.replace("_", " ")}</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.difficulty")}</span>
+                  <span>{formatStatusLabel(ex.difficultyLevel, locale, "exercises.difficulty")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Measurement</span>
-                  <span>{ex.defaultMeasurementType.replace(/_/g, " ")}</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.measurement")}</span>
+                  <span>{formatStatusLabel(ex.defaultMeasurementType, locale, "exercises.measurement")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Equipment</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.equipment")}</span>
                   <span>{ex.equipmentName ?? "—"}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Primary Muscles</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.primaryMuscles")}</span>
                   <span className="text-end">{ex.primaryMuscles.join(", ") || "—"}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Secondary Muscles</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.secondaryMuscles")}</span>
                   <span className="text-end">{ex.secondaryMuscles.join(", ") || "—"}</span>
                 </div>
                 <div className="flex justify-between border-t pt-2">
-                  <span className="text-muted-foreground">Historical Usage</span>
-                  <span>{ex.usageCount} references</span>
+                  <span className="text-muted-foreground">{t("exercises.detail.historicalUsage")}</span>
+                  <span>
+                    {t("exercises.detail.usageCount", { count: formatLocaleNumber(ex.usageCount, locale) })}
+                  </span>
                 </div>
               </CardContent>
             </Card>

@@ -16,8 +16,10 @@ import {
   currenciesQueryOptions,
   customerTypesQueryOptions,
 } from "@/features/membership-plans/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { createPlanFn } from "@/server/functions/membership-plans";
 
@@ -27,6 +29,8 @@ export const Route = createFileRoute("/_app/membership-plans/new")({
 });
 
 function NewPlanPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("plans.create.title");
   const auth = useAuthorization();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -38,11 +42,11 @@ function NewPlanPage() {
   const createMutation = useMutation({
     mutationFn: createPlanFn,
     onSuccess: async (res) => {
-      toast.success("Membership plan draft (v1) created");
+      toast.success(t("plans.create.successToast"));
       await queryClient.invalidateQueries({ queryKey: membershipKeys.plans.all() });
       await navigate({ to: "/membership-plans/$planId", params: { planId: res.id } });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const isLoading =
@@ -52,13 +56,13 @@ function NewPlanPage() {
     <ProtectedRoute permission="membership_plans.create" screenCode="SCR-PLN-02">
       <div className="space-y-6 max-w-5xl">
         <PageHeader
-          title="Create Membership Plan"
-          description="Configure pricing, entitlements, freeze/guest/class policies, branch access, eligibility, and channels."
+          title={t("plans.create.title")}
+          description={t("plans.create.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/membership-plans">
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Back to Plans
+                <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                {t("plans.create.backToPlans")}
               </Link>
             </Button>
           }
@@ -69,7 +73,10 @@ function NewPlanPage() {
         ) : (
           <PlanBuilderForm
             mode="create"
-            initialValues={makeDefaultPlanValues(currenciesQuery.data ?? [])}
+            initialValues={makeDefaultPlanValues(
+              currenciesQuery.data ?? [],
+              t("plans.builder.basics.defaultChangeSummary"),
+            )}
             currencies={currenciesQuery.data ?? []}
             customerTypes={customerTypesQuery.data ?? []}
             benefitTypes={benefitsQuery.data ?? []}

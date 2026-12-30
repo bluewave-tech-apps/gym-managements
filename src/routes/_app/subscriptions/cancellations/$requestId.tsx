@@ -15,8 +15,10 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cancellationDetailsQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
-import { getErrorMessage } from "@/lib/errors";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import { formatLocaleCurrency, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { completeCancellationFn, decideCancellationFn } from "@/server/functions/cancellations";
 import { refundPaymentFn } from "@/server/functions/payments";
@@ -27,7 +29,8 @@ export const Route = createFileRoute("/_app/subscriptions/cancellations/$request
 });
 
 function CancellationApprovalPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("subscriptions.cancellations.approvalTitle");
   const { requestId } = Route.useParams();
   const queryClient = useQueryClient();
   const query = useQuery(cancellationDetailsQueryOptions(requestId));
@@ -54,10 +57,14 @@ function CancellationApprovalPage() {
   const decideMutation = useMutation({
     mutationFn: decideCancellationFn,
     onSuccess: async (res) => {
-      toast.success(`Cancellation updated to ${res.status}`);
+      toast.success(
+        t("subscriptions.toast.cancellationUpdated", {
+          status: formatStatusLabel(res.status, locale, "subscriptions.status"),
+        }),
+      );
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const refundMutation = useMutation({
@@ -65,21 +72,21 @@ function CancellationApprovalPage() {
     onSuccess: async (res) => {
       toast.success(
         res.status === "approval_requested"
-          ? "Refund approval requested"
-          : "Refund request approved and ready to process",
+          ? t("subscriptions.toast.refundApprovalRequested")
+          : t("subscriptions.toast.refundApproved"),
       );
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const completeMutation = useMutation({
     mutationFn: completeCancellationFn,
     onSuccess: async () => {
-      toast.success("Cancellation completed and entitlements revoked");
+      toast.success(t("subscriptions.toast.cancellationCompleted"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
@@ -102,39 +109,72 @@ function CancellationApprovalPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Request & Refund Context</CardTitle>
-            <CardDescription>Policy mode: {c.refundPolicyUsed.replace(/_/g, " ")}</CardDescription>
+            <CardTitle className="text-base">{t("subscriptions.cancellations.contextTitle")}</CardTitle>
+            <CardDescription>
+              {t("subscriptions.cancellations.policyMode", {
+                mode: formatStatusLabel(c.refundPolicyUsed, locale, "subscriptions.refundPolicy"),
+              })}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-            <div><span className="text-muted-foreground">Status:</span> <Badge className="capitalize">{c.status.replace(/_/g, " ")}</Badge></div>
-            <div><span className="text-muted-foreground">Type:</span> <span className="capitalize">{c.cancellationType.replace(/_/g, " ")}</span></div>
-            <div><span className="text-muted-foreground">Refundable Remaining:</span> {c.refundableRemaining} {c.currencyCode}</div>
-            <div><span className="text-muted-foreground">Suggested Refund:</span> {c.suggestedRefundAmount ?? "Manual entry"} {c.suggestedRefundAmount ? c.currencyCode : ""}</div>
-            <div><span className="text-muted-foreground">Requested By:</span> {c.requestedByName}</div>
-            <div><span className="text-muted-foreground">Approved By:</span> {c.approvedByName ?? "—"}</div>
-            <div className="sm:col-span-2"><span className="text-muted-foreground">Reason:</span> {c.cancellationReason}</div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.col.status")}:</span>{" "}
+              <Badge>{formatStatusLabel(c.status, locale, "subscriptions.status")}</Badge>
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.col.type")}:</span>{" "}
+              <span>{formatStatusLabel(c.cancellationType, locale, "subscriptions.type")}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.cancellations.refundableRemaining")}</span>{" "}
+              <span dir="ltr" className="font-mono">
+                {formatLocaleCurrency(c.refundableRemaining, c.currencyCode, locale)}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.cancellations.suggestedRefund")}</span>{" "}
+              {c.suggestedRefundAmount ? (
+                <span dir="ltr" className="font-mono">
+                  {formatLocaleCurrency(c.suggestedRefundAmount, c.currencyCode, locale)}
+                </span>
+              ) : (
+                t("subscriptions.cancellations.manualEntry")
+              )}
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.cancellations.requestedBy")}</span>{" "}
+              {c.requestedByName}
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.cancellations.approvedBy")}</span>{" "}
+              {c.approvedByName ?? "—"}
+            </div>
+            <div className="sm:col-span-2">
+              <span className="text-muted-foreground">{t("subscriptions.col.reason")}:</span>{" "}
+              {c.cancellationReason}
+            </div>
           </CardContent>
         </Card>
 
         {c.status === "requested" || c.status === "under_review" ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Approval Decision</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">{t("subscriptions.cancellations.approvalDecision")}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={refundRequired} onChange={(e) => setRefundRequired(e.target.checked)} />
-                Refund required
+                {t("subscriptions.cancellations.refundRequired")}
               </label>
               {refundRequired ? (
                 <div className="max-w-xs space-y-1.5">
-                  <Label>Approved Refund Amount ({c.currencyCode})</Label>
-                  <Input type="number" step="0.01" min="0" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
+                  <Label>{t("subscriptions.cancellations.approvedRefundAmount", { currency: c.currencyCode })}</Label>
+                  <Input type="number" dir="ltr" step="0.01" min="0" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
                 </div>
               ) : null}
               <div className="space-y-1.5">
-                <Label>Decision Reason</Label>
+                <Label>{t("subscriptions.cancellations.decisionReason")}</Label>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <PermissionGuard permission="subscription_cancellations.approve">
                   <Button
                     disabled={decideMutation.isPending}
@@ -150,7 +190,7 @@ function CancellationApprovalPage() {
                       })
                     }
                   >
-                    Approve Cancellation
+                    {t("subscriptions.cancellations.approveCancellation")}
                   </Button>
                 </PermissionGuard>
                 <PermissionGuard permission="subscription_cancellations.reject">
@@ -159,11 +199,15 @@ function CancellationApprovalPage() {
                     disabled={decideMutation.isPending}
                     onClick={() =>
                       decideMutation.mutate({
-                        data: { cancellationId: requestId, decision: "reject", reason: reason.trim() || "Rejected" },
+                        data: {
+                          cancellationId: requestId,
+                          decision: "reject",
+                          reason: reason.trim() || t("subscriptions.cancellations.defaultRejectReason"),
+                        },
                       })
                     }
                   >
-                    Reject
+                    {t("common.reject")}
                   </Button>
                 </PermissionGuard>
               </div>
@@ -173,11 +217,16 @@ function CancellationApprovalPage() {
 
         {c.status === "refund_pending" && c.completedPaymentId ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Pending Refund Settlement</CardTitle></CardHeader>
-            <CardContent className="flex items-center justify-between gap-4">
+            <CardHeader><CardTitle className="text-base">{t("subscriptions.cancellations.pendingRefundTitle")}</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-4">
               <div className="text-sm">
-                Payment <span className="font-mono">{c.completedPaymentNumber}</span> requires refund of{" "}
-                <strong>{c.refundAmount} {c.currencyCode}</strong> before cancellation can complete.
+                {t("subscriptions.cancellations.pendingRefundBefore")}{" "}
+                <span dir="ltr" className="inline-block font-mono">{c.completedPaymentNumber}</span>{" "}
+                {t("subscriptions.cancellations.pendingRefundMiddle")}{" "}
+                <strong dir="ltr" className="font-mono">
+                  {formatLocaleCurrency(c.refundAmount ?? "0", c.currencyCode, locale)}
+                </strong>{" "}
+                {t("subscriptions.cancellations.pendingRefundAfter")}
               </div>
               <PermissionGuard permission="payments.refund">
                 <Button
@@ -193,7 +242,7 @@ function CancellationApprovalPage() {
                     })
                   }
                 >
-                  Process Refund
+                  {t("subscriptions.cancellations.processRefund")}
                 </Button>
               </PermissionGuard>
             </CardContent>
@@ -202,14 +251,14 @@ function CancellationApprovalPage() {
 
         {c.status === "cancellation_pending" ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Finalize Cancellation</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">{t("subscriptions.cancellations.finalizeTitle")}</CardTitle></CardHeader>
             <CardContent>
               <PermissionGuard permission="subscription_cancellations.complete">
                 <Button
                   disabled={completeMutation.isPending}
                   onClick={() => completeMutation.mutate({ data: { cancellationId: requestId } })}
                 >
-                  Complete Cancellation
+                  {t("subscriptions.cancellations.completeCancellation")}
                 </Button>
               </PermissionGuard>
             </CardContent>

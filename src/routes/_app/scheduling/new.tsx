@@ -15,8 +15,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ConflictSeverityBadge } from "@/features/scheduling/components/status-badges";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n/index";
 import { classKeys, facilityKeys, schedulingKeys, trainerKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import { listClassesFn } from "@/server/functions/classes";
@@ -33,29 +39,22 @@ export const Route = createFileRoute("/_app/scheduling/new")({
   component: CreateScheduleWizardPage,
 });
 
-const STEPS = [
-  "1. Class",
-  "2. Branch",
-  "3. Time & Recurrence",
-  "4. Trainers",
-  "5. Facility",
-  "6. Capacity",
-  "7. Validate",
-  "8. Review & Publish",
+const STEP_KEYS = [
+  "scheduling.new.step.1",
+  "scheduling.new.step.2",
+  "scheduling.new.step.3",
+  "scheduling.new.step.4",
+  "scheduling.new.step.5",
+  "scheduling.new.step.6",
+  "scheduling.new.step.7",
+  "scheduling.new.step.8",
 ] as const;
 
-const WEEKDAYS = [
-  { v: 0, label: "Sun" },
-  { v: 1, label: "Mon" },
-  { v: 2, label: "Tue" },
-  { v: 3, label: "Wed" },
-  { v: 4, label: "Thu" },
-  { v: 5, label: "Fri" },
-  { v: 6, label: "Sat" },
-];
+const WEEKDAY_VALUES = [0, 1, 2, 3, 4, 5, 6] as const;
 
 function CreateScheduleWizardPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.new.title");
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [step, setStep] = React.useState(0);
@@ -108,7 +107,11 @@ function CreateScheduleWizardPage() {
       branchId,
       classId,
       facilityId: facilityId && facilityId !== "none" ? facilityId : null,
-      title: title || `${selectedClass?.name ?? "Class"} Schedule`,
+      title:
+        title ||
+        t("scheduling.new.defaultTitle", {
+          name: selectedClass?.name ?? t("scheduling.new.defaultClassName"),
+        }),
       startDate,
       endDate: endCondition === "on_date" && endDate ? endDate : null,
       localStartTime,
@@ -135,7 +138,7 @@ function CreateScheduleWizardPage() {
 
   const validateM = useMutation({
     mutationFn: () => previewScheduleValidationFn({ data: buildPayload() }),
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const createM = useMutation({
@@ -143,13 +146,15 @@ function CreateScheduleWizardPage() {
     onSuccess: async (res) => {
       toast.success(
         res.generation
-          ? `Schedule created — ${res.generation.generatedCount} session(s) generated`
-          : "Schedule series created",
+          ? t("scheduling.new.toastCreatedWithGen", {
+              count: formatLocaleNumber(res.generation.generatedCount, locale),
+            })
+          : t("scheduling.new.toastCreatedSeries"),
       );
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
       await navigate({ to: "/scheduling/series/$seriesId", params: { seriesId: res.id } });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const toggleDay = (d: number) =>
@@ -167,9 +172,9 @@ function CreateScheduleWizardPage() {
         />
 
         <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-8">
-          {STEPS.map((label, idx) => (
+          {STEP_KEYS.map((key, idx) => (
             <li
-              key={label}
+              key={key}
               className={cn(
                 "cursor-pointer rounded-md border px-2 py-1.5 text-center text-[11px] font-medium transition-colors",
                 idx === step && "border-primary bg-primary text-primary-foreground",
@@ -178,18 +183,18 @@ function CreateScheduleWizardPage() {
               )}
               onClick={() => setStep(idx)}
             >
-              {label}
+              {t(key)}
             </li>
           ))}
         </ol>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">{STEPS[step]}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{t(STEP_KEYS[step]!)}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {step === 0 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Training Class</Label>
+                  <Label>{t("scheduling.new.trainingClass")}</Label>
                   <Select
                     value={classId}
                     onValueChange={(v) => {
@@ -198,15 +203,20 @@ function CreateScheduleWizardPage() {
                       if (c) {
                         setDurationMinutes(c.durationMinutes);
                         setCapacity(c.maxCapacity);
-                        if (!title) setTitle(`${c.name} Schedule`);
+                        if (!title) setTitle(t("scheduling.new.defaultTitle", { name: c.name }));
                       }
                     }}
                   >
-                    <SelectTrigger><SelectValue placeholder="Select a class" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("scheduling.new.selectClass")} /></SelectTrigger>
                     <SelectContent>
                       {(classesQ.data ?? []).map((c) => (
                         <SelectItem key={c.id} value={c.id}>
-                          {c.name} ({c.categoryName} · {c.durationMinutes}m · max {c.maxCapacity})
+                          {t("scheduling.new.classOption", {
+                            name: c.name,
+                            category: c.categoryName,
+                            duration: formatLocaleNumber(c.durationMinutes, locale),
+                            capacity: formatLocaleNumber(c.maxCapacity, locale),
+                          })}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -214,10 +224,20 @@ function CreateScheduleWizardPage() {
                 </div>
                 {selectedClass && (
                   <div className="rounded-md border bg-muted/40 p-3 text-sm space-y-1">
-                    <div><strong>Program:</strong> {selectedClass.programName}</div>
-                    <div><strong>Category / Type:</strong> {selectedClass.categoryName} · {selectedClass.typeName}</div>
-                    <div><strong>Default Duration:</strong> {selectedClass.durationMinutes} min · <strong>Capacity:</strong> {selectedClass.minCapacity}–{selectedClass.maxCapacity}</div>
-                    <div><strong>Facility required:</strong> {selectedClass.requiresFacility ? "Yes" : "No (optional)"}</div>
+                    <div><strong>{t("scheduling.new.programLabel")}</strong> {selectedClass.programName}</div>
+                    <div><strong>{t("scheduling.new.categoryTypeLabel")}</strong> {selectedClass.categoryName} · {selectedClass.typeName}</div>
+                    <div>
+                      <strong>{t("scheduling.new.defaultDurationLabel")}</strong>{" "}
+                      {t("scheduling.new.minutesUnit", { count: formatLocaleNumber(selectedClass.durationMinutes, locale) })} ·{" "}
+                      <strong>{t("scheduling.new.capacityLabel")}</strong>{" "}
+                      <span dir="ltr">
+                        {formatLocaleNumber(selectedClass.minCapacity, locale)}–{formatLocaleNumber(selectedClass.maxCapacity, locale)}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>{t("scheduling.new.facilityRequiredLabel")}</strong>{" "}
+                      {selectedClass.requiresFacility ? t("common.yes") : t("scheduling.new.facilityRequiredNo")}
+                    </div>
                   </div>
                 )}
               </div>
@@ -226,21 +246,30 @@ function CreateScheduleWizardPage() {
             {step === 1 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Branch</Label>
+                  <Label>{t("common.branch")}</Label>
                   <Select value={branchId} onValueChange={setBranchId}>
-                    <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("scheduling.new.selectBranch")} /></SelectTrigger>
                     <SelectContent>
                       {(branchesQ.data?.items ?? []).map((b) => (
-                        <SelectItem key={b.id} value={b.id}>{b.name} ({b.timezone})</SelectItem>
+                        <SelectItem key={b.id} value={b.id}>
+                          {`${b.name} (${b.timezone})`}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 {selectedBranch && (
                   <div className="rounded-md border bg-muted/40 p-3 text-sm space-y-1">
-                    <div><strong>Timezone:</strong> {selectedBranch.timezone}</div>
-                    <div><strong>Status:</strong> <Badge variant="outline" className="capitalize">{selectedBranch.status}</Badge></div>
-                    <div className="text-xs text-muted-foreground">Recurrence &amp; DST transitions will be evaluated in {selectedBranch.timezone}.</div>
+                    <div><strong>{t("scheduling.new.timezoneLabel")}</strong> <span dir="ltr">{selectedBranch.timezone}</span></div>
+                    <div>
+                      <strong>{t("scheduling.new.statusLabel")}</strong>{" "}
+                      <Badge variant="outline">
+                        {formatStatusLabel(selectedBranch.status, locale, "scheduling.facilityStatus")}
+                      </Badge>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {t("scheduling.new.dstNote", { timezone: selectedBranch.timezone })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -249,56 +278,56 @@ function CreateScheduleWizardPage() {
             {step === 2 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Series Title</Label>
-                  <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Evening Yoga — HQ" />
+                  <Label>{t("scheduling.new.seriesTitle")}</Label>
+                  <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("scheduling.new.seriesTitlePlaceholder")} />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div className="space-y-1.5">
-                    <Label>Start Date</Label>
+                    <Label>{t("scheduling.new.startDate")}</Label>
                     <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Local Start Time</Label>
+                    <Label>{t("scheduling.new.localStartTime")}</Label>
                     <Input type="time" value={localStartTime} onChange={(e) => setLocalStartTime(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Duration (minutes)</Label>
+                    <Label>{t("scheduling.new.durationMinutes")}</Label>
                     <Input type="number" min={5} max={480} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Recurrence Type</Label>
+                    <Label>{t("scheduling.new.recurrenceType")}</Label>
                     <Select value={recurrenceType} onValueChange={(v) => setRecurrenceType(v as typeof recurrenceType)}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="one_time">One-Time (No Recurrence)</SelectItem>
-                        <SelectItem value="daily">Daily</SelectItem>
-                        <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="monthly">Monthly</SelectItem>
+                        <SelectItem value="one_time">{t("scheduling.recurrenceType.one_time")}</SelectItem>
+                        <SelectItem value="daily">{t("scheduling.recurrenceType.daily")}</SelectItem>
+                        <SelectItem value="weekly">{t("scheduling.recurrenceType.weekly")}</SelectItem>
+                        <SelectItem value="monthly">{t("scheduling.recurrenceType.monthly")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   {recurrenceType !== "one_time" && (
                     <div className="space-y-1.5">
-                      <Label>Interval</Label>
+                      <Label>{t("scheduling.new.interval")}</Label>
                       <Input type="number" min={1} max={52} value={recurrenceInterval} onChange={(e) => setRecurrenceInterval(Number(e.target.value))} />
                     </div>
                   )}
                 </div>
                 {recurrenceType === "weekly" && (
                   <div className="space-y-1.5">
-                    <Label>Weekdays</Label>
+                    <Label>{t("scheduling.new.weekdays")}</Label>
                     <div className="flex flex-wrap gap-2">
-                      {WEEKDAYS.map((wd) => (
+                      {WEEKDAY_VALUES.map((v) => (
                         <Button
-                          key={wd.v}
+                          key={v}
                           type="button"
                           size="sm"
-                          variant={weekdays.includes(wd.v) ? "default" : "outline"}
-                          onClick={() => toggleDay(wd.v)}
+                          variant={weekdays.includes(v) ? "default" : "outline"}
+                          onClick={() => toggleDay(v)}
                         >
-                          {wd.label}
+                          {t(`scheduling.new.weekday.${v}`)}
                         </Button>
                       ))}
                     </div>
@@ -309,8 +338,8 @@ function CreateScheduleWizardPage() {
                     <Select value={monthlyMode} onValueChange={(v) => setMonthlyMode(v as typeof monthlyMode)}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="day_of_month">Specific Day of Month</SelectItem>
-                        <SelectItem value="nth_weekday">Nth Weekday (e.g. First Monday)</SelectItem>
+                        <SelectItem value="day_of_month">{t("scheduling.new.monthly.dayOfMonth")}</SelectItem>
+                        <SelectItem value="nth_weekday">{t("scheduling.new.monthly.nthWeekday")}</SelectItem>
                       </SelectContent>
                     </Select>
                     {monthlyMode === "day_of_month" ? (
@@ -320,17 +349,17 @@ function CreateScheduleWizardPage() {
                         <Select value={String(monthlyWeekPos)} onValueChange={(v) => setMonthlyWeekPos(Number(v) as 1 | 2 | 3 | 4 | -1)}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="1">First</SelectItem>
-                            <SelectItem value="2">Second</SelectItem>
-                            <SelectItem value="3">Third</SelectItem>
-                            <SelectItem value="4">Fourth</SelectItem>
-                            <SelectItem value="-1">Last</SelectItem>
+                            <SelectItem value="1">{t("scheduling.new.monthly.pos.1")}</SelectItem>
+                            <SelectItem value="2">{t("scheduling.new.monthly.pos.2")}</SelectItem>
+                            <SelectItem value="3">{t("scheduling.new.monthly.pos.3")}</SelectItem>
+                            <SelectItem value="4">{t("scheduling.new.monthly.pos.4")}</SelectItem>
+                            <SelectItem value="-1">{t("scheduling.new.monthly.pos.-1")}</SelectItem>
                           </SelectContent>
                         </Select>
                         <Select value={String(monthlyWeekday)} onValueChange={(v) => setMonthlyWeekday(Number(v))}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            {WEEKDAYS.map((w) => <SelectItem key={w.v} value={String(w.v)}>{w.label}</SelectItem>)}
+                            {WEEKDAY_VALUES.map((v) => <SelectItem key={v} value={String(v)}>{t(`scheduling.new.weekday.${v}`)}</SelectItem>)}
                           </SelectContent>
                         </Select>
                       </>
@@ -340,25 +369,25 @@ function CreateScheduleWizardPage() {
                 {recurrenceType !== "one_time" && (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>End Condition</Label>
+                      <Label>{t("scheduling.new.endCondition")}</Label>
                       <Select value={endCondition} onValueChange={(v) => setEndCondition(v as typeof endCondition)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="never">Never (Rolling Horizon)</SelectItem>
-                          <SelectItem value="on_date">On Specific Date</SelectItem>
-                          <SelectItem value="after_occurrences">After N Occurrences</SelectItem>
+                          <SelectItem value="never">{t("scheduling.new.endCondition.never")}</SelectItem>
+                          <SelectItem value="on_date">{t("scheduling.new.endCondition.on_date")}</SelectItem>
+                          <SelectItem value="after_occurrences">{t("scheduling.new.endCondition.after_occurrences")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     {endCondition === "on_date" && (
                       <div className="space-y-1.5">
-                        <Label>End Date</Label>
+                        <Label>{t("scheduling.new.endDate")}</Label>
                         <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                       </div>
                     )}
                     {endCondition === "after_occurrences" && (
                       <div className="space-y-1.5">
-                        <Label>Max Occurrences</Label>
+                        <Label>{t("scheduling.new.maxOccurrences")}</Label>
                         <Input type="number" min={1} max={500} value={maxOccurrences} onChange={(e) => setMaxOccurrences(Number(e.target.value))} />
                       </div>
                     )}
@@ -370,34 +399,34 @@ function CreateScheduleWizardPage() {
             {step === 3 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Primary Trainer</Label>
+                  <Label>{t("scheduling.new.primaryTrainer")}</Label>
                   <Select value={primaryTrainerId} onValueChange={setPrimaryTrainerId}>
-                    <SelectTrigger><SelectValue placeholder="Select primary trainer" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("scheduling.new.selectPrimaryTrainer")} /></SelectTrigger>
                     <SelectContent>
-                      {(trainersQ.data ?? []).map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name} ({t.branches.map((b) => b.branchName).join(", ") || "No branch"})
+                      {(trainersQ.data ?? []).map((tr) => (
+                        <SelectItem key={tr.id} value={tr.id}>
+                          {tr.name} ({tr.branches.map((b) => b.branchName).join(", ") || t("scheduling.new.noBranch")})
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Assistant Trainers (optional)</Label>
+                  <Label>{t("scheduling.new.assistantTrainers")}</Label>
                   <div className="grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-2">
                     {(trainersQ.data ?? [])
-                      .filter((t) => t.id !== primaryTrainerId)
-                      .map((t) => (
-                        <label key={t.id} className="flex items-center gap-2 text-sm">
+                      .filter((tr) => tr.id !== primaryTrainerId)
+                      .map((tr) => (
+                        <label key={tr.id} className="flex items-center gap-2 text-sm">
                           <Checkbox
-                            checked={assistantTrainerIds.includes(t.id)}
+                            checked={assistantTrainerIds.includes(tr.id)}
                             onCheckedChange={(c) =>
                               setAssistantTrainerIds((prev) =>
-                                c ? [...prev, t.id] : prev.filter((x) => x !== t.id),
+                                c ? [...prev, tr.id] : prev.filter((x) => x !== tr.id),
                               )
                             }
                           />
-                          <span>{t.name}</span>
+                          <span>{tr.name}</span>
                         </label>
                       ))}
                   </div>
@@ -408,14 +437,22 @@ function CreateScheduleWizardPage() {
             {step === 4 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Facility / Room {selectedClass && !selectedClass.requiresFacility ? "(Optional)" : ""}</Label>
+                  <Label>
+                    {t("scheduling.new.facilityRoom")}{" "}
+                    {selectedClass && !selectedClass.requiresFacility ? `(${t("common.optional")})` : ""}
+                  </Label>
                   <Select value={facilityId} onValueChange={setFacilityId}>
-                    <SelectTrigger><SelectValue placeholder="Select facility" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("scheduling.new.selectFacility")} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No facility assigned</SelectItem>
+                      <SelectItem value="none">{t("scheduling.new.noFacilityAssigned")}</SelectItem>
                       {(facilitiesQ.data ?? []).map((f) => (
                         <SelectItem key={f.id} value={f.id}>
-                          {f.name} — {f.facilityTypeName} (Cap {f.capacity}, {f.status})
+                          {t("scheduling.new.facilityOption", {
+                            name: f.name,
+                            type: f.facilityTypeName,
+                            capacity: formatLocaleNumber(f.capacity, locale),
+                            status: formatStatusLabel(f.status, locale, "scheduling.facilityStatus"),
+                          })}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -423,8 +460,14 @@ function CreateScheduleWizardPage() {
                 </div>
                 {selectedFacility && (
                   <div className="rounded-md border bg-muted/40 p-3 text-sm">
-                    <strong>{selectedFacility.name}</strong> · Capacity {selectedFacility.capacity} · Status:{" "}
-                    <Badge variant="outline" className="capitalize">{selectedFacility.status}</Badge>
+                    <strong>{selectedFacility.name}</strong> ·{" "}
+                    {t("scheduling.new.facilitySummaryCap", {
+                      capacity: formatLocaleNumber(selectedFacility.capacity, locale),
+                    })}{" "}
+                    · {t("scheduling.new.statusLabel")}{" "}
+                    <Badge variant="outline">
+                      {formatStatusLabel(selectedFacility.status, locale, "scheduling.facilityStatus")}
+                    </Badge>
                   </div>
                 )}
               </div>
@@ -433,15 +476,18 @@ function CreateScheduleWizardPage() {
             {step === 5 && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Session Capacity</Label>
+                  <Label>{t("scheduling.new.sessionCapacity")}</Label>
                   <Input type="number" min={1} max={1000} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
                   <p className="text-xs text-muted-foreground">
-                    Class max: {selectedClass?.maxCapacity ?? "—"} · Facility max: {selectedFacility?.capacity ?? "N/A"}
+                    {t("scheduling.new.capacityLimits", {
+                      classMax: selectedClass ? formatLocaleNumber(selectedClass.maxCapacity, locale) : "—",
+                      facilityMax: selectedFacility ? formatLocaleNumber(selectedFacility.capacity, locale) : "N/A",
+                    })}
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Operational Notes</Label>
-                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional notes for trainers & reception…" />
+                  <Label>{t("scheduling.new.operationalNotes")}</Label>
+                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("scheduling.new.operationalNotesPlaceholder")} />
                 </div>
               </div>
             )}
@@ -449,15 +495,22 @@ function CreateScheduleWizardPage() {
             {step === 6 && (
               <div className="space-y-4">
                 <Button type="button" onClick={() => validateM.mutate()} disabled={validateM.isPending || !classId || !branchId}>
-                  {validateM.isPending ? "Validating conflicts…" : "Run Live Conflict Validation"}
+                  {validateM.isPending ? t("scheduling.new.validatingConflicts") : t("scheduling.new.runValidation")}
                 </Button>
                 {validateM.data && (
                   <div className="space-y-3">
-                    <div className="flex items-center gap-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
                       <Badge variant={validateM.data.hasBlocking ? "destructive" : "default"}>
-                        {validateM.data.hasBlocking ? "Blocking Conflicts Found" : "No Blocking Conflicts"}
+                        {validateM.data.hasBlocking ? t("scheduling.new.blockingFound") : t("scheduling.new.noBlockingFound")}
                       </Badge>
-                      <span>{validateM.data.totalOccurrencesInWindow} occurrence(s) in {validateM.data.windowStart} → {validateM.data.windowEnd} ({validateM.data.timezone})</span>
+                      <span>
+                        {t("scheduling.new.occurrenceSummary", {
+                          count: formatLocaleNumber(validateM.data.totalOccurrencesInWindow, locale),
+                          start: formatLocaleDate(validateM.data.windowStart, locale),
+                          end: formatLocaleDate(validateM.data.windowEnd, locale),
+                          timezone: validateM.data.timezone,
+                        })}
+                      </span>
                     </div>
                     <div className="max-h-72 space-y-2 overflow-y-auto rounded-md border p-3">
                       {validateM.data.previews.map((p) => (
@@ -470,7 +523,7 @@ function CreateScheduleWizardPage() {
                             ) : (
                               <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
                             )}
-                            <span>{p.occurrenceKey}</span>
+                            <span dir="ltr">{p.occurrenceKey}</span>
                           </div>
                           {p.conflicts.map((c, idx) => (
                             <div key={idx} className="ms-6 flex items-center gap-2 text-xs">
@@ -484,7 +537,7 @@ function CreateScheduleWizardPage() {
                     {validateM.data.hasWarning && !validateM.data.hasBlocking && (
                       <label className="flex items-center gap-2 text-sm">
                         <Checkbox checked={acknowledgeWarnings} onCheckedChange={(c) => setAcknowledgeWarnings(Boolean(c))} />
-                        <span>Acknowledge warning conflicts (requires override permission)</span>
+                        <span>{t("scheduling.new.acknowledgeWarnings")}</span>
                       </label>
                     )}
                   </div>
@@ -495,29 +548,58 @@ function CreateScheduleWizardPage() {
             {step === 7 && (
               <div className="space-y-4 text-sm">
                 <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/30 p-4 sm:grid-cols-2">
-                  <div><strong>Title:</strong> {title || `${selectedClass?.name ?? ""} Schedule`}</div>
-                  <div><strong>Class:</strong> {selectedClass?.name ?? "—"}</div>
-                  <div><strong>Branch:</strong> {selectedBranch?.name ?? "—"} ({selectedBranch?.timezone ?? "UTC"})</div>
-                  <div><strong>Time:</strong> {startDate} at {localStartTime} ({durationMinutes}m)</div>
-                  <div><strong>Recurrence:</strong> {recurrenceType} (every {recurrenceInterval})</div>
-                  <div><strong>Facility:</strong> {selectedFacility?.name ?? "None"}</div>
-                  <div><strong>Capacity:</strong> {capacity}</div>
-                  <div><strong>Trainers:</strong> {primaryTrainerId ? 1 + assistantTrainerIds.length : assistantTrainerIds.length}</div>
+                  <div>
+                    <strong>{t("scheduling.new.review.title")}</strong>{" "}
+                    {title || t("scheduling.new.defaultTitle", { name: selectedClass?.name ?? "" })}
+                  </div>
+                  <div><strong>{t("scheduling.new.review.class")}</strong> {selectedClass?.name ?? "—"}</div>
+                  <div>
+                    <strong>{t("scheduling.new.review.branch")}</strong>{" "}
+                    {selectedBranch?.name ?? "—"} (<span dir="ltr">{selectedBranch?.timezone ?? "UTC"}</span>)
+                  </div>
+                  <div>
+                    <strong>{t("scheduling.new.review.time")}</strong>{" "}
+                    {t("scheduling.new.review.timeValue", {
+                      date: formatLocaleDate(startDate, locale),
+                      time: localStartTime,
+                      duration: formatLocaleNumber(durationMinutes, locale),
+                    })}
+                  </div>
+                  <div>
+                    <strong>{t("scheduling.new.review.recurrence")}</strong>{" "}
+                    {t("scheduling.new.review.recurrenceValue", {
+                      type: formatStatusLabel(
+                        recurrenceType === "one_time" ? "one_time_short" : recurrenceType,
+                        locale,
+                        "scheduling.recurrenceType",
+                      ),
+                      interval: formatLocaleNumber(recurrenceInterval, locale),
+                    })}
+                  </div>
+                  <div><strong>{t("scheduling.new.review.facility")}</strong> {selectedFacility?.name ?? t("common.none")}</div>
+                  <div><strong>{t("scheduling.new.review.capacity")}</strong> {formatLocaleNumber(capacity, locale)}</div>
+                  <div>
+                    <strong>{t("scheduling.new.review.trainers")}</strong>{" "}
+                    {formatLocaleNumber(
+                      primaryTrainerId ? 1 + assistantTrainerIds.length : assistantTrainerIds.length,
+                      locale,
+                    )}
+                  </div>
                 </div>
                 <label className="flex items-center gap-2">
                   <Checkbox checked={publishImmediately} onCheckedChange={(c) => setPublishImmediately(Boolean(c))} />
-                  <span>Publish immediately (generates active scheduled sessions; uncheck to save as draft)</span>
+                  <span>{t("scheduling.new.publishImmediately")}</span>
                 </label>
               </div>
             )}
 
             <div className="flex justify-between pt-4">
               <Button type="button" variant="outline" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>
-                Back
+                {t("common.back")}
               </Button>
-              {step < STEPS.length - 1 ? (
-                <Button type="button" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>
-                  Next
+              {step < STEP_KEYS.length - 1 ? (
+                <Button type="button" onClick={() => setStep((s) => Math.min(STEP_KEYS.length - 1, s + 1))}>
+                  {t("common.next")}
                 </Button>
               ) : (
                 <Button
@@ -525,7 +607,11 @@ function CreateScheduleWizardPage() {
                   disabled={createM.isPending || !classId || !branchId || Boolean(validateM.data?.hasBlocking)}
                   onClick={() => createM.mutate()}
                 >
-                  {createM.isPending ? "Publishing…" : publishImmediately ? "Publish Schedule" : "Save as Draft"}
+                  {createM.isPending
+                    ? t("scheduling.new.publishing")
+                    : publishImmediately
+                      ? t("scheduling.new.publishSchedule")
+                      : t("scheduling.new.saveAsDraft")}
                 </Button>
               )}
             </div>

@@ -21,7 +21,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { assessmentKeys, assignmentKeys } from "@/lib/query-keys";
 import { listValidAssessmentsForMemberFn } from "@/server/functions/training-assessments";
 import {
@@ -35,19 +42,22 @@ export const Route = createFileRoute("/_app/program-assignments/new")({
   component: AssignProgramWizardPage,
 });
 
-const STEPS = [
-  "Select Member",
-  "Approved Assessment",
-  "Program & Version",
-  "Primary Trainer",
-  "Supporting Trainers",
-  "Select Branch",
-  "Manual Start Date",
-  "Review Snapshot & Conflicts",
-  "Confirm Assignment",
-];
+const STEP_KEYS = [
+  "assignments.wizard.step.selectMember",
+  "assignments.wizard.step.approvedAssessment",
+  "assignments.wizard.step.programVersion",
+  "assignments.wizard.step.primaryTrainer",
+  "assignments.wizard.step.supportingTrainers",
+  "assignments.wizard.step.selectBranch",
+  "assignments.wizard.step.startDate",
+  "assignments.wizard.step.reviewConflicts",
+  "assignments.wizard.step.confirm",
+] as const;
 
 function AssignProgramWizardPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("assignments.wizard.pageTitle");
+
   const qc = useQueryClient();
   const navigate = useNavigate();
 
@@ -92,7 +102,7 @@ function AssignProgramWizardPage() {
 
   const assignMut = useMutation({
     mutationFn: () => {
-      if (!selectedVersion) throw new Error("Select a published program version.");
+      if (!selectedVersion) throw new Error(t("assignments.wizard.error.selectVersion"));
       return createProgramAssignmentFn({
         data: {
           branchId,
@@ -109,14 +119,19 @@ function AssignProgramWizardPage() {
       });
     },
     onSuccess: (res) => {
-      toast.success(`Assigned program ${res.assignmentNumber} (${res.status}).`);
+      toast.success(
+        t("assignments.wizard.toast.assigned", {
+          number: res.assignmentNumber,
+          status: formatStatusLabel(res.status, locale, "assignments.status"),
+        }),
+      );
       void qc.invalidateQueries({ queryKey: assignmentKeys.all() });
       void navigate({
         to: "/program-assignments/$assignmentId",
         params: { assignmentId: res.id },
       });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const canProceed = () => {
@@ -144,25 +159,25 @@ function AssignProgramWizardPage() {
     <ProtectedRoute permission="training_programs.assignments.create" screenCode="SCR-ASN-02">
       <div className="space-y-6">
         <PageHeader
-          title="Assign Training Program"
-          description="9-step wizard to clone an immutable published program version into a personalized member snapshot."
+          title={t("assignments.wizard.title")}
+          description={t("assignments.wizard.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/program-assignments">
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Cancel
+                <ArrowLeft className="size-4 rtl:rotate-180" /> {t("assignments.action.cancel")}
               </Link>
             </Button>
           }
         />
 
         <div className="flex flex-wrap gap-1.5">
-          {STEPS.map((label, idx) => (
+          {STEP_KEYS.map((key, idx) => (
             <Badge
-              key={label}
+              key={key}
               variant={idx === step ? "default" : idx < step ? "secondary" : "outline"}
               className="text-xs"
             >
-              {idx + 1}. {label}
+              {idx + 1}. {t(key)}
             </Badge>
           ))}
         </div>
@@ -170,13 +185,17 @@ function AssignProgramWizardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Step {step + 1} of {STEPS.length}: {STEPS[step]}
+              {t("assignments.wizard.stepHeading", {
+                current: step + 1,
+                total: STEP_KEYS.length,
+                label: t(STEP_KEYS[step] ?? STEP_KEYS[0]),
+              })}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {step === 0 ? (
               <div className="max-w-md space-y-2">
-                <Label>Active Member *</Label>
+                <Label>{t("assignments.wizard.field.activeMember")}</Label>
                 <Select
                   value={memberId}
                   onValueChange={(v) => {
@@ -187,12 +206,12 @@ function AssignProgramWizardPage() {
                   }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose a member..." />
+                    <SelectValue placeholder={t("assignments.wizard.field.activeMemberPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {(optsQ.data?.members ?? []).map((m) => (
                       <SelectItem key={m.id} value={m.id}>
-                        {m.fullName} ({m.memberNumber})
+                        {m.fullName} (<span dir="ltr">{m.memberNumber}</span>)
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -205,12 +224,11 @@ function AssignProgramWizardPage() {
                 {(asmQ.data ?? []).length === 0 ? (
                   <Alert variant="destructive">
                     <AlertTriangle className="size-4" />
-                    <AlertTitle>No valid approved assessment found</AlertTitle>
+                    <AlertTitle>{t("assignments.wizard.noAssessment.title")}</AlertTitle>
                     <AlertDescription>
-                      This member needs an approved, non-expired assessment before a program can be
-                      assigned.{" "}
+                      {t("assignments.wizard.noAssessment.description")}{" "}
                       <Link to="/assessments/new" className="underline">
-                        Create an assessment
+                        {t("assignments.wizard.noAssessment.createLink")}
                       </Link>
                       .
                     </AlertDescription>
@@ -229,11 +247,17 @@ function AssignProgramWizardPage() {
                         }`}
                       >
                         <div className="font-medium">
-                          {a.assessmentNumber} · {a.primaryGoal ?? "General"}
+                          <span dir="ltr">{a.assessmentNumber}</span> ·{" "}
+                          {a.primaryGoal ?? t("assignments.wizard.generalGoal")}
                         </div>
                         <div className="text-muted-foreground text-xs">
-                          Level: {a.fitnessLevel} · Date: {a.assessmentDate} · Expires:{" "}
-                          {a.expiresAt ? a.expiresAt.slice(0, 10) : "Never"}
+                          {t("assignments.wizard.assessmentMeta", {
+                            level: formatStatusLabel(a.fitnessLevel, locale, "assessments.level"),
+                            date: formatLocaleDate(a.assessmentDate, locale),
+                            expires: a.expiresAt
+                              ? formatLocaleDate(a.expiresAt.slice(0, 10), locale)
+                              : t("assignments.wizard.neverExpires"),
+                          })}
                         </div>
                       </button>
                     ))}
@@ -256,11 +280,18 @@ function AssignProgramWizardPage() {
                     }`}
                   >
                     <div className="font-medium">
-                      {v.programName} — V{v.versionNumber} ({v.title})
+                      {t("assignments.wizard.versionTitle", {
+                        program: v.programName,
+                        version: v.versionNumber,
+                        title: v.title,
+                      })}
                     </div>
                     <div className="text-muted-foreground text-xs">
-                      {v.durationWeeks} weeks · Days {v.trainingDays.join(", ") || "TBD"} ·{" "}
-                      {v.goals.join(", ") || "—"}
+                      {t("assignments.wizard.versionMeta", {
+                        weeks: formatLocaleNumber(v.durationWeeks, locale),
+                        days: v.trainingDays.join(", ") || t("assignments.wizard.tbd"),
+                        goals: v.goals.join(", ") || "—",
+                      })}
                     </div>
                   </button>
                 ))}
@@ -269,7 +300,7 @@ function AssignProgramWizardPage() {
 
             {step === 3 ? (
               <div className="max-w-md space-y-2">
-                <Label>Primary Trainer (Mandatory) *</Label>
+                <Label>{t("assignments.wizard.field.primaryTrainer")}</Label>
                 <Select
                   value={primaryTrainerId}
                   onValueChange={(v) => {
@@ -278,12 +309,14 @@ function AssignProgramWizardPage() {
                   }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose primary trainer..." />
+                    <SelectValue
+                      placeholder={t("assignments.wizard.field.primaryTrainerPlaceholder")}
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {(optsQ.data?.trainers ?? []).map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.name}
+                    {(optsQ.data?.trainers ?? []).map((tItem) => (
+                      <SelectItem key={tItem.id} value={tItem.id}>
+                        {tItem.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -293,24 +326,26 @@ function AssignProgramWizardPage() {
 
             {step === 4 ? (
               <div className="space-y-2">
-                <Label>Supporting Trainers (Optional)</Label>
+                <Label>{t("assignments.wizard.field.supportingTrainers")}</Label>
                 <div className="grid gap-2 md:grid-cols-2">
                   {(optsQ.data?.trainers ?? [])
-                    .filter((t) => t.id !== primaryTrainerId)
-                    .map((t) => (
+                    .filter((tItem) => tItem.id !== primaryTrainerId)
+                    .map((tItem) => (
                       <label
-                        key={t.id}
+                        key={tItem.id}
                         className="flex items-center gap-2 rounded-md border p-3 text-sm"
                       >
                         <Checkbox
-                          checked={supportingTrainerIds.includes(t.id)}
+                          checked={supportingTrainerIds.includes(tItem.id)}
                           onCheckedChange={() =>
                             setSupportingTrainerIds((prev) =>
-                              prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id],
+                              prev.includes(tItem.id)
+                                ? prev.filter((x) => x !== tItem.id)
+                                : [...prev, tItem.id],
                             )
                           }
                         />
-                        {t.name}
+                        {tItem.name}
                       </label>
                     ))}
                 </div>
@@ -319,15 +354,15 @@ function AssignProgramWizardPage() {
 
             {step === 5 ? (
               <div className="max-w-md space-y-2">
-                <Label>Branch *</Label>
+                <Label>{t("assignments.wizard.field.branch")}</Label>
                 <Select value={branchId} onValueChange={setBranchId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Choose branch..." />
+                    <SelectValue placeholder={t("assignments.wizard.field.branchPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {(optsQ.data?.branches ?? []).map((b) => (
                       <SelectItem key={b.id} value={b.id}>
-                        {b.name} ({b.code})
+                        {b.name} (<span dir="ltr">{b.code}</span>)
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -338,19 +373,19 @@ function AssignProgramWizardPage() {
             {step === 6 ? (
               <div className="max-w-md space-y-3">
                 <div className="space-y-1.5">
-                  <Label>Manual Start Date *</Label>
+                  <Label>{t("assignments.wizard.field.startDate")}</Label>
                   <Input
                     type="date"
+                    dir="ltr"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
-                    Future start dates create a <strong>Scheduled</strong> program. Today or past
-                    start dates activate immediately.
+                    {t("assignments.wizard.field.startDateHelp")}
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Assignment Notes</Label>
+                  <Label>{t("assignments.wizard.field.notes")}</Label>
                   <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </div>
               </div>
@@ -360,39 +395,67 @@ function AssignProgramWizardPage() {
               <div className="space-y-4">
                 <div className="grid gap-3 rounded-md border p-4 text-sm md:grid-cols-2">
                   <div>
-                    <span className="text-muted-foreground">Member: </span>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.member")}{" "}
+                    </span>
                     <strong>{selectedMember?.fullName}</strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Assessment: </span>
-                    <strong>{selectedAsm?.assessmentNumber}</strong>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.assessment")}{" "}
+                    </span>
+                    <strong dir="ltr">{selectedAsm?.assessmentNumber}</strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Program Snapshot: </span>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.programSnapshot")}{" "}
+                    </span>
                     <strong>
-                      {selectedVersion?.programName} (V{selectedVersion?.versionNumber})
+                      {selectedVersion?.programName}{" "}
+                      <span dir="ltr">(V{selectedVersion?.versionNumber})</span>
                     </strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Duration: </span>
-                    <strong>{selectedVersion?.durationWeeks} weeks</strong>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Start → Planned End: </span>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.duration")}{" "}
+                    </span>
                     <strong>
-                      {startDate} → {previewQ.data?.plannedEndDate ?? "..."}
+                      {t("assignments.wizard.summary.weeksCount", {
+                        weeks: formatLocaleNumber(selectedVersion?.durationWeeks, locale),
+                      })}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Initial Status: </span>
-                    <Badge className="capitalize">{previewQ.data?.initialStatus ?? "..."}</Badge>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.dates")}{" "}
+                    </span>
+                    <strong dir="ltr">
+                      {formatLocaleDate(startDate, locale)} →{" "}
+                      {previewQ.data?.plannedEndDate
+                        ? formatLocaleDate(previewQ.data.plannedEndDate, locale)
+                        : "..."}
+                    </strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Primary Trainer: </span>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.initialStatus")}{" "}
+                    </span>
+                    <Badge>
+                      {previewQ.data?.initialStatus
+                        ? formatStatusLabel(previewQ.data.initialStatus, locale, "assignments.status")
+                        : "..."}
+                    </Badge>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.primaryTrainer")}{" "}
+                    </span>
                     <strong>{selectedPrimary?.name}</strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Branch: </span>
+                    <span className="text-muted-foreground">
+                      {t("assignments.wizard.summary.branch")}{" "}
+                    </span>
                     <strong>{selectedBranch?.name}</strong>
                   </div>
                 </div>
@@ -400,12 +463,17 @@ function AssignProgramWizardPage() {
                 {(previewQ.data?.existingActiveCount ?? 0) > 0 ? (
                   <Alert>
                     <AlertTitle>
-                      Member already has {previewQ.data?.existingActiveCount} active/scheduled
-                      program(s)
+                      {t("assignments.wizard.activeOverlap.title", {
+                        count: formatLocaleNumber(previewQ.data?.existingActiveCount ?? 0, locale),
+                      })}
                     </AlertTitle>
                     <AlertDescription>
-                      Multiple active programs are allowed. Existing programs will NOT be cancelled:{" "}
-                      {previewQ.data?.existingActivePrograms.map((p) => p.programName).join(", ")}
+                      {t("assignments.wizard.activeOverlap.description", {
+                        programs:
+                          previewQ.data?.existingActivePrograms
+                            .map((p) => p.programName)
+                            .join(", ") ?? "",
+                      })}
                     </AlertDescription>
                   </Alert>
                 ) : null}
@@ -418,7 +486,9 @@ function AssignProgramWizardPage() {
                         variant={w.severity === "high" ? "destructive" : "default"}
                       >
                         <AlertTriangle className="size-4" />
-                        <AlertTitle>{w.code.replace(/_/g, " ")}</AlertTitle>
+                        <AlertTitle>
+                          {formatStatusLabel(w.code, locale, "assignments.conflict")}
+                        </AlertTitle>
                         <AlertDescription>{w.message}</AlertDescription>
                       </Alert>
                     ))}
@@ -433,19 +503,21 @@ function AssignProgramWizardPage() {
                 disabled={step === 0}
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
               >
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Previous
+                <ArrowLeft className="size-4 rtl:rotate-180" /> {t("assignments.action.previous")}
               </Button>
-              {step < STEPS.length - 1 ? (
+              {step < STEP_KEYS.length - 1 ? (
                 <Button
                   disabled={!canProceed()}
-                  onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
+                  onClick={() => setStep((s) => Math.min(STEP_KEYS.length - 1, s + 1))}
                 >
-                  Next <ArrowRight className="size-4 rtl:rotate-180" />
+                  {t("assignments.action.next")} <ArrowRight className="size-4 rtl:rotate-180" />
                 </Button>
               ) : (
                 <Button disabled={assignMut.isPending} onClick={() => assignMut.mutate()}>
                   <CheckCircle2 className="size-4" />
-                  {assignMut.isPending ? "Assigning Snapshot..." : "Confirm Assignment"}
+                  {assignMut.isPending
+                    ? t("assignments.action.assigning")
+                    : t("assignments.action.confirm")}
                 </Button>
               )}
             </div>

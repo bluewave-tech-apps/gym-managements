@@ -16,9 +16,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { guestPassesQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
-import { getErrorMessage } from "@/lib/errors";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import { formatLocaleDate, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { verifyAndConsumeGuestPassFn } from "@/server/functions/guest-passes";
 
@@ -39,17 +41,9 @@ interface GuestPassRow {
   usedBranchName: string | null;
 }
 
-const columns: ColumnDef<GuestPassRow>[] = [
-  { accessorKey: "subscriptionNumber", header: "Subscription" },
-  { accessorKey: "guestName", header: "Guest" },
-  { accessorKey: "passCodePrefix", header: "Code Prefix", cell: ({ row }) => <span className="font-mono text-xs">{row.original.passCodePrefix}…</span> },
-  { id: "validity", header: "Valid Window", cell: ({ row }) => `${row.original.validFrom} → ${row.original.validUntilExclusive}` },
-  { accessorKey: "status", header: "Status", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.status}</Badge> },
-  { accessorKey: "usedBranchName", header: "Used At", cell: ({ row }) => row.original.usedBranchName ?? "—" },
-];
-
 function GuestPassesPage() {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
+  useDocumentTitle("subscriptions.guestPasses.title");
   const auth = useAuthorization();
   const queryClient = useQueryClient();
   const [passCode, setPassCode] = React.useState("");
@@ -58,18 +52,69 @@ function GuestPassesPage() {
 
   const query = useQuery(guestPassesQueryOptions({ page: 1, pageSize: 50 }));
 
+  const columns = React.useMemo<ColumnDef<GuestPassRow>[]>(() => {
+    const arrow = dir === "rtl" ? "←" : "→";
+    return [
+      {
+        accessorKey: "subscriptionNumber",
+        header: t("subscriptions.col.subscription"),
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block font-mono text-xs">
+            {row.original.subscriptionNumber}
+          </span>
+        ),
+      },
+      { accessorKey: "guestName", header: t("subscriptions.col.guest") },
+      {
+        accessorKey: "passCodePrefix",
+        header: t("subscriptions.col.codePrefix"),
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block font-mono text-xs">
+            {row.original.passCodePrefix}…
+          </span>
+        ),
+      },
+      {
+        id: "validity",
+        header: t("subscriptions.col.validWindow"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {formatLocaleDate(row.original.validFrom, locale)} {arrow}{" "}
+            {formatLocaleDate(row.original.validUntilExclusive, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: t("subscriptions.col.status"),
+        cell: ({ row }) => (
+          <Badge variant="outline">
+            {formatStatusLabel(row.original.status, locale, "subscriptions.status")}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "usedBranchName",
+        header: t("subscriptions.col.usedAt"),
+        cell: ({ row }) => row.original.usedBranchName ?? "—",
+      },
+    ];
+  }, [t, locale, dir]);
+
   const verifyMutation = useMutation({
     mutationFn: verifyAndConsumeGuestPassFn,
     onSuccess: async (res) => {
       if (res.allowed) {
-        toast.success(`Guest pass verified & redeemed for ${res.guestName}`);
+        toast.success(
+          t("subscriptions.toast.guestPassRedeemed", { name: res.guestName ?? "" }),
+        );
         setPassCode("");
         await queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.all() });
       } else {
-        toast.error(res.reason ?? "Guest pass rejected");
+        toast.error(res.reason ?? t("subscriptions.toast.guestPassRejected"));
       }
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -90,18 +135,18 @@ function GuestPassesPage() {
         <PermissionGuard permission="guest_passes.consume">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Verify & Redeem Guest Pass</CardTitle>
-              <CardDescription>Rate-limited, hash-verified single-use redemption checked against materialized branch access.</CardDescription>
+              <CardTitle className="text-base">{t("subscriptions.guestPasses.verifyTitle")}</CardTitle>
+              <CardDescription>{t("subscriptions.guestPasses.verifyDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-end gap-3">
               <div className="min-w-64 flex-1 space-y-1.5">
-                <Label>Guest Pass Code</Label>
-                <Input value={passCode} onChange={(e) => setPassCode(e.target.value)} placeholder="gpass_..." />
+                <Label>{t("subscriptions.guestPasses.codeLabel")}</Label>
+                <Input dir="ltr" value={passCode} onChange={(e) => setPassCode(e.target.value)} placeholder="gpass_..." />
               </div>
               <div className="w-56 space-y-1.5">
-                <Label>Branch</Label>
+                <Label>{t("subscriptions.col.branch")}</Label>
                 <Select value={effectiveBranchId} onValueChange={setBranchId}>
-                  <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("subscriptions.guestPasses.selectBranch")} /></SelectTrigger>
                   <SelectContent>
                     {auth.accessibleBranches.map((b) => (
                       <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
@@ -118,13 +163,18 @@ function GuestPassesPage() {
                 }
               >
                 <ShieldCheck className="size-4" aria-hidden="true" />
-                Verify & Check In
+                {t("subscriptions.guestPasses.verifyAndCheckIn")}
               </Button>
             </CardContent>
           </Card>
         </PermissionGuard>
 
-        <DataTable columns={columns} data={query.data?.items ?? []} isLoading={query.isPending} />
+        <DataTable
+          columns={columns}
+          data={query.data?.items ?? []}
+          isLoading={query.isPending}
+          emptyMessage={t("subscriptions.guestPasses.empty")}
+        />
       </div>
     </ProtectedRoute>
   );

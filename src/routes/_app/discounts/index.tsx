@@ -29,7 +29,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { discountsQueryOptions } from "@/features/finance/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleCurrency,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { financeKeys } from "@/lib/query-keys";
 import { createDiscountFn, toggleDiscountStatusFn } from "@/server/functions/discounts";
 
@@ -39,6 +45,9 @@ export const Route = createFileRoute("/_app/discounts/")({
 });
 
 function DiscountsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("finance.discounts.title", "Discounts");
+
   const queryClient = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [code, setCode] = React.useState("");
@@ -71,22 +80,22 @@ function DiscountsPage() {
         },
       }),
     onSuccess: async () => {
-      toast.success("Discount rule created.");
+      toast.success(t("finance.discounts.createdToast", "Discount rule created."));
       setOpen(false);
       setCode("");
       setName("");
       await queryClient.invalidateQueries({ queryKey: financeKeys.discounts.all() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const toggleMutation = useMutation({
     mutationFn: (vars: { discountId: string; active: boolean }) => toggleDiscountStatusFn({ data: vars }),
     onSuccess: async () => {
-      toast.success("Discount updated.");
+      toast.success(t("finance.discounts.updatedToast", "Discount updated."));
       await queryClient.invalidateQueries({ queryKey: financeKeys.discounts.all() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -95,13 +104,16 @@ function DiscountsPage() {
     <ProtectedRoute permission="discounts.view" screenCode="SCR-DSC-01">
       <div className="space-y-6">
         <PageHeader
-          title="Discounts & Promo Rules"
-          description="Authorized fixed/percentage discounts with validity windows, caps, usage limits, and normalized plan/branch targeting."
+          title={t("finance.discounts.headerTitle", "Discounts & Promo Rules")}
+          description={t(
+            "finance.discounts.description",
+            "Authorized fixed/percentage discounts with validity windows, caps, usage limits, and normalized plan/branch targeting.",
+          )}
           actions={
             <PermissionGuard permission="discounts.create">
               <Button size="sm" onClick={() => setOpen(true)}>
                 <Plus className="size-4" aria-hidden="true" />
-                New Discount
+                {t("finance.discounts.newBtn", "New Discount")}
               </Button>
             </PermissionGuard>
           }
@@ -110,73 +122,224 @@ function DiscountsPage() {
         {query.isPending ? (
           <Skeleton className="h-48 w-full" />
         ) : (query.data ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">No discounts configured yet.</p>
+          <p className="text-sm text-muted-foreground">
+            {t("finance.discounts.empty", "No discounts configured yet.")}
+          </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {(query.data ?? []).map((d) => (
-              <Card key={d.id}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <CardTitle className="text-base">{d.name}</CardTitle>
-                      <CardDescription className="font-mono text-xs">{d.code ?? "Automatic / Internal"}</CardDescription>
+            {(query.data ?? []).map((d) => {
+              const formattedValue =
+                d.discountType === "percentage"
+                  ? t(
+                      "finance.discounts.percentOff",
+                      { value: formatLocaleNumber(d.value, locale) },
+                      `${d.value}% OFF`,
+                    )
+                  : t(
+                      "finance.discounts.fixedOff",
+                      {
+                        value: d.currencyCode
+                          ? formatLocaleCurrency(d.value, d.currencyCode, locale)
+                          : formatLocaleNumber(d.value, locale),
+                      },
+                      `${d.value} ${d.currencyCode ?? ""} OFF`,
+                    );
+              return (
+                <Card key={d.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-base">{d.name}</CardTitle>
+                        <CardDescription className="font-mono text-xs">
+                          {d.code ? (
+                            <span dir="ltr">{d.code}</span>
+                          ) : (
+                            t("finance.discounts.autoInternal", "Automatic / Internal")
+                          )}
+                        </CardDescription>
+                      </div>
+                      <Badge variant={d.isActive ? "default" : "secondary"}>
+                        {d.isActive
+                          ? t("finance.discounts.active", "Active")
+                          : t("finance.discounts.inactive", "Inactive")}
+                      </Badge>
                     </div>
-                    <Badge variant={d.isActive ? "default" : "secondary"}>{d.isActive ? "Active" : "Inactive"}</Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2 text-xs">
-                  <div className="text-lg font-bold font-mono">
-                    {d.discountType === "percentage" ? `${d.value}% OFF` : `${d.value} ${d.currencyCode ?? ""} OFF`}
-                  </div>
-                  <div className="text-muted-foreground space-y-0.5">
-                    <div>Min purchase: {d.minPurchaseAmount} {d.maxDiscountAmount ? `· Cap: ${d.maxDiscountAmount}` : ""}</div>
-                    <div>Uses: {d.usedCount}{d.maxTotalUses ? ` / ${d.maxTotalUses}` : ""}</div>
-                    <div>{d.requiresOverridePermission ? "Requires override permission" : "Standard discount permission"}</div>
-                  </div>
-                  <PermissionGuard permission="discounts.deactivate">
-                    <Button size="sm" variant="outline" className="mt-2" disabled={toggleMutation.isPending} onClick={() => toggleMutation.mutate({ discountId: d.id, active: !d.isActive })}>
-                      {d.isActive ? "Deactivate" : "Reactivate"}
-                    </Button>
-                  </PermissionGuard>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-xs">
+                    <div className="text-lg font-bold font-mono">{formattedValue}</div>
+                    <div className="text-muted-foreground space-y-0.5">
+                      <div>
+                        {t(
+                          "finance.discounts.minPurchase",
+                          { amount: formatLocaleNumber(d.minPurchaseAmount, locale) },
+                          `Min purchase: ${d.minPurchaseAmount}`,
+                        )}
+                        {d.maxDiscountAmount
+                          ? ` · ${t(
+                              "finance.discounts.cap",
+                              { amount: formatLocaleNumber(d.maxDiscountAmount, locale) },
+                              `Cap: ${d.maxDiscountAmount}`,
+                            )}`
+                          : ""}
+                      </div>
+                      <div>
+                        {t(
+                          "finance.discounts.uses",
+                          { count: formatLocaleNumber(d.usedCount, locale) },
+                          `Uses: ${d.usedCount}`,
+                        )}
+                        {d.maxTotalUses ? (
+                          <span dir="ltr">
+                            {" "}
+                            / {formatLocaleNumber(d.maxTotalUses, locale)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div>
+                        {d.requiresOverridePermission
+                          ? t("finance.discounts.requiresOverride", "Requires override permission")
+                          : t("finance.discounts.standardPermission", "Standard discount permission")}
+                      </div>
+                    </div>
+                    <PermissionGuard permission="discounts.deactivate">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-2"
+                        disabled={toggleMutation.isPending}
+                        onClick={() => toggleMutation.mutate({ discountId: d.id, active: !d.isActive })}
+                      >
+                        {d.isActive
+                          ? t("finance.common.deactivate", "Deactivate")
+                          : t("finance.common.reactivate", "Reactivate")}
+                      </Button>
+                    </PermissionGuard>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Create Discount Rule</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>
+                {t("finance.discounts.dialogTitle", "Create Discount Rule")}
+              </DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1"><Label>Code (optional)</Label><Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="SAVE10" /></div>
-                <div className="space-y-1"><Label>Name *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Winter Promo" /></div>
                 <div className="space-y-1">
-                  <Label>Type</Label>
+                  <Label>{t("finance.discounts.codeLabel", "Code (optional)")}</Label>
+                  <Input
+                    dir="ltr"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    placeholder={t("finance.discounts.codePlaceholder", "e.g. SAVE10")}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>{t("finance.discounts.nameLabel", "Name *")}</Label>
+                  <Input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={t("finance.discounts.namePlaceholder", "Winter Promo")}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>{t("finance.discounts.typeLabel", "Type")}</Label>
                   <Select value={type} onValueChange={(v) => setType(v as "percentage" | "fixed")}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="percentage">Percentage (%)</SelectItem>
-                      <SelectItem value="fixed">Fixed Amount</SelectItem>
+                      <SelectItem value="percentage">
+                        {t("finance.discounts.type.percentage", "Percentage (%)")}
+                      </SelectItem>
+                      <SelectItem value="fixed">
+                        {t("finance.discounts.type.fixed", "Fixed Amount")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1"><Label>Value *</Label><Input type="number" min={0.01} step="0.01" value={value} onChange={(e) => setValue(e.target.value)} /></div>
+                <div className="space-y-1">
+                  <Label>{t("finance.discounts.valueLabel", "Value *")}</Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0.01}
+                    step="0.01"
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                </div>
                 {type === "fixed" ? (
-                  <div className="space-y-1"><Label>Currency *</Label><Input maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></div>
+                  <div className="space-y-1">
+                    <Label>{t("finance.discounts.currencyLabel", "Currency *")}</Label>
+                    <Input
+                      dir="ltr"
+                      maxLength={3}
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                    />
+                  </div>
                 ) : null}
-                <div className="space-y-1"><Label>Min Purchase</Label><Input type="number" min={0} step="0.01" value={minPurchase} onChange={(e) => setMinPurchase(e.target.value)} /></div>
-                <div className="space-y-1"><Label>Max Discount Cap</Label><Input type="number" min={0.01} step="0.01" value={maxDiscount} onChange={(e) => setMaxDiscount(e.target.value)} /></div>
-                <div className="space-y-1"><Label>Max Total Uses</Label><Input type="number" min={1} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} /></div>
+                <div className="space-y-1">
+                  <Label>{t("finance.discounts.minPurchaseLabel", "Min Purchase")}</Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={minPurchase}
+                    onChange={(e) => setMinPurchase(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>{t("finance.discounts.maxDiscountLabel", "Max Discount Cap")}</Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0.01}
+                    step="0.01"
+                    value={maxDiscount}
+                    onChange={(e) => setMaxDiscount(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>{t("finance.discounts.maxUsesLabel", "Max Total Uses")}</Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={1}
+                    value={maxUses}
+                    onChange={(e) => setMaxUses(e.target.value)}
+                  />
+                </div>
               </div>
               <div className="flex items-center justify-between rounded-md border p-3">
-                <div><p className="text-sm font-medium">Require Manager Override</p><p className="text-xs text-muted-foreground">Needs discounts.override_limit</p></div>
+                <div>
+                  <p className="text-sm font-medium">
+                    {t("finance.discounts.overrideTitle", "Require Manager Override")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("finance.discounts.overrideHint", "Needs discounts.override_limit permission")}
+                  </p>
+                </div>
                 <Switch checked={overrideReq} onCheckedChange={setOverrideReq} />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button disabled={createMutation.isPending || name.trim().length < 2 || Number(value) <= 0} onClick={() => createMutation.mutate()}>Create Discount</Button>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                {t("finance.common.cancel", "Cancel")}
+              </Button>
+              <Button
+                disabled={createMutation.isPending || name.trim().length < 2 || Number(value) <= 0}
+                onClick={() => createMutation.mutate()}
+              >
+                {t("finance.discounts.createSubmit", "Create Discount")}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -20,10 +20,13 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useAuthorization } from "@/hooks/use-permission";
-import { useI18n } from "@/lib/i18n";
 import { accessPolicyUpdateSchema } from "@/features/access/schemas";
-import { AppError, getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useAuthorization } from "@/hooks/use-permission";
+import { AppError } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   deleteBranchAccessPolicyOverrideFn,
@@ -48,13 +51,13 @@ type PolicyDraft = Omit<PolicyState, PolicyNumericField> & {
   [K in PolicyNumericField]: number | "";
 };
 
-const REQUIRED_NUMERIC_LABELS: Record<PolicyNumericField, string> = {
-  dynamicQrTtlSeconds: "Dynamic QR TTL (seconds)",
-  duplicateWindowMinutes: "Duplicate Window (minutes)",
-  autoCheckoutAfterHours: "Auto Check-Out After (hours)",
-  staleSessionWarningHours: "Stale Warning (hours)",
-  failedAttemptAlertThreshold: "Denial Alert Threshold",
-  failedAttemptWindowMinutes: "Alert Window (minutes)",
+const REQUIRED_NUMERIC_KEYS: Record<PolicyNumericField, string> = {
+  dynamicQrTtlSeconds: "access.policies.dynamicQrTtlSeconds",
+  duplicateWindowMinutes: "access.policies.duplicateWindowMinutes",
+  autoCheckoutAfterHours: "access.policies.autoCheckoutAfterHours",
+  staleSessionWarningHours: "access.policies.staleSessionWarningHours",
+  failedAttemptAlertThreshold: "access.policies.failedAttemptAlertThreshold",
+  failedAttemptWindowMinutes: "access.policies.failedAttemptWindowMinutes",
 };
 
 function parseNumericInput(raw: string): number | "" {
@@ -64,8 +67,9 @@ function parseNumericInput(raw: string): number | "" {
 }
 
 function AccessPoliciesPage() {
+  useDocumentTitle("access.policies.title");
   const auth = useAuthorization();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const qc = useQueryClient();
   const [branchScope, setBranchScope] = React.useState<string>("org_default");
   const branchId = branchScope === "org_default" ? null : branchScope;
@@ -76,7 +80,8 @@ function AccessPoliciesPage() {
   });
 
   const [draft, setDraft] = React.useState<{ scope: string; value: PolicyDraft } | null>(null);
-  const form: PolicyDraft | null = draft && draft.scope === branchScope ? draft.value : (q.data ?? null);
+  const form: PolicyDraft | null =
+    draft && draft.scope === branchScope ? draft.value : (q.data ?? null);
   const setForm: React.Dispatch<React.SetStateAction<PolicyDraft | null>> = React.useCallback(
     (updater) => {
       setDraft((prev) => {
@@ -90,10 +95,13 @@ function AccessPoliciesPage() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      if (!form) throw new Error("Policy not loaded");
-      for (const [key, label] of Object.entries(REQUIRED_NUMERIC_LABELS) as [PolicyNumericField, string][]) {
+      if (!form) throw new Error(t("access.policies.notLoaded"));
+      for (const [key, labelKey] of Object.entries(REQUIRED_NUMERIC_KEYS) as [
+        PolicyNumericField,
+        string,
+      ][]) {
         if (typeof form[key] !== "number" || !Number.isFinite(form[key])) {
-          throw AppError.validation(`${label} must be a valid number.`);
+          throw AppError.validation(t("access.policies.invalidNumber", { field: t(labelKey) }));
         }
       }
       const parsed = accessPolicyUpdateSchema.safeParse({
@@ -124,29 +132,33 @@ function AccessPoliciesPage() {
       if (!parsed.success) {
         const { fieldErrors, formErrors } = parsed.error.flatten();
         const firstIssue = parsed.error.issues[0];
+        const fieldKey = firstIssue
+          ? REQUIRED_NUMERIC_KEYS[firstIssue.path[0] as PolicyNumericField]
+          : undefined;
+        const translatedIssue = firstIssue ? translateValidationError(firstIssue, locale) : "";
         const summary = firstIssue
-          ? `${REQUIRED_NUMERIC_LABELS[firstIssue.path[0] as PolicyNumericField] ?? (firstIssue.path.join(".") || "Policy")}: ${firstIssue.message}`
-          : (formErrors[0] ?? "Invalid access policy settings.");
+          ? `${fieldKey ? t(fieldKey) : (firstIssue.path.join(".") || t("access.policies.title"))}: ${translatedIssue}`
+          : (formErrors[0] ? translateValidationError(formErrors[0], locale) : t("access.policies.invalidSettings"));
         throw AppError.validation(summary, fieldErrors);
       }
       return upsertAccessPolicyFn({ data: parsed.data });
     },
     onSuccess: async () => {
-      toast.success(branchId ? "Branch override saved" : "Organization attendance policy saved");
+      toast.success(branchId ? t("access.policies.savedBranch") : t("access.policies.savedOrg"));
       setDraft(null);
       await qc.invalidateQueries({ queryKey: membershipKeys.access.policies(branchId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const resetOverrideMutation = useMutation({
     mutationFn: () => deleteBranchAccessPolicyOverrideFn({ data: { branchId: branchId! } }),
     onSuccess: async () => {
-      toast.success("Branch override removed — inheriting organization defaults");
+      toast.success(t("access.policies.overrideRemoved"));
       setDraft(null);
       await qc.invalidateQueries({ queryKey: membershipKeys.access.policies(branchId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (q.isLoading || !form) return <Skeleton className="h-96 w-full" />;
@@ -175,7 +187,7 @@ function AccessPoliciesPage() {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link to="/settings/organization">
-                  <ArrowLeft className="size-4 rtl:rotate-180" />
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
                   {t("nav.segment.settings")}
                 </Link>
               </Button>
@@ -187,10 +199,14 @@ function AccessPoliciesPage() {
                   onClick={() => resetOverrideMutation.mutate()}
                 >
                   <RotateCcw className="size-4" aria-hidden="true" />
-                  Inherit Org Default
+                  {t("access.policies.inheritOrgDefault")}
                 </Button>
               ) : null}
-              <Button size="sm" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
+              <Button
+                size="sm"
+                disabled={saveMutation.isPending}
+                onClick={() => saveMutation.mutate()}
+              >
                 <Save className="size-4" aria-hidden="true" />
                 {saveMutation.isPending ? t("common.saving") : t("access.policies.save")}
               </Button>
@@ -198,20 +214,26 @@ function AccessPoliciesPage() {
           }
         />
 
-        <div className="flex items-center gap-3">
-          <Label className="text-sm">Policy Scope:</Label>
+        <div className="flex flex-wrap items-center gap-3">
+          <Label className="text-sm">{t("access.policies.scopeLabel")}</Label>
           <Select value={branchScope} onValueChange={setBranchScope}>
-            <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-64">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="org_default">Organization Default</SelectItem>
+              <SelectItem value="org_default">{t("access.policies.orgDefault")}</SelectItem>
               {auth.accessibleBranches.map((b) => (
-                <SelectItem key={b.id} value={b.id}>Branch Override: {b.name}</SelectItem>
+                <SelectItem key={b.id} value={b.id}>
+                  {t("access.policies.branchOverrideOption", { name: b.name })}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
           {branchId ? (
             <span className="text-xs text-muted-foreground">
-              {form.isBranchOverride ? "Custom branch override active" : "Currently inheriting org default"}
+              {form.isBranchOverride
+                ? t("access.policies.overrideActive")
+                : t("access.policies.inheritingDefault")}
             </span>
           ) : null}
         </div>
@@ -219,21 +241,48 @@ function AccessPoliciesPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Attendance & QR Credentials</CardTitle>
-              <CardDescription>Control entry methods and hybrid QR policies.</CardDescription>
+              <CardTitle className="text-base">
+                {t("access.policies.cardCredentialsTitle")}
+              </CardTitle>
+              <CardDescription>{t("access.policies.cardCredentialsDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {toggle("attendanceEnabled", "Enable Attendance Module", "Master switch for all check-ins.")}
-              {toggle("qrCheckinEnabled", "Enable QR Check-In", "Allow members to check in via QR scan.")}
-              {toggle("allowDynamicQr", "Allow Dynamic QR (Primary)", "Short-lived HMAC-signed single-use QR codes.")}
-              {toggle("allowStaticQr", "Allow Static QR Cards", "Physical printed cards (revocable bearer tokens).")}
-              {toggle("manualCheckinEnabled", "Allow Manual Check-In", "Still enforces all eligibility rules.")}
-              {toggle("manualCheckoutEnabled", "Allow Manual Check-Out", "Allow staff to close open sessions.")}
-              <div className="grid gap-3 sm:grid-cols-2 pt-1">
+              {toggle(
+                "attendanceEnabled",
+                t("access.policies.attendanceEnabled"),
+                t("access.policies.attendanceEnabledHint"),
+              )}
+              {toggle(
+                "qrCheckinEnabled",
+                t("access.policies.qrCheckinEnabled"),
+                t("access.policies.qrCheckinEnabledHint"),
+              )}
+              {toggle(
+                "allowDynamicQr",
+                t("access.policies.allowDynamicQr"),
+                t("access.policies.allowDynamicQrHint"),
+              )}
+              {toggle(
+                "allowStaticQr",
+                t("access.policies.allowStaticQr"),
+                t("access.policies.allowStaticQrHint"),
+              )}
+              {toggle(
+                "manualCheckinEnabled",
+                t("access.policies.manualCheckinEnabled"),
+                t("access.policies.manualCheckinEnabledHint"),
+              )}
+              {toggle(
+                "manualCheckoutEnabled",
+                t("access.policies.manualCheckoutEnabled"),
+                t("access.policies.manualCheckoutEnabledHint"),
+              )}
+              <div className="grid gap-3 pt-1 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs">Dynamic QR TTL (seconds)</Label>
+                  <Label className="text-xs">{t("access.policies.dynamicQrTtlSeconds")}</Label>
                   <Input
                     type="number"
+                    dir="ltr"
                     min={15}
                     max={600}
                     value={form.dynamicQrTtlSeconds}
@@ -244,9 +293,10 @@ function AccessPoliciesPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Attendance Timezone (optional)</Label>
+                  <Label className="text-xs">{t("access.policies.attendanceTimezone")}</Label>
                   <Input
-                    placeholder="Branch timezone (e.g. Africa/Cairo)"
+                    dir="ltr"
+                    placeholder={t("access.policies.attendanceTimezonePlaceholder")}
                     value={form.attendanceTimezone ?? ""}
                     onChange={(e) => {
                       const next = e.target.value || null;
@@ -260,22 +310,47 @@ function AccessPoliciesPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Eligibility, Duplicates & Devices</CardTitle>
-              <CardDescription>Authoritative server-side enforcement rules.</CardDescription>
+              <CardTitle className="text-base">{t("access.policies.cardRulesTitle")}</CardTitle>
+              <CardDescription>{t("access.policies.cardRulesDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {toggle("requireActiveSubscription", "Require Active Subscription", "Block members with no active paid plan.")}
-              {toggle("blockFrozenSubscriptions", "Block Frozen Subscriptions", "Deny access while subscription is frozen.")}
-              {toggle("blockExpiredSubscriptions", "Block Expired Subscriptions", "Deny access after subscription end date.")}
-              {toggle("requireCheckout", "Require Check-Out", "Flag sessions that remain open past warning hours.")}
-              {toggle("autoCheckoutEnabled", "Enable Auto Check-Out (Opt-In)", "pg_cron closes stale sessions and logs audit events.")}
-              {toggle("enforceDeviceAuth", "Enforce Registered Device Auth", "Require verified device binding on every scan.")}
+              {toggle(
+                "requireActiveSubscription",
+                t("access.policies.requireActiveSubscription"),
+                t("access.policies.requireActiveSubscriptionHint"),
+              )}
+              {toggle(
+                "blockFrozenSubscriptions",
+                t("access.policies.blockFrozenSubscriptions"),
+                t("access.policies.blockFrozenSubscriptionsHint"),
+              )}
+              {toggle(
+                "blockExpiredSubscriptions",
+                t("access.policies.blockExpiredSubscriptions"),
+                t("access.policies.blockExpiredSubscriptionsHint"),
+              )}
+              {toggle(
+                "requireCheckout",
+                t("access.policies.requireCheckout"),
+                t("access.policies.requireCheckoutHint"),
+              )}
+              {toggle(
+                "autoCheckoutEnabled",
+                t("access.policies.autoCheckoutEnabled"),
+                t("access.policies.autoCheckoutEnabledHint"),
+              )}
+              {toggle(
+                "enforceDeviceAuth",
+                t("access.policies.enforceDeviceAuth"),
+                t("access.policies.enforceDeviceAuthHint"),
+              )}
 
-              <div className="grid gap-3 sm:grid-cols-2 pt-1">
+              <div className="grid gap-3 pt-1 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs">Duplicate Window (minutes)</Label>
+                  <Label className="text-xs">{t("access.policies.duplicateWindowMinutes")}</Label>
                   <Input
                     type="number"
+                    dir="ltr"
                     min={0}
                     max={1440}
                     value={form.duplicateWindowMinutes}
@@ -286,27 +361,38 @@ function AccessPoliciesPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Duplicate Entry Action</Label>
+                  <Label className="text-xs">{t("access.policies.duplicateEntryPolicy")}</Label>
                   <Select
                     value={form.duplicateEntryPolicy}
                     onValueChange={(v) =>
                       setForm((prev) =>
-                        prev ? { ...prev, duplicateEntryPolicy: v as PolicyState["duplicateEntryPolicy"] } : prev,
+                        prev
+                          ? { ...prev, duplicateEntryPolicy: v as PolicyState["duplicateEntryPolicy"] }
+                          : prev,
                       )
                     }
                   >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="block_open_session">Block</SelectItem>
-                      <SelectItem value="warn">Manual Review</SelectItem>
-                      <SelectItem value="allow">Allow</SelectItem>
+                      <SelectItem value="block_open_session">
+                        {t("access.enum.duplicatePolicy.block_open_session")}
+                      </SelectItem>
+                      <SelectItem value="warn">
+                        {t("access.enum.duplicatePolicy.warn")}
+                      </SelectItem>
+                      <SelectItem value="allow">
+                        {t("access.enum.duplicatePolicy.allow")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Auto Check-Out After (hours)</Label>
+                  <Label className="text-xs">{t("access.policies.autoCheckoutAfterHours")}</Label>
                   <Input
                     type="number"
+                    dir="ltr"
                     min={1}
                     max={48}
                     value={form.autoCheckoutAfterHours}
@@ -317,9 +403,12 @@ function AccessPoliciesPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Stale Warning (hours)</Label>
+                  <Label className="text-xs">
+                    {t("access.policies.staleSessionWarningHours")}
+                  </Label>
                   <Input
                     type="number"
+                    dir="ltr"
                     min={1}
                     max={48}
                     value={form.staleSessionWarningHours}
@@ -330,28 +419,38 @@ function AccessPoliciesPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Denial Alert Threshold</Label>
+                  <Label className="text-xs">
+                    {t("access.policies.failedAttemptAlertThreshold")}
+                  </Label>
                   <Input
                     type="number"
+                    dir="ltr"
                     min={2}
                     max={100}
                     value={form.failedAttemptAlertThreshold}
                     onChange={(e) => {
                       const next = parseNumericInput(e.target.value);
-                      setForm((prev) => (prev ? { ...prev, failedAttemptAlertThreshold: next } : prev));
+                      setForm((prev) =>
+                        prev ? { ...prev, failedAttemptAlertThreshold: next } : prev,
+                      );
                     }}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Alert Window (minutes)</Label>
+                  <Label className="text-xs">
+                    {t("access.policies.failedAttemptWindowMinutes")}
+                  </Label>
                   <Input
                     type="number"
+                    dir="ltr"
                     min={1}
                     max={1440}
                     value={form.failedAttemptWindowMinutes}
                     onChange={(e) => {
                       const next = parseNumericInput(e.target.value);
-                      setForm((prev) => (prev ? { ...prev, failedAttemptWindowMinutes: next } : prev));
+                      setForm((prev) =>
+                        prev ? { ...prev, failedAttemptWindowMinutes: next } : prev,
+                      );
                     }}
                   />
                 </div>

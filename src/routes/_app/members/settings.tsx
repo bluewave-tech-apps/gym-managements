@@ -14,8 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { membershipSettingsQueryOptions } from "@/features/members/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { updateMembershipSettingsFn } from "@/server/functions/members";
 
@@ -26,9 +27,12 @@ export const Route = createFileRoute("/_app/members/settings")({
 
 function MembersSettingsPage() {
   const qc = useQueryClient();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("members.settings");
   const q = useQuery(membershipSettingsQueryOptions);
-  const [form, setForm] = React.useState<Awaited<ReturnType<typeof import("@/server/functions/members").getMembershipSettingsFn>> | null>(null);
+  const [form, setForm] = React.useState<Awaited<
+    ReturnType<typeof import("@/server/functions/members").getMembershipSettingsFn>
+  > | null>(null);
 
   React.useEffect(() => {
     if (q.data) setForm(q.data);
@@ -36,15 +40,15 @@ function MembersSettingsPage() {
 
   const save = useMutation({
     mutationFn: () => {
-      if (!form) throw new Error("Settings not loaded");
+      if (!form) throw new Error(t("members.settings.notLoaded"));
       const { organizationId: _org, ...rest } = form;
       return updateMembershipSettingsFn({ data: rest });
     },
     onSuccess: async () => {
-      toast.success("Members settings saved");
+      toast.success(t("members.settings.savedToast"));
       await qc.invalidateQueries({ queryKey: membershipKeys.membershipSettings() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isLoading || !form) return <Skeleton className="h-96 w-full" />;
@@ -67,19 +71,19 @@ function MembersSettingsPage() {
     <ProtectedRoute permission="settings.view" screenCode="SCR-MEM-09">
       <div className="space-y-6">
         <PageHeader
-          title={t("members.settings", "Members Management Settings")}
-          description="Configure code generation, duplicate policies, minor guardian rules, medical module, consents, and operational toggles."
+          title={t("members.settings")}
+          description={t("members.settings.description")}
           actions={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members">
                   <ArrowLeft className="size-4 rtl:rotate-180" />
-                  {t("common.back", "Back")}
+                  {t("common.back")}
                 </Link>
               </Button>
               <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>
                 <Save className="size-4" />
-                {save.isPending ? "Saving…" : "Save Settings"}
+                {save.isPending ? t("members.settings.saving") : t("members.settings.saveButton")}
               </Button>
             </div>
           }
@@ -88,68 +92,138 @@ function MembersSettingsPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Member Codes & Identity</CardTitle>
-              <CardDescription>Atomic sequential numbering format per organization.</CardDescription>
+              <CardTitle className="text-base">{t("members.settings.identityTitle")}</CardTitle>
+              <CardDescription>{t("members.settings.identityDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {toggle("autoGenerateMemberCode", "Automatic Member Code Generation", "Allocates concurrency-safe sequential codes via DB counter.")}
+              {toggle(
+                "autoGenerateMemberCode",
+                t("members.settings.autoCode"),
+                t("members.settings.autoCodeHint"),
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs">Prefix</Label>
+                  <Label className="text-xs">{t("members.settings.prefix")}</Label>
                   <Input
+                    dir="ltr"
                     value={form.memberCodePrefix}
-                    onChange={(e) => setForm({ ...form, memberCodePrefix: e.target.value.toUpperCase() })}
+                    onChange={(e) =>
+                      setForm({ ...form, memberCodePrefix: e.target.value.toUpperCase() })
+                    }
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Format Template</Label>
+                  <Label className="text-xs">{t("members.settings.formatTemplate")}</Label>
                   <Input
+                    dir="ltr"
                     value={form.memberCodeFormat}
                     onChange={(e) => setForm({ ...form, memberCodeFormat: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Minor Age Threshold</Label>
+                  <Label className="text-xs">{t("members.settings.minorAgeThreshold")}</Label>
                   <Input
+                    dir="ltr"
                     type="number"
                     min={12}
                     max={25}
                     value={form.minorAgeThreshold}
-                    onChange={(e) => setForm({ ...form, minorAgeThreshold: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({ ...form, minorAgeThreshold: Number(e.target.value) })
+                    }
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Default Country ISO</Label>
+                  <Label className="text-xs">{t("members.settings.defaultCountryIso")}</Label>
                   <Input
+                    dir="ltr"
                     maxLength={2}
                     value={form.defaultCountryCode}
-                    onChange={(e) => setForm({ ...form, defaultCountryCode: e.target.value.toUpperCase() })}
+                    onChange={(e) =>
+                      setForm({ ...form, defaultCountryCode: e.target.value.toUpperCase() })
+                    }
                   />
                 </div>
               </div>
-              {toggle("requireNationalId", "Require National ID", "Mandatory during registration and updates.")}
-              {toggle("requireDateOfBirth", "Require Date of Birth", "Mandatory during registration.")}
-              {toggle("requireProfilePhoto", "Require Profile Photo", "Require photo upload during registration wizard.")}
+              {toggle(
+                "requireNationalId",
+                t("members.settings.requireNationalId"),
+                t("members.settings.requireNationalIdHint"),
+              )}
+              {toggle(
+                "requireDateOfBirth",
+                t("members.settings.requireDob"),
+                t("members.settings.requireDobHint"),
+              )}
+              {toggle(
+                "requireProfilePhoto",
+                t("members.settings.requirePhoto"),
+                t("members.settings.requirePhotoHint"),
+              )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Policies, Privacy & Features</CardTitle>
-              <CardDescription>Control duplicates, guardians, medical records, consents, and bulk tools.</CardDescription>
+              <CardTitle className="text-base">{t("members.settings.policiesTitle")}</CardTitle>
+              <CardDescription>{t("members.settings.policiesDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {toggle("duplicateDetectionEnabled", "Duplicate Detection Enabled", "Check national ID, phone, email, and name+DOB on registration.")}
-              {toggle("allowSharedPhones", "Allow Shared Phone Numbers", "Warn instead of hard blocking when family members share a phone.")}
-              {toggle("guardianRequiredForMinors", "Guardian Required for Minors", "Enforce guardian details & consent below minor age threshold.")}
-              {toggle("medicalProfileEnabled", "Medical Profile Enabled", "Still restricted to members.view_medical / members.update_medical.")}
-              {toggle("memberAgreementRequired", "Member Agreement Required", "Must be accepted during registration.")}
-              {toggle("privacyConsentRequired", "Privacy Consent Required", "Must be accepted during registration.")}
-              {toggle("enableMemberTags", "Enable Member Tags", "Show and allow assigning classification tags.")}
-              {toggle("enableMemberNotes", "Enable Member Notes", "Allow internal & restricted notes.")}
-              {toggle("enableImport", "Enable CSV / Excel Import", "Allow bulk member imports.")}
-              {toggle("enableExport", "Enable CSV / Excel Export", "Allow permission-gated exports.")}
-              {toggle("enableMemberMerge", "Enable Member Merge", "Allow transactional duplicate resolution.")}
+              {toggle(
+                "duplicateDetectionEnabled",
+                t("members.settings.dupDetection"),
+                t("members.settings.dupDetectionHint"),
+              )}
+              {toggle(
+                "allowSharedPhones",
+                t("members.settings.allowSharedPhones"),
+                t("members.settings.allowSharedPhonesHint"),
+              )}
+              {toggle(
+                "guardianRequiredForMinors",
+                t("members.settings.guardianRequired"),
+                t("members.settings.guardianRequiredHint"),
+              )}
+              {toggle(
+                "medicalProfileEnabled",
+                t("members.settings.medicalEnabled"),
+                t("members.settings.medicalEnabledHint"),
+              )}
+              {toggle(
+                "memberAgreementRequired",
+                t("members.settings.agreementRequired"),
+                t("members.settings.agreementRequiredHint"),
+              )}
+              {toggle(
+                "privacyConsentRequired",
+                t("members.settings.privacyRequired"),
+                t("members.settings.privacyRequiredHint"),
+              )}
+              {toggle(
+                "enableMemberTags",
+                t("members.settings.enableTags"),
+                t("members.settings.enableTagsHint"),
+              )}
+              {toggle(
+                "enableMemberNotes",
+                t("members.settings.enableNotes"),
+                t("members.settings.enableNotesHint"),
+              )}
+              {toggle(
+                "enableImport",
+                t("members.settings.enableImport"),
+                t("members.settings.enableImportHint"),
+              )}
+              {toggle(
+                "enableExport",
+                t("members.settings.enableExport"),
+                t("members.settings.enableExportHint"),
+              )}
+              {toggle(
+                "enableMemberMerge",
+                t("members.settings.enableMerge"),
+                t("members.settings.enableMergeHint"),
+              )}
             </CardContent>
           </Card>
         </div>

@@ -3,7 +3,8 @@ import { Upload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { uploadMemberAvatarFn } from "@/server/functions/member-documents";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -22,6 +23,7 @@ export function MemberAvatarUploader({
   canUpload: boolean;
   onUploaded?: () => void;
 }) {
+  const { t, locale } = useI18n();
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const [preview, setPreview] = React.useState<string | null>(signedAvatarUrl);
   const [uploading, setUploading] = React.useState(false);
@@ -39,11 +41,11 @@ export function MemberAvatarUploader({
 
   const handleFile = async (file: File) => {
     if (!ALLOWED_TYPES.includes(file.type)) {
-      toast.error("Only JPG, PNG, and WebP images are allowed.");
+      toast.error(t("members.avatar.errType"));
       return;
     }
     if (file.size > MAX_BYTES) {
-      toast.error("Profile photo must be 5 MB or smaller.");
+      toast.error(t("members.avatar.errSize"));
       return;
     }
     setUploading(true);
@@ -51,7 +53,7 @@ export function MemberAvatarUploader({
       const base64Data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result ?? ""));
-        reader.onerror = () => reject(new Error("Could not read file."));
+        reader.onerror = () => reject(new Error(t("members.avatar.errRead")));
         reader.readAsDataURL(file);
       });
       const res = await uploadMemberAvatarFn({
@@ -63,10 +65,10 @@ export function MemberAvatarUploader({
         },
       });
       setPreview(res.signedUrl);
-      toast.success("Profile photo updated");
+      toast.success(t("members.avatar.updated"));
       onUploaded?.();
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(getLocalizedErrorMessage(err, locale));
     } finally {
       setUploading(false);
     }
@@ -105,9 +107,9 @@ export function MemberAvatarUploader({
             ) : (
               <Upload className="size-3.5" aria-hidden="true" />
             )}
-            {uploading ? "Uploading…" : "Change Photo"}
+            {uploading ? t("members.avatar.uploading") : t("members.avatar.changePhoto")}
           </Button>
-          <p className="mt-1 text-xs text-muted-foreground">JPG, PNG, WebP · max 5 MB</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("members.avatar.hint")}</p>
         </div>
       ) : null}
     </div>

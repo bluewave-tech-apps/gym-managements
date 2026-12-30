@@ -29,7 +29,14 @@ import {
   entitlementUsageQueryOptions,
   subscriptionEntitlementsQueryOptions,
 } from "@/features/subscriptions/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   adjustEntitlementBalanceFn,
@@ -43,6 +50,8 @@ export function SubscriptionEntitlementsTab({
   subscriptionId: string;
   branchId: string;
 }) {
+  const { t, locale, dir } = useI18n();
+  const arrow = dir === "rtl" ? "←" : "→";
   const queryClient = useQueryClient();
   const query = useQuery(subscriptionEntitlementsQueryOptions(subscriptionId));
   const [adjustTarget, setAdjustTarget] = React.useState<{ id: string; name: string } | null>(null);
@@ -56,8 +65,13 @@ export function SubscriptionEntitlementsTab({
     onSuccess: async (res) => {
       toast.success(
         res.status === "approval_requested"
-          ? "Adjustment submitted for manager approval"
-          : `Balance adjusted (available: ${res.availableAfter ?? "unlimited"})`,
+          ? t("subscriptions.toast.adjustmentPending")
+          : t("subscriptions.toast.balanceAdjusted", {
+              available:
+                res.availableAfter === null || res.availableAfter === undefined
+                  ? t("subscriptions.entitlements.unlimited")
+                  : formatLocaleNumber(res.availableAfter, locale),
+            }),
       );
       setAdjustTarget(null);
       setReason("");
@@ -65,7 +79,7 @@ export function SubscriptionEntitlementsTab({
       setQuantity(1);
       await queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.entitlements(subscriptionId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-40 w-full" />;
@@ -76,7 +90,7 @@ export function SubscriptionEntitlementsTab({
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          No operational entitlements materialized yet. Entitlements are generated automatically when full payment is confirmed.
+          {t("subscriptions.entitlements.empty")}
         </CardContent>
       </Card>
     );
@@ -91,38 +105,62 @@ export function SubscriptionEntitlementsTab({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <CardTitle className="text-base">{ent.name}</CardTitle>
-                  <CardDescription className="font-mono text-xs">{ent.code}</CardDescription>
+                  <CardDescription dir="ltr" className="inline-block font-mono text-xs">{ent.code}</CardDescription>
                 </div>
-                <Badge variant={ent.status === "active" ? "default" : "outline"} className="capitalize">
-                  {ent.status}
+                <Badge variant={ent.status === "active" ? "default" : "outline"}>
+                  {formatStatusLabel(ent.status, locale, "subscriptions.status")}
                 </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                <Badge variant="secondary" className="capitalize">{ent.limitType}</Badge>
-                <Badge variant="outline">Reset: {ent.resetPolicy} ({ent.resetAnchor})</Badge>
-                <Badge variant="outline">Freeze: {ent.freezeBehavior.replace(/_/g, " ")}</Badge>
+                <Badge variant="secondary">
+                  {formatStatusLabel(ent.limitType, locale, "subscriptions.limitType")}
+                </Badge>
+                <Badge variant="outline">
+                  {t("subscriptions.entitlements.resetBadge", {
+                    policy: formatStatusLabel(ent.resetPolicy, locale, "subscriptions.reset"),
+                    anchor: ent.resetAnchor,
+                  })}
+                </Badge>
+                <Badge variant="outline">
+                  {t("subscriptions.entitlements.freezeBadge", {
+                    behavior: formatStatusLabel(ent.freezeBehavior, locale, "subscriptions.freezeBehavior"),
+                  })}
+                </Badge>
               </div>
               <div className="grid grid-cols-2 gap-2 rounded-md border p-2 text-xs">
                 <div>
-                  <span className="text-muted-foreground">Validity: </span>
-                  <span className="font-medium">{ent.validFrom} → {ent.validUntilExclusive}</span>
+                  <span className="text-muted-foreground">{t("subscriptions.entitlements.validity")} </span>
+                  <span className="font-medium whitespace-nowrap">
+                    {formatLocaleDate(ent.validFrom, locale)} {arrow}{" "}
+                    {formatLocaleDate(ent.validUntilExclusive, locale)}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Available: </span>
+                  <span className="text-muted-foreground">{t("subscriptions.entitlements.available")} </span>
                   <span className="font-semibold">
                     {ent.limitType === "unlimited"
-                      ? "Unlimited"
+                      ? t("subscriptions.entitlements.unlimited")
                       : ent.limitType === "boolean"
-                        ? "Included"
-                        : `${ent.currentBalance?.available ?? 0} ${ent.unitLabel ?? ""}`}
+                        ? t("subscriptions.entitlements.included")
+                        : `${formatLocaleNumber(ent.currentBalance?.available ?? 0, locale)} ${ent.unitLabel ?? ""}`.trim()}
                   </span>
                 </div>
                 {ent.currentBalance ? (
                   <>
-                    <div>Granted: {ent.currentBalance.granted} | Adj: {ent.currentBalance.adjusted}</div>
-                    <div>Reserved: {ent.currentBalance.reserved} | Used: {ent.currentBalance.consumed}</div>
+                    <div>
+                      {t("subscriptions.entitlements.grantedAdj", {
+                        granted: formatLocaleNumber(ent.currentBalance.granted, locale),
+                        adjusted: formatLocaleNumber(ent.currentBalance.adjusted, locale),
+                      })}
+                    </div>
+                    <div>
+                      {t("subscriptions.entitlements.reservedUsed", {
+                        reserved: formatLocaleNumber(ent.currentBalance.reserved, locale),
+                        consumed: formatLocaleNumber(ent.currentBalance.consumed, locale),
+                      })}
+                    </div>
                   </>
                 ) : null}
               </div>
@@ -134,7 +172,7 @@ export function SubscriptionEntitlementsTab({
                     onClick={() => setAdjustTarget({ id: ent.id, name: ent.name })}
                   >
                     <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                    Adjust Balance
+                    {t("subscriptions.entitlements.adjustBalance")}
                   </Button>
                 </PermissionGuard>
               ) : null}
@@ -146,24 +184,27 @@ export function SubscriptionEntitlementsTab({
       <Dialog open={Boolean(adjustTarget)} onOpenChange={(open) => !open && setAdjustTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Adjust Balance — {adjustTarget?.name}</DialogTitle>
+            <DialogTitle>
+              {t("subscriptions.entitlements.adjustTitle", { name: adjustTarget?.name ?? "" })}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Direction</Label>
+                <Label>{t("subscriptions.entitlements.direction")}</Label>
                 <Select value={direction} onValueChange={(v) => setDirection(v as "credit" | "debit")}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="credit">Credit (+)</SelectItem>
-                    <SelectItem value="debit">Debit (-)</SelectItem>
+                    <SelectItem value="credit">{t("subscriptions.entitlements.credit")}</SelectItem>
+                    <SelectItem value="debit">{t("subscriptions.entitlements.debit")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Quantity</Label>
+                <Label>{t("subscriptions.entitlements.quantity")}</Label>
                 <Input
                   type="number"
+                  dir="ltr"
                   min={1}
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
@@ -171,16 +212,24 @@ export function SubscriptionEntitlementsTab({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Reference (optional)</Label>
-              <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Ticket or approval ref" />
+              <Label>{t("subscriptions.entitlements.refOptional")}</Label>
+              <Input
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+                placeholder={t("subscriptions.entitlements.refPlaceholder")}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label>Mandatory Reason</Label>
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Explain why this adjustment is required..." />
+              <Label>{t("subscriptions.entitlements.mandatoryReason")}</Label>
+              <Textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={t("subscriptions.entitlements.reasonPlaceholder")}
+              />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAdjustTarget(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setAdjustTarget(null)}>{t("common.cancel")}</Button>
             <Button
               disabled={!adjustTarget || reason.trim().length < 3 || adjustMutation.isPending}
               onClick={() => {
@@ -198,7 +247,7 @@ export function SubscriptionEntitlementsTab({
                 });
               }}
             >
-              Submit Adjustment
+              {t("subscriptions.entitlements.submitAdjustment")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -208,6 +257,7 @@ export function SubscriptionEntitlementsTab({
 }
 
 export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: string }) {
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const query = useQuery(entitlementUsageQueryOptions(subscriptionId));
   const [reverseTarget, setReverseTarget] = React.useState<string | null>(null);
@@ -216,7 +266,7 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
   const reverseMutation = useMutation({
     mutationFn: reverseEntitlementUsageFn,
     onSuccess: async () => {
-      toast.success("Ledger entry reversed via compensating entry");
+      toast.success(t("subscriptions.toast.usageReversed"));
       setReverseTarget(null);
       setReverseReason("");
       await Promise.all([
@@ -224,7 +274,7 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
         queryClient.invalidateQueries({ queryKey: ["subscriptions", "detail", subscriptionId, "usage"] }),
       ]);
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-40 w-full" />;
@@ -232,43 +282,55 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
         <div>
-          <CardTitle className="text-base">Entitlement Usage Ledger</CardTitle>
-          <CardDescription>Immutable append-only usage, reservation, grant, adjustment, and reversal log.</CardDescription>
+          <CardTitle className="text-base">{t("subscriptions.usage.title")}</CardTitle>
+          <CardDescription>{t("subscriptions.usage.description")}</CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
           <RefreshCw className="size-3.5" aria-hidden="true" />
-          Refresh
+          {t("common.refresh")}
         </Button>
       </CardHeader>
       <CardContent>
         {query.data.items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No usage ledger entries yet.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("subscriptions.usage.empty")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-start text-xs text-muted-foreground">
-                  <th className="py-2 pe-3">When</th>
-                  <th className="py-2 pe-3">Entitlement</th>
-                  <th className="py-2 pe-3">Operation</th>
-                  <th className="py-2 pe-3">Delta</th>
-                  <th className="py-2 pe-3">Branch</th>
-                  <th className="py-2 pe-3">Actor</th>
-                  <th className="py-2 pe-3">Reason</th>
-                  <th className="py-2">Action</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.when")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.entitlement")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.operation")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.delta")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.branch")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.actor")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.reason")}</th>
+                  <th className="py-2 text-start">{t("subscriptions.col.action")}</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((row) => (
                   <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-2 pe-3 text-xs">{new Date(row.createdAt).toLocaleString()}</td>
-                    <td className="py-2 pe-3 font-mono text-xs">{row.benefitCode}</td>
-                    <td className="py-2 pe-3">
-                      <Badge variant="outline" className="capitalize">{row.operationType ?? row.sourceType}</Badge>
+                    <td className="py-2 pe-3 whitespace-nowrap text-xs">
+                      {formatLocaleDateTime(row.createdAt, locale)}
                     </td>
-                    <td className="py-2 pe-3 font-mono text-xs">{row.delta > 0 ? `+${row.delta}` : row.delta}</td>
+                    <td className="py-2 pe-3">
+                      <span dir="ltr" className="inline-block font-mono text-xs">{row.benefitCode}</span>
+                    </td>
+                    <td className="py-2 pe-3">
+                      <Badge variant="outline">
+                        {row.operationType
+                          ? formatStatusLabel(row.operationType, locale, "subscriptions.operation")
+                          : formatStatusLabel(row.sourceType, locale, "subscriptions.source")}
+                      </Badge>
+                    </td>
+                    <td className="py-2 pe-3">
+                      <span dir="ltr" className="inline-block font-mono text-xs">
+                        {row.delta > 0 ? `+${row.delta}` : row.delta}
+                      </span>
+                    </td>
                     <td className="py-2 pe-3 text-xs">{row.branchName}</td>
                     <td className="py-2 pe-3 text-xs">{row.actorName}</td>
                     <td className="py-2 pe-3 text-xs text-muted-foreground">{row.reason ?? "—"}</td>
@@ -277,7 +339,7 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
                         <PermissionGuard permission="entitlements.reverse_usage">
                           <Button size="sm" variant="ghost" onClick={() => setReverseTarget(row.id)}>
                             <Undo2 className="size-3.5" aria-hidden="true" />
-                            Reverse
+                            {t("subscriptions.usage.reverse")}
                           </Button>
                         </PermissionGuard>
                       ) : null}
@@ -292,13 +354,13 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
 
       <Dialog open={Boolean(reverseTarget)} onOpenChange={(open) => !open && setReverseTarget(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Reverse Usage Entry</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("subscriptions.usage.reverseTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-2">
-            <Label>Reason for reversal</Label>
+            <Label>{t("subscriptions.usage.reverseReason")}</Label>
             <Textarea value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReverseTarget(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setReverseTarget(null)}>{t("common.cancel")}</Button>
             <Button
               disabled={!reverseTarget || reverseReason.trim().length < 3 || reverseMutation.isPending}
               onClick={() => {
@@ -308,7 +370,7 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
                 });
               }}
             >
-              Confirm Reversal
+              {t("subscriptions.usage.confirmReversal")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -6,7 +6,13 @@ import { APP_NAME } from "@/config/app";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,7 +27,10 @@ import { Switch } from "@/components/ui/switch";
 import { membershipSettingsQueryOptions } from "@/features/members/queries";
 import { membershipSettingsSchema } from "@/features/members/schemas";
 import { updateOrgSettingsSchema } from "@/features/organization/schemas";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { membershipKeys } from "@/lib/query-keys";
 import { updateMembershipSettingsFn } from "@/server/functions/members";
 import {
@@ -35,6 +44,8 @@ export const Route = createFileRoute("/_app/settings/organization")({
 });
 
 function SettingsOrganizationPage() {
+  useDocumentTitle("org.settings.pageTitle");
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["organization", "details"],
@@ -69,14 +80,16 @@ function SettingsOrganizationPage() {
   const saveMutation = useMutation({
     mutationFn: updateOrganizationSettingsFn,
     onSuccess: async () => {
-      toast.success("Organization settings saved");
+      toast.success(t("org.settings.savedToast"));
       await queryClient.invalidateQueries({ queryKey: ["organization"] });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError) {
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  }
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,7 +105,11 @@ function SettingsOrganizationPage() {
       defaultLocale,
     });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? "Check settings values.");
+      toast.error(
+        parsed.error.issues[0]
+          ? translateValidationError(parsed.error.issues[0], locale)
+          : t("org.settings.invalidValues"),
+      );
       return;
     }
     saveMutation.mutate({ data: parsed.data });
@@ -101,57 +118,126 @@ function SettingsOrganizationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Organization Settings"
-        description="Configure authentication, MFA, password, invitation, session, and retention policies."
+        title={t("org.settings.pageTitle")}
+        description={t("org.settings.subtitle")}
       />
       <form onSubmit={handleSave}>
         <Card className="max-w-2xl">
           <CardHeader>
-            <CardTitle>Security & Governance Policies</CardTitle>
-            <CardDescription>Persisted in typed table public.organization_settings.</CardDescription>
+            <CardTitle>{t("org.settings.securityCardTitle")}</CardTitle>
+            <CardDescription>
+              {t("org.settings.securityCardDescription")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <Label htmlFor="set-self-reg">Allow employee self-registration</Label>
-                <p className="text-xs text-muted-foreground">Requests stay pending with zero access until approved.</p>
+                <Label htmlFor="set-self-reg">
+                  {t("org.settings.allowSelfReg")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("org.settings.allowSelfRegHint")}
+                </p>
               </div>
-              <Switch id="set-self-reg" checked={selfReg} onCheckedChange={setSelfReg} />
+              <Switch
+                id="set-self-reg"
+                checked={selfReg}
+                onCheckedChange={setSelfReg}
+              />
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="set-mfa-priv">Require MFA for privileged roles</Label>
-              <Switch id="set-mfa-priv" checked={mfaPriv} onCheckedChange={setMfaPriv} />
+              <Label htmlFor="set-mfa-priv">
+                {t("org.settings.requireMfaPriv")}
+              </Label>
+              <Switch
+                id="set-mfa-priv"
+                checked={mfaPriv}
+                onCheckedChange={setMfaPriv}
+              />
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="set-mfa-staff">Require MFA for all staff</Label>
-              <Switch id="set-mfa-staff" checked={mfaStaff} onCheckedChange={setMfaStaff} />
+              <Label htmlFor="set-mfa-staff">
+                {t("org.settings.requireMfaStaff")}
+              </Label>
+              <Switch
+                id="set-mfa-staff"
+                checked={mfaStaff}
+                onCheckedChange={setMfaStaff}
+              />
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="set-pw-complex">Require password complexity</Label>
-              <Switch id="set-pw-complex" checked={pwComplex} onCheckedChange={setPwComplex} />
+              <Label htmlFor="set-pw-complex">
+                {t("org.settings.requirePwComplexity")}
+              </Label>
+              <Switch
+                id="set-pw-complex"
+                checked={pwComplex}
+                onCheckedChange={setPwComplex}
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="set-pw-min">Password minimum length</Label>
-                <Input id="set-pw-min" type="number" min={8} max={128} value={pwMin} onChange={(e) => setPwMin(Number(e.target.value))} />
+                <Label htmlFor="set-pw-min">
+                  {t("org.settings.pwMinLength")}
+                </Label>
+                <Input
+                  id="set-pw-min"
+                  dir="ltr"
+                  type="number"
+                  min={8}
+                  max={128}
+                  value={pwMin}
+                  onChange={(e) => setPwMin(Number(e.target.value))}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="set-invite-ttl">Invitation TTL (hours)</Label>
-                <Input id="set-invite-ttl" type="number" min={1} max={720} value={inviteTtl} onChange={(e) => setInviteTtl(Number(e.target.value))} />
+                <Label htmlFor="set-invite-ttl">
+                  {t("org.settings.inviteTtlHours")}
+                </Label>
+                <Input
+                  id="set-invite-ttl"
+                  dir="ltr"
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={inviteTtl}
+                  onChange={(e) => setInviteTtl(Number(e.target.value))}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="set-idle">Session idle timeout (min)</Label>
-                <Input id="set-idle" type="number" min={5} max={1440} value={idleMin} onChange={(e) => setIdleMin(Number(e.target.value))} />
+                <Label htmlFor="set-idle">
+                  {t("org.settings.sessionIdleTimeout")}
+                </Label>
+                <Input
+                  id="set-idle"
+                  dir="ltr"
+                  type="number"
+                  min={5}
+                  max={1440}
+                  value={idleMin}
+                  onChange={(e) => setIdleMin(Number(e.target.value))}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="set-retention">Audit retention (days)</Label>
-                <Input id="set-retention" type="number" min={365} value={retentionDays} onChange={(e) => setRetentionDays(Number(e.target.value))} />
+                <Label htmlFor="set-retention">
+                  {t("org.settings.auditRetentionDays")}
+                </Label>
+                <Input
+                  id="set-retention"
+                  dir="ltr"
+                  type="number"
+                  min={365}
+                  value={retentionDays}
+                  onChange={(e) => setRetentionDays(Number(e.target.value))}
+                />
               </div>
             </div>
 
             <Button type="submit" disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving…" : "Save settings"}
+              {saveMutation.isPending
+                ? t("common.saving")
+                : t("org.settings.saveButton")}
             </Button>
           </CardContent>
         </Card>
@@ -161,15 +247,16 @@ function SettingsOrganizationPage() {
 
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Attendance &amp; QR Access Policies</CardTitle>
+          <CardTitle>{t("org.settings.accessCardTitle")}</CardTitle>
           <CardDescription>
-            Manage QR check-in rules, static/dynamic credential policies, duplicate intervals (default 5 min),
-            check-out rules, auto-checkout, and scanner device authentication (org defaults + branch overrides).
+            {t("org.settings.accessCardDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
-            <Link to="/access/policies">Open Attendance &amp; QR Policies</Link>
+            <Link to="/access/policies">
+              {t("org.settings.openAccessPolicies")}
+            </Link>
           </Button>
         </CardContent>
       </Card>
@@ -178,15 +265,22 @@ function SettingsOrganizationPage() {
 }
 
 function MembershipLifecycleSettingsCard() {
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const query = useQuery(membershipSettingsQueryOptions);
   const ms = query.data;
 
   const [requireNatId, setRequireNatId] = React.useState(false);
   const [requireVerified, setRequireVerified] = React.useState(false);
-  const [dupPhone, setDupPhone] = React.useState<"allow" | "warn" | "block">("block");
-  const [dupNatId, setDupNatId] = React.useState<"allow" | "warn" | "block">("block");
-  const [branchMode, setBranchMode] = React.useState<"all_branches" | "home_branch_only" | "selected_branches">("all_branches");
+  const [dupPhone, setDupPhone] = React.useState<"allow" | "warn" | "block">(
+    "block",
+  );
+  const [dupNatId, setDupNatId] = React.useState<"allow" | "warn" | "block">(
+    "block",
+  );
+  const [branchMode, setBranchMode] = React.useState<
+    "all_branches" | "home_branch_only" | "selected_branches"
+  >("all_branches");
   const [taxRate, setTaxRate] = React.useState(0);
   const [maxDiscount, setMaxDiscount] = React.useState(10);
   const [expiringDays, setExpiringDays] = React.useState(7);
@@ -209,10 +303,12 @@ function MembershipLifecycleSettingsCard() {
   const saveMutation = useMutation({
     mutationFn: updateMembershipSettingsFn,
     onSuccess: async () => {
-      toast.success("Membership lifecycle settings saved");
-      await queryClient.invalidateQueries({ queryKey: membershipKeys.membershipSettings() });
+      toast.success(t("org.settings.membershipSavedToast"));
+      await queryClient.invalidateQueries({
+        queryKey: membershipKeys.membershipSettings(),
+      });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (!ms) return null;
@@ -235,7 +331,11 @@ function MembershipLifecycleSettingsCard() {
       refundCodePrefix: ms.refundCodePrefix,
     });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? "Check membership settings.");
+      toast.error(
+        parsed.error.issues[0]
+          ? translateValidationError(parsed.error.issues[0], locale)
+          : t("org.settings.invalidMembershipValues"),
+      );
       return;
     }
     saveMutation.mutate({ data: parsed.data });
@@ -245,75 +345,156 @@ function MembershipLifecycleSettingsCard() {
     <form onSubmit={handleSubmit}>
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Membership Lifecycle Policies</CardTitle>
+          <CardTitle>{t("org.settings.membershipCardTitle")}</CardTitle>
           <CardDescription>
-            Duplicate detection, walk-in activation, multi-branch access, tax, and discount approval threshold.
+            {t("org.settings.membershipCardDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="ms-natid">Require National ID on registration</Label>
-            <Switch id="ms-natid" checked={requireNatId} onCheckedChange={setRequireNatId} />
+            <Label htmlFor="ms-natid">
+              {t("org.settings.requireNationalId")}
+            </Label>
+            <Switch
+              id="ms-natid"
+              checked={requireNatId}
+              onCheckedChange={setRequireNatId}
+            />
           </div>
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="ms-verified">Require verified Auth account for active members</Label>
-            <Switch id="ms-verified" checked={requireVerified} onCheckedChange={setRequireVerified} />
+            <Label htmlFor="ms-verified">
+              {t("org.settings.requireVerifiedAccount")}
+            </Label>
+            <Switch
+              id="ms-verified"
+              checked={requireVerified}
+              onCheckedChange={setRequireVerified}
+            />
           </div>
           <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="ms-autoqr">Auto-issue QR credential on member registration</Label>
-            <Switch id="ms-autoqr" checked={autoQr} onCheckedChange={setAutoQr} />
+            <Label htmlFor="ms-autoqr">{t("org.settings.autoIssueQr")}</Label>
+            <Switch
+              id="ms-autoqr"
+              checked={autoQr}
+              onCheckedChange={setAutoQr}
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Duplicate phone policy</Label>
-              <Select value={dupPhone} onValueChange={(v) => setDupPhone(v as "allow" | "warn" | "block")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label>{t("org.settings.dupPhonePolicy")}</Label>
+              <Select
+                value={dupPhone}
+                onValueChange={(v) => setDupPhone(v as "allow" | "warn" | "block")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="block">Block</SelectItem>
-                  <SelectItem value="warn">Warn</SelectItem>
-                  <SelectItem value="allow">Allow</SelectItem>
+                  <SelectItem value="block">
+                    {t("org.settings.policyBlock")}
+                  </SelectItem>
+                  <SelectItem value="warn">
+                    {t("org.settings.policyWarn")}
+                  </SelectItem>
+                  <SelectItem value="allow">
+                    {t("org.settings.policyAllow")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Duplicate National ID policy</Label>
-              <Select value={dupNatId} onValueChange={(v) => setDupNatId(v as "allow" | "warn" | "block")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label>{t("org.settings.dupNatIdPolicy")}</Label>
+              <Select
+                value={dupNatId}
+                onValueChange={(v) => setDupNatId(v as "allow" | "warn" | "block")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="block">Block</SelectItem>
-                  <SelectItem value="warn">Warn</SelectItem>
-                  <SelectItem value="allow">Allow</SelectItem>
+                  <SelectItem value="block">
+                    {t("org.settings.policyBlock")}
+                  </SelectItem>
+                  <SelectItem value="warn">
+                    {t("org.settings.policyWarn")}
+                  </SelectItem>
+                  <SelectItem value="allow">
+                    {t("org.settings.policyAllow")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Multi-branch access mode</Label>
-              <Select value={branchMode} onValueChange={(v) => setBranchMode(v as typeof branchMode)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label>{t("org.settings.branchAccessMode")}</Label>
+              <Select
+                value={branchMode}
+                onValueChange={(v) => setBranchMode(v as typeof branchMode)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all_branches">All Branches</SelectItem>
-                  <SelectItem value="selected_branches">Selected Plan Branches</SelectItem>
-                  <SelectItem value="home_branch_only">Home Branch Only</SelectItem>
+                  <SelectItem value="all_branches">
+                    {t("org.settings.branchModeAll")}
+                  </SelectItem>
+                  <SelectItem value="selected_branches">
+                    {t("org.settings.branchModeSelected")}
+                  </SelectItem>
+                  <SelectItem value="home_branch_only">
+                    {t("org.settings.branchModeHome")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ms-tax">Default tax rate (%)</Label>
-              <Input id="ms-tax" type="number" min={0} max={100} step="0.01" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} />
+              <Label htmlFor="ms-tax">{t("org.settings.defaultTaxRate")}</Label>
+              <Input
+                id="ms-tax"
+                dir="ltr"
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={taxRate}
+                onChange={(e) => setTaxRate(Number(e.target.value))}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ms-disc">Max auto-discount (%) before approval</Label>
-              <Input id="ms-disc" type="number" min={0} max={100} step="0.01" value={maxDiscount} onChange={(e) => setMaxDiscount(Number(e.target.value))} />
+              <Label htmlFor="ms-disc">
+                {t("org.settings.maxAutoDiscount")}
+              </Label>
+              <Input
+                id="ms-disc"
+                dir="ltr"
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={maxDiscount}
+                onChange={(e) => setMaxDiscount(Number(e.target.value))}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ms-exp">Expiring soon window (days)</Label>
-              <Input id="ms-exp" type="number" min={1} max={60} value={expiringDays} onChange={(e) => setExpiringDays(Number(e.target.value))} />
+              <Label htmlFor="ms-exp">
+                {t("org.settings.expiringSoonDays")}
+              </Label>
+              <Input
+                id="ms-exp"
+                dir="ltr"
+                type="number"
+                min={1}
+                max={60}
+                value={expiringDays}
+                onChange={(e) => setExpiringDays(Number(e.target.value))}
+              />
             </div>
           </div>
 
           <Button type="submit" disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? "Saving…" : "Save membership settings"}
+            {saveMutation.isPending
+              ? t("common.saving")
+              : t("org.settings.saveMembershipButton")}
           </Button>
         </CardContent>
       </Card>

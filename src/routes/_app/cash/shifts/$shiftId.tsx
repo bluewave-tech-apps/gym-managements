@@ -31,7 +31,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { cashShiftDetailsQueryOptions } from "@/features/finance/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleCurrency,
+  formatLocaleDateTime,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { financeKeys } from "@/lib/query-keys";
 import { closeCashShiftFn, recordCashMovementFn } from "@/server/functions/cash";
 
@@ -41,6 +48,9 @@ export const Route = createFileRoute("/_app/cash/shifts/$shiftId")({
 });
 
 function CashShiftDetailPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("finance.cash.shiftDetail.pageTitle", "Cash Shift Details");
+
   const { shiftId } = Route.useParams();
   const queryClient = useQueryClient();
 
@@ -78,14 +88,16 @@ function CashShiftDetailPage() {
         },
       }),
     onSuccess: async () => {
-      toast.success("Cash movement recorded.");
+      toast.success(
+        t("finance.cash.shiftDetail.movementRecordedToast", "Cash movement recorded."),
+      );
       setMoveOpen(false);
       setMoveAmt("");
       setMoveReason("");
       setMoveKey(crypto.randomUUID());
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const closeMutation = useMutation({
@@ -96,26 +108,47 @@ function CashShiftDetailPage() {
     onSuccess: async (res) => {
       toast.success(
         res.requiresApproval
-          ? `Shift submitted for reconciliation approval (variance: ${res.differenceAmount}).`
-          : `Shift closed cleanly (difference: ${res.differenceAmount}).`,
+          ? t(
+              "finance.cash.shiftDetail.closedApprovalToast",
+              { difference: res.differenceAmount },
+              `Shift submitted for reconciliation approval (variance: ${res.differenceAmount}).`,
+            )
+          : t(
+              "finance.cash.shiftDetail.closedCleanToast",
+              { difference: res.differenceAmount },
+              `Shift closed cleanly (difference: ${res.differenceAmount}).`,
+            ),
       );
       setCloseOpen(false);
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   const s = query.data;
+  const expectedFormatted = formatLocaleCurrency(
+    s.summary.expectedClosingBalance,
+    s.currencyCode,
+    locale,
+  );
 
   return (
     <ProtectedRoute permission="cash_shifts.view_details" screenCode="SCR-CSH-03">
       <div className="space-y-6">
         <PageHeader
-          title={`Cash Shift ${s.shiftNumber}`}
-          description={`${s.branch.name} · ${s.register.name} (${s.register.register_code}) · Responsible: ${s.responsibleEmployeeName}`}
+          title={t(
+            "finance.cash.shiftDetail.title",
+            { shiftNumber: s.shiftNumber },
+            `Cash Shift ${s.shiftNumber}`,
+          )}
+          description={`${s.branch.name} · ${s.register.name} (${s.register.register_code}) · ${t(
+            "finance.cash.shiftDetail.responsible",
+            { name: s.responsibleEmployeeName },
+            `Responsible: ${s.responsibleEmployeeName}`,
+          )}`}
           actions={
             <div className="flex flex-wrap gap-2">
               {s.status === "open" ? (
@@ -123,60 +156,182 @@ function CashShiftDetailPage() {
                   <PermissionGuard permission="cash_transactions.create_adjustment">
                     <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)}>
                       <Plus className="size-4" aria-hidden="true" />
-                      Cash Movement
+                      {t("finance.cash.shiftDetail.cashMovementBtn", "Cash Movement")}
                     </Button>
                   </PermissionGuard>
                   <PermissionGuard permission="cash_shifts.close">
-                    <Button size="sm" onClick={() => { setActualBal(s.summary.expectedClosingBalance); setCloseOpen(true); }}>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setActualBal(s.summary.expectedClosingBalance);
+                        setCloseOpen(true);
+                      }}
+                    >
                       <Lock className="size-4" aria-hidden="true" />
-                      Close Shift
+                      {t("finance.cash.shiftDetail.closeShiftBtn", "Close Shift")}
                     </Button>
                   </PermissionGuard>
                 </>
               ) : null}
               {s.status === "discrepancy_rejected" ? (
                 <PermissionGuard permission="cash_shifts.close">
-                  <Button size="sm" onClick={() => { setActualBal(s.summary.expectedClosingBalance); setCloseOpen(true); }}>
-                    Resubmit Closing
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setActualBal(s.summary.expectedClosingBalance);
+                      setCloseOpen(true);
+                    }}
+                  >
+                    {t("finance.cash.shiftDetail.resubmitBtn", "Resubmit Closing")}
                   </Button>
                 </PermissionGuard>
               ) : null}
               <Button asChild size="sm" variant="outline">
-                <Link to="/cash/shifts"><ArrowLeft className="size-4" aria-hidden="true" />Shifts</Link>
+                <Link to="/cash/shifts">
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                  {t("finance.cash.shiftDetail.backBtn", "Shifts")}
+                </Link>
               </Button>
             </div>
           }
         />
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Status</p><div className="pt-1"><FinanceStatusBadge status={s.status} /></div></CardContent></Card>
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Opening Balance</p><MoneyDisplay amount={s.summary.openingBalance} currencyCode={s.currencyCode} className="text-lg font-bold" /></CardContent></Card>
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Cash Payments / Refunds</p><div className="text-xs font-mono space-y-0.5"><div className="text-emerald-700 dark:text-emerald-400">+{s.summary.totalCashPayments}</div><div className="text-destructive">-{s.summary.totalCashRefunds}</div></div></CardContent></Card>
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Expected Closing Balance</p><MoneyDisplay amount={s.summary.expectedClosingBalance} currencyCode={s.currencyCode} className="text-lg font-bold" /></CardContent></Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.status", "Status")}
+              </p>
+              <div className="pt-1">
+                <FinanceStatusBadge status={s.status} />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.openingBalance", "Opening Balance")}
+              </p>
+              <MoneyDisplay
+                amount={s.summary.openingBalance}
+                currencyCode={s.currencyCode}
+                className="text-lg font-bold"
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "finance.cash.shiftDetail.stat.cashPaymentsRefunds",
+                  "Cash Payments / Refunds",
+                )}
+              </p>
+              <div dir="ltr" className="text-xs font-mono space-y-0.5 w-fit">
+                <div className="text-emerald-700 dark:text-emerald-400">
+                  +{formatLocaleCurrency(s.summary.totalCashPayments, s.currencyCode, locale)}
+                </div>
+                <div className="text-destructive">
+                  -{formatLocaleCurrency(s.summary.totalCashRefunds, s.currencyCode, locale)}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.expectedClosing", "Expected Closing Balance")}
+              </p>
+              <MoneyDisplay
+                amount={s.summary.expectedClosingBalance}
+                currencyCode={s.currencyCode}
+                className="text-lg font-bold"
+              />
+            </CardContent>
+          </Card>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-4">
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Deposits</p><MoneyDisplay amount={s.summary.totalDeposits} currencyCode={s.currencyCode} /></CardContent></Card>
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Withdrawals</p><MoneyDisplay amount={s.summary.totalWithdrawals} currencyCode={s.currencyCode} /></CardContent></Card>
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Net Adjustments</p><MoneyDisplay amount={s.summary.totalAdjustmentsNet} currencyCode={s.currencyCode} signed /></CardContent></Card>
-          <Card><CardContent className="pt-4"><p className="text-xs text-muted-foreground">Actual / Difference</p><div className="text-sm font-mono">{s.actualClosingBalance ?? "—"} {s.differenceAmount ? `(${Number(s.differenceAmount) > 0 ? "+" : ""}${s.differenceAmount})` : ""}</div></CardContent></Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.deposits", "Deposits")}
+              </p>
+              <MoneyDisplay amount={s.summary.totalDeposits} currencyCode={s.currencyCode} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.withdrawals", "Withdrawals")}
+              </p>
+              <MoneyDisplay amount={s.summary.totalWithdrawals} currencyCode={s.currencyCode} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.netAdjustments", "Net Adjustments")}
+              </p>
+              <MoneyDisplay
+                amount={s.summary.totalAdjustmentsNet}
+                currencyCode={s.currencyCode}
+                signed
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-4">
+              <p className="text-xs text-muted-foreground">
+                {t("finance.cash.shiftDetail.stat.actualDifference", "Actual / Difference")}
+              </p>
+              <div dir="ltr" className="text-sm font-mono w-fit">
+                {s.actualClosingBalance !== null
+                  ? formatLocaleCurrency(s.actualClosingBalance, s.currencyCode, locale)
+                  : "—"}{" "}
+                {s.differenceAmount
+                  ? `(${Number(s.differenceAmount) > 0 ? "+" : ""}${formatLocaleCurrency(s.differenceAmount, s.currencyCode, locale)})`
+                  : ""}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Cash Movement History (Immutable)</CardTitle>
-            <CardDescription>Every cash inflow/outflow is append-only and auditable.</CardDescription>
+            <CardTitle className="text-base">
+              {t("finance.cash.shiftDetail.historyTitle", "Cash Movement History (Immutable)")}
+            </CardTitle>
+            <CardDescription>
+              {t(
+                "finance.cash.shiftDetail.historyDescription",
+                "Every cash inflow/outflow is append-only and auditable.",
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            {s.transactions.map((t) => (
-              <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+            {s.transactions.map((tx) => (
+              <div
+                key={tx.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+              >
                 <div>
-                  <span className="font-medium capitalize">{t.transactionType.replace(/_/g, " ")}</span>
-                  <p className="text-xs text-muted-foreground">{t.reason ?? "—"} · {t.performedByName}</p>
+                  <span className="font-medium">
+                    {formatStatusLabel(tx.transactionType, locale, "finance.cash.txType")}
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    {tx.reason ?? "—"} · {tx.performedByName}
+                  </p>
                 </div>
                 <div className="text-end">
-                  <MoneyDisplay amount={`${t.direction === "out" ? "-" : "+"}${t.amount}`} currencyCode={t.currencyCode} className={`text-xs font-semibold ${t.direction === "out" ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"}`} />
-                  <p className="text-[11px] text-muted-foreground">{new Date(t.createdAt).toLocaleString()}</p>
+                  <MoneyDisplay
+                    amount={`${tx.direction === "out" ? "-" : "+"}${tx.amount}`}
+                    currencyCode={tx.currencyCode}
+                    className={`text-xs font-semibold ${tx.direction === "out" ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"}`}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {formatLocaleDateTime(tx.createdAt, locale)}
+                  </p>
                 </div>
               </div>
             ))}
@@ -185,17 +340,46 @@ function CashShiftDetailPage() {
 
         {s.reconciliations.length > 0 ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Reconciliation History</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("finance.cash.shiftDetail.reconciliationsTitle", "Reconciliation History")}
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-2">
               {s.reconciliations.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                <div
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+                >
                   <div>
-                    <span className="font-medium">Submission #{r.submissionNumber}</span>
-                    <p className="text-xs text-muted-foreground">Submitted by {r.submittedByName} · Reviewed by {r.reviewedByName ?? "Pending"}</p>
+                    <span className="font-medium">
+                      {t(
+                        "finance.cash.shiftDetail.submissionLabel",
+                        { number: r.submissionNumber },
+                        `Submission #${r.submissionNumber}`,
+                      )}
+                    </span>
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "finance.cash.shiftDetail.submissionMeta",
+                        {
+                          submittedBy: r.submittedByName,
+                          reviewedBy:
+                            r.reviewedByName ??
+                            t("finance.cash.shiftDetail.pendingReview", "Pending"),
+                        },
+                        `Submitted by ${r.submittedByName} · Reviewed by ${r.reviewedByName ?? "Pending"}`,
+                      )}
+                    </p>
                     {r.reviewNotes ? <p className="text-xs">{r.reviewNotes}</p> : null}
                   </div>
                   <div className="flex items-center gap-3">
-                    <MoneyDisplay amount={r.differenceAmount} currencyCode={s.currencyCode} signed className="text-xs" />
+                    <MoneyDisplay
+                      amount={r.differenceAmount}
+                      currencyCode={s.currencyCode}
+                      signed
+                      className="text-xs"
+                    />
                     <FinanceStatusBadge status={r.status} />
                   </div>
                 </div>
@@ -206,43 +390,92 @@ function CashShiftDetailPage() {
 
         <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Record Cash Movement</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>
+                {t("finance.cash.shiftDetail.moveDialogTitle", "Record Cash Movement")}
+              </DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label>Type</Label>
-                <Select value={moveType} onValueChange={(v) => setMoveType(v as "deposit" | "withdrawal" | "adjustment")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Label>{t("finance.cash.shiftDetail.moveTypeLabel", "Type")}</Label>
+                <Select
+                  value={moveType}
+                  onValueChange={(v) => setMoveType(v as "deposit" | "withdrawal" | "adjustment")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="deposit">Deposit (In)</SelectItem>
-                    <SelectItem value="withdrawal">Withdrawal (Out)</SelectItem>
-                    <SelectItem value="adjustment">Adjustment (Requires Approval Permission)</SelectItem>
+                    <SelectItem value="deposit">
+                      {t("finance.cash.shiftDetail.moveType.deposit", "Deposit (In)")}
+                    </SelectItem>
+                    <SelectItem value="withdrawal">
+                      {t("finance.cash.shiftDetail.moveType.withdrawal", "Withdrawal (Out)")}
+                    </SelectItem>
+                    <SelectItem value="adjustment">
+                      {t(
+                        "finance.cash.shiftDetail.moveType.adjustment",
+                        "Adjustment (Requires Approval Permission)",
+                      )}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               {moveType === "adjustment" ? (
                 <div className="space-y-1">
-                  <Label>Direction</Label>
+                  <Label>{t("finance.cash.shiftDetail.directionLabel", "Direction")}</Label>
                   <Select value={moveDir} onValueChange={(v) => setMoveDir(v as "in" | "out")}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="in">Inflow (+)</SelectItem>
-                      <SelectItem value="out">Outflow (-)</SelectItem>
+                      <SelectItem value="in">
+                        {t("finance.cash.shiftDetail.direction.in", "Inflow (+)")}
+                      </SelectItem>
+                      <SelectItem value="out">
+                        {t("finance.cash.shiftDetail.direction.out", "Outflow (-)")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               ) : null}
               <div className="space-y-1">
-                <Label htmlFor="mv-amt">Amount *</Label>
-                <Input id="mv-amt" type="number" min={0.01} step="0.01" value={moveAmt} onChange={(e) => setMoveAmt(e.target.value)} />
+                <Label htmlFor="mv-amt">
+                  {t("finance.cash.shiftDetail.amountLabel", "Amount *")}
+                </Label>
+                <Input
+                  id="mv-amt"
+                  dir="ltr"
+                  type="number"
+                  min={0.01}
+                  step="0.01"
+                  value={moveAmt}
+                  onChange={(e) => setMoveAmt(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="mv-reason">Reason *</Label>
-                <Textarea id="mv-reason" value={moveReason} onChange={(e) => setMoveReason(e.target.value)} />
+                <Label htmlFor="mv-reason">
+                  {t("finance.cash.shiftDetail.reasonLabel", "Reason *")}
+                </Label>
+                <Textarea
+                  id="mv-reason"
+                  value={moveReason}
+                  onChange={(e) => setMoveReason(e.target.value)}
+                />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setMoveOpen(false)}>Cancel</Button>
-              <Button disabled={moveMutation.isPending || Number(moveAmt) <= 0 || moveReason.trim().length < 3} onClick={() => moveMutation.mutate()}>Record Movement</Button>
+              <Button variant="outline" onClick={() => setMoveOpen(false)}>
+                {t("finance.common.cancel", "Cancel")}
+              </Button>
+              <Button
+                disabled={
+                  moveMutation.isPending || Number(moveAmt) <= 0 || moveReason.trim().length < 3
+                }
+                onClick={() => moveMutation.mutate()}
+              >
+                {t("finance.cash.shiftDetail.recordMovementSubmit", "Record Movement")}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -250,22 +483,56 @@ function CashShiftDetailPage() {
         <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Close Shift & Submit Reconciliation</DialogTitle>
-              <DialogDescription>Expected balance: {s.summary.expectedClosingBalance} {s.currencyCode}. Variances above org threshold require manager approval.</DialogDescription>
+              <DialogTitle>
+                {t(
+                  "finance.cash.shiftDetail.closeDialogTitle",
+                  "Close Shift & Submit Reconciliation",
+                )}
+              </DialogTitle>
+              <DialogDescription>
+                {t(
+                  "finance.cash.shiftDetail.closeDialogDescription",
+                  { amount: expectedFormatted },
+                  `Expected balance: ${expectedFormatted}. Variances above org threshold require manager approval.`,
+                )}
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label htmlFor="cl-bal">Actual Counted Cash *</Label>
-                <Input id="cl-bal" type="number" min={0} step="0.01" value={actualBal} onChange={(e) => setActualBal(e.target.value)} />
+                <Label htmlFor="cl-bal">
+                  {t("finance.cash.shiftDetail.actualBalanceLabel", "Actual Counted Cash *")}
+                </Label>
+                <Input
+                  id="cl-bal"
+                  dir="ltr"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={actualBal}
+                  onChange={(e) => setActualBal(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="cl-notes">Closing Notes</Label>
-                <Textarea id="cl-notes" value={closeNotes} onChange={(e) => setCloseNotes(e.target.value)} />
+                <Label htmlFor="cl-notes">
+                  {t("finance.cash.shiftDetail.closingNotesLabel", "Closing Notes")}
+                </Label>
+                <Textarea
+                  id="cl-notes"
+                  value={closeNotes}
+                  onChange={(e) => setCloseNotes(e.target.value)}
+                />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setCloseOpen(false)}>Cancel</Button>
-              <Button disabled={closeMutation.isPending || actualBal === "" || Number(actualBal) < 0} onClick={() => closeMutation.mutate()}>Submit Closing</Button>
+              <Button variant="outline" onClick={() => setCloseOpen(false)}>
+                {t("finance.common.cancel", "Cancel")}
+              </Button>
+              <Button
+                disabled={closeMutation.isPending || actualBal === "" || Number(actualBal) < 0}
+                onClick={() => closeMutation.mutate()}
+              >
+                {t("finance.cash.shiftDetail.submitClosing", "Submit Closing")}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

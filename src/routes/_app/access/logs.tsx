@@ -17,8 +17,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getLocalizedDenialMessage } from "@/features/attendance/denial-reasons";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { listAccessAttemptsFn } from "@/server/functions/access";
 
@@ -44,6 +47,7 @@ interface AttemptRow {
 }
 
 function AccessLogsPage() {
+  useDocumentTitle("access.logs.title");
   const auth = useAuthorization();
   const { locale, t } = useI18n();
   const [branchId, setBranchId] = React.useState("all");
@@ -69,43 +73,90 @@ function AccessLogsPage() {
   const columns: ColumnDef<AttemptRow>[] = [
     {
       accessorKey: "evaluatedAt",
-      header: "Timestamp",
-      cell: ({ row }) => new Date(row.original.evaluatedAt).toLocaleString(),
+      header: t("access.logs.timestamp"),
+      cell: ({ row }) => formatLocaleDateTime(row.original.evaluatedAt, locale),
     },
     {
       accessorKey: "memberName",
-      header: "Member",
+      header: t("common.member"),
       cell: ({ row }) =>
-        row.original.memberName ? `${row.original.memberName} (${row.original.memberNumber})` : "Unknown / Forged",
+        row.original.memberName ? (
+          <span>
+            {row.original.memberName}{" "}
+            <span dir="ltr" className="inline-block font-mono text-xs text-muted-foreground">
+              ({row.original.memberNumber})
+            </span>
+          </span>
+        ) : (
+          t("access.logs.unknownMember")
+        ),
     },
-    { accessorKey: "branchName", header: "Branch" },
+    { accessorKey: "branchName", header: t("common.branch") },
     {
       accessorKey: "entryMethod",
-      header: "Method",
-      cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.entryMethod.replace("_", " ")}</Badge>,
-    },
-    { accessorKey: "deviceName", header: "Device", cell: ({ row }) => row.original.deviceName ?? "—" },
-    {
-      accessorKey: "accessResult",
-      header: "Decision",
+      header: t("access.logs.method"),
       cell: ({ row }) => (
-        <Badge variant={row.original.accessResult === "allowed" ? "default" : "destructive"} className="capitalize">
-          {(row.original.decision ?? row.original.accessResult).replace(/_/g, " ").toLowerCase()}
+        <Badge variant="outline">
+          {t(
+            `access.enum.entryMethod.${row.original.entryMethod}`,
+            row.original.entryMethod.replace(/_/g, " "),
+          )}
         </Badge>
       ),
     },
     {
+      accessorKey: "deviceName",
+      header: t("access.logs.device"),
+      cell: ({ row }) => row.original.deviceName ?? "—",
+    },
+    {
+      accessorKey: "accessResult",
+      header: t("access.logs.decision"),
+      cell: ({ row }) => {
+        const key = (row.original.decision ?? row.original.accessResult).toLowerCase();
+        return (
+          <Badge variant={row.original.accessResult === "allowed" ? "default" : "destructive"}>
+            {t(`access.enum.decision.${key}`, key.replace(/_/g, " "))}
+          </Badge>
+        );
+      },
+    },
+    {
       accessorKey: "denialReasonCode",
-      header: "Reason Code",
-      cell: ({ row }) => row.original.denialReasonCode ? <span className="font-mono text-xs">{row.original.denialReasonCode}</span> : "—",
+      header: t("access.logs.reasonCode"),
+      cell: ({ row }) => {
+        const code = row.original.denialReasonCode;
+        if (!code) return "—";
+        return (
+          <span dir="ltr" className="inline-block font-mono text-xs">
+            {code}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "denialReasonMessage",
       header: t("common.reason"),
-      cell: ({ row }) =>
-        (locale === "ar"
-          ? row.original.denialReasonMessageAr ?? row.original.denialReasonMessage
-          : row.original.denialReasonMessage) ?? "—",
+      cell: ({ row }) => {
+        if (locale === "ar") {
+          return (
+            row.original.denialReasonMessageAr ??
+            getLocalizedDenialMessage(
+              row.original.denialReasonCode,
+              "ar",
+              row.original.denialReasonMessage,
+            ) ??
+            "—"
+          );
+        }
+        return (
+          getLocalizedDenialMessage(
+            row.original.denialReasonCode,
+            "en",
+            row.original.denialReasonMessage,
+          ) ?? "—"
+        );
+      },
     },
   ];
 
@@ -117,36 +168,61 @@ function AccessLogsPage() {
           description={t("access.logs.subtitle")}
           actions={
             <Button variant="outline" size="sm" asChild>
-              <Link to="/access"><ArrowLeft className="size-4 rtl:rotate-180" />{t("common.back")}</Link>
+              <Link to="/access">
+                <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                {t("common.back")}
+              </Link>
             </Button>
           }
         />
 
         <div className="flex flex-wrap items-center gap-3">
           <Select value={branchId} onValueChange={setBranchId}>
-            <SelectTrigger className="w-48"><SelectValue placeholder={t("common.allBranches")} /></SelectTrigger>
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder={t("common.allBranches")} />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("common.allBranches")}</SelectItem>
-              {auth.accessibleBranches.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+              {auth.accessibleBranches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={resultFilter} onValueChange={setResultFilter}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-36">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("common.all")}</SelectItem>
               <SelectItem value="allowed">{t("access.logs.allowed")}</SelectItem>
               <SelectItem value="denied">{t("access.logs.denied")}</SelectItem>
             </SelectContent>
           </Select>
-          <Input type="date" className="w-40" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-          <Input type="date" className="w-40" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          <Input
+            type="date"
+            dir="ltr"
+            aria-label={t("access.logs.dateFromAria")}
+            className="w-40"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+          />
+          <Input
+            type="date"
+            dir="ltr"
+            aria-label={t("access.logs.dateToAria")}
+            className="w-40"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+          />
         </div>
 
         <DataTable
           columns={columns}
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No scan attempts match your filters."
+          emptyMessage={t("access.logs.empty")}
         />
       </div>
     </ProtectedRoute>

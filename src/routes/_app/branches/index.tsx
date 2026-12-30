@@ -23,10 +23,24 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createBranchSchema } from "@/features/organization/schemas";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   createBranchFn,
@@ -44,23 +58,17 @@ export const Route = createFileRoute("/_app/branches/")({
   component: BranchesPage,
 });
 
-const DAY_LIST = [
-  { key: "sun", label: "Sunday" },
-  { key: "mon", label: "Monday" },
-  { key: "tue", label: "Tuesday" },
-  { key: "wed", label: "Wednesday" },
-  { key: "thu", label: "Thursday" },
-  { key: "fri", label: "Friday" },
-  { key: "sat", label: "Saturday" },
-] as const;
+const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 type DayHours = { open: string; close: string; closed: boolean };
 
 function parseHoursState(raw: Record<string, unknown>): Record<string, DayHours> {
   const out: Record<string, DayHours> = {};
-  for (const d of DAY_LIST) {
-    const val = raw?.[d.key] as { open?: string; close?: string; closed?: boolean } | undefined;
-    out[d.key] = {
+  for (const key of DAY_KEYS) {
+    const val = raw?.[key] as
+      | { open?: string; close?: string; closed?: boolean }
+      | undefined;
+    out[key] = {
       open: val?.open ?? "06:00",
       close: val?.close ?? "22:00",
       closed: Boolean(val?.closed),
@@ -70,6 +78,8 @@ function parseHoursState(raw: Record<string, unknown>): Record<string, DayHours>
 }
 
 function BranchesPage() {
+  useDocumentTitle("branches.title");
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [branchCode, setBranchCode] = React.useState("");
@@ -82,12 +92,16 @@ function BranchesPage() {
   const [editName, setEditName] = React.useState("");
   const [editCity, setEditCity] = React.useState("");
   const [editTimezone, setEditTimezone] = React.useState("UTC");
-  const [editHours, setEditHours] = React.useState<Record<string, DayHours>>(() => parseHoursState({}));
+  const [editHours, setEditHours] = React.useState<Record<string, DayHours>>(() =>
+    parseHoursState({}),
+  );
 
   // Closures dialog state
   const [closureOpen, setClosureOpen] = React.useState(false);
   const [closureBranchId, setClosureBranchId] = React.useState("");
-  const [closureType, setClosureType] = React.useState<"holiday" | "closure" | "special_hours">("holiday");
+  const [closureType, setClosureType] = React.useState<
+    "holiday" | "closure" | "special_hours"
+  >("holiday");
   const [closureTitle, setClosureTitle] = React.useState("");
   const [closureStart, setClosureStart] = React.useState("");
   const [closureEnd, setClosureEnd] = React.useState("");
@@ -109,119 +123,238 @@ function BranchesPage() {
   const createMutation = useMutation({
     mutationFn: createBranchFn,
     onSuccess: async () => {
-      toast.success("Branch created");
+      toast.success(t("branches.createdToast"));
       setOpen(false);
       setBranchCode("");
       setName("");
       setCity("");
       await queryClient.invalidateQueries({ queryKey: ["branches"] });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const updateMutation = useMutation({
     mutationFn: updateBranchFn,
     onSuccess: async () => {
-      toast.success("Branch & operating hours updated");
+      toast.success(t("branches.updatedToast"));
       setEditing(null);
       await queryClient.invalidateQueries({ queryKey: ["branches"] });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const toggleMutation = useMutation({
     mutationFn: toggleBranchStatusFn,
     onSuccess: async () => {
-      toast.success("Branch status updated");
+      toast.success(t("branches.statusUpdatedToast"));
       await queryClient.invalidateQueries({ queryKey: ["branches"] });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const closureMutation = useMutation({
     mutationFn: upsertBranchClosureFn,
     onSuccess: async () => {
-      toast.success("Holiday/closure saved");
+      toast.success(t("branches.closures.savedToast"));
       setClosureOpen(false);
       setClosureTitle("");
-      await queryClient.invalidateQueries({ queryKey: schedulingKeys.closures(null) });
+      await queryClient.invalidateQueries({
+        queryKey: schedulingKeys.closures(null),
+      });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const deleteClosureMutation = useMutation({
     mutationFn: deleteBranchClosureFn,
     onSuccess: async () => {
-      toast.success("Closure removed");
-      await queryClient.invalidateQueries({ queryKey: schedulingKeys.closures(null) });
+      toast.success(t("branches.closures.removedToast"));
+      await queryClient.invalidateQueries({
+        queryKey: schedulingKeys.closures(null),
+      });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
-  const openEdit = (b: BranchRow) => {
+  const openEdit = React.useCallback((b: BranchRow) => {
     setEditing(b);
     setEditName(b.name);
     setEditCity(b.city ?? "");
     setEditTimezone(b.timezone);
     setEditHours(parseHoursState(b.operatingHours ?? {}));
-  };
+  }, []);
 
-  const columns: ColumnDef<BranchRow>[] = [
-    { accessorKey: "branchCode", header: "Code" },
-    { accessorKey: "name", header: "Branch Name" },
-    { accessorKey: "city", header: "City", cell: ({ row }) => row.original.city ?? "—" },
-    { accessorKey: "timezone", header: "Timezone" },
-    {
-      id: "hours",
-      header: "Operating Hours",
-      cell: ({ row }) =>
-        Object.keys(row.original.operatingHours ?? {}).length > 0 ? (
-          <Badge variant="outline">Configured</Badge>
-        ) : (
-          <span className="text-muted-foreground text-xs">Not set</span>
+  const columns = React.useMemo<ColumnDef<BranchRow>[]>(
+    () => [
+      {
+        accessorKey: "branchCode",
+        header: t("branches.colCode"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs" dir="ltr">
+            {row.original.branchCode}
+          </span>
         ),
-    },
-    {
-      accessorKey: "status",
-      header: "Status",
-      cell: ({ row }) => (
-        <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">
-          {row.original.status}
-        </Badge>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: ({ row }) => (
-        <div className="flex items-center gap-2">
+      },
+      { accessorKey: "name", header: t("branches.colName") },
+      {
+        accessorKey: "city",
+        header: t("branches.colCity"),
+        cell: ({ row }) => row.original.city ?? "—",
+      },
+      {
+        accessorKey: "timezone",
+        header: t("branches.colTimezone"),
+        cell: ({ row }) => <span dir="ltr">{row.original.timezone}</span>,
+      },
+      {
+        id: "hours",
+        header: t("branches.colHours"),
+        cell: ({ row }) =>
+          Object.keys(row.original.operatingHours ?? {}).length > 0 ? (
+            <Badge variant="outline">{t("branches.hoursConfigured")}</Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {t("branches.hoursNotSet")}
+            </span>
+          ),
+      },
+      {
+        accessorKey: "status",
+        header: t("branches.colStatus"),
+        cell: ({ row }) => (
+          <Badge
+            variant={row.original.status === "active" ? "default" : "secondary"}
+          >
+            {formatStatusLabel(row.original.status, locale, "branches.status")}
+          </Badge>
+        ),
+      },
+      {
+        id: "actions",
+        header: t("branches.colActions"),
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <PermissionGuard permission="branches.update">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => openEdit(row.original)}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                {t("branches.editHours")}
+              </Button>
+            </PermissionGuard>
+            <PermissionGuard permission="branches.manage">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={toggleMutation.isPending}
+                onClick={() =>
+                  toggleMutation.mutate({
+                    data: {
+                      branchId: row.original.id,
+                      status:
+                        row.original.status === "active" ? "inactive" : "active",
+                    },
+                  })
+                }
+              >
+                {row.original.status === "active"
+                  ? t("branches.deactivate")
+                  : t("branches.activate")}
+              </Button>
+            </PermissionGuard>
+          </div>
+        ),
+      },
+    ],
+    [locale, openEdit, t, toggleMutation],
+  );
+
+  const closureColumns = React.useMemo(
+    () => [
+      { accessorKey: "branchName", header: t("branches.closures.colBranch") },
+      { accessorKey: "title", header: t("branches.closures.colTitle") },
+      {
+        accessorKey: "closureType",
+        header: t("branches.closures.colType"),
+        cell: ({
+          row,
+        }: {
+          row: { original: { closureType: string } };
+        }) => (
+          <Badge variant="outline">
+            {formatStatusLabel(
+              row.original.closureType,
+              locale,
+              "branches.closureType",
+            )}
+          </Badge>
+        ),
+      },
+      {
+        id: "dates",
+        header: t("branches.closures.colDates"),
+        cell: ({
+          row,
+        }: {
+          row: { original: { startDate: string; endDate: string } };
+        }) => (
+          <span className="whitespace-nowrap">
+            {formatLocaleDate(row.original.startDate, locale)}
+            {row.original.endDate !== row.original.startDate ? (
+              <>
+                {" — "}
+                {formatLocaleDate(row.original.endDate, locale)}
+              </>
+            ) : null}
+          </span>
+        ),
+      },
+      {
+        id: "window",
+        header: t("branches.closures.colHours"),
+        cell: ({
+          row,
+        }: {
+          row: {
+            original: {
+              isFullDay: boolean;
+              specialOpenTime: string | null;
+              specialCloseTime: string | null;
+            };
+          };
+        }) =>
+          row.original.isFullDay ? (
+            t("branches.closures.fullDayValue")
+          ) : (
+            <span dir="ltr">
+              {row.original.specialOpenTime ?? ""}–
+              {row.original.specialCloseTime ?? ""}
+            </span>
+          ),
+      },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }: { row: { original: { id: string } } }) => (
           <PermissionGuard permission="branches.update">
-            <Button size="sm" variant="outline" onClick={() => openEdit(row.original)}>
-              <Pencil className="size-3.5" aria-hidden="true" />
-              Edit / Hours
-            </Button>
-          </PermissionGuard>
-          <PermissionGuard permission="branches.manage">
             <Button
               size="sm"
-              variant="outline"
-              disabled={toggleMutation.isPending}
+              variant="ghost"
+              aria-label={t("branches.closures.deleteAria")}
               onClick={() =>
-                toggleMutation.mutate({
-                  data: {
-                    branchId: row.original.id,
-                    status: row.original.status === "active" ? "inactive" : "active",
-                  },
-                })
+                deleteClosureMutation.mutate({ data: { id: row.original.id } })
               }
             >
-              {row.original.status === "active" ? "Deactivate" : "Activate"}
+              <Trash2 className="size-4 text-destructive" aria-hidden="true" />
             </Button>
           </PermissionGuard>
-        </div>
-      ),
-    },
-  ];
+        ),
+      },
+    ],
+    [deleteClosureMutation, locale, t],
+  );
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,13 +365,19 @@ function BranchesPage() {
       timezone,
     });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? "Check branch fields.");
+      toast.error(
+        parsed.error.issues[0]
+          ? translateValidationError(parsed.error.issues[0], locale)
+          : t("branches.invalidFields"),
+      );
       return;
     }
     createMutation.mutate({ data: parsed.data });
   };
 
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError) {
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  }
 
   const branches = query.data?.items ?? [];
 
@@ -246,43 +385,82 @@ function BranchesPage() {
     <ProtectedRoute permission="branches.view" screenCode="SCR-BR-01">
       <div className="space-y-6">
         <PageHeader
-          title="Branches"
-          description="Manage physical gym locations, timezones, operating hours, holidays, and closures."
+          title={t("branches.title")}
+          description={t("branches.subtitle")}
           actions={
             <PermissionGuard permission="branches.create">
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
                   <Button size="sm">
                     <Plus className="size-4" aria-hidden="true" />
-                    New branch
+                    {t("branches.newBranch")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Create branch</DialogTitle>
-                    <DialogDescription>Add a new physical gym location to this organization.</DialogDescription>
+                    <DialogTitle>{t("branches.createTitle")}</DialogTitle>
+                    <DialogDescription>
+                      {t("branches.createDescription")}
+                    </DialogDescription>
                   </DialogHeader>
                   <form onSubmit={handleCreate} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="br-code">Branch code</Label>
-                      <Input id="br-code" placeholder="DOWNTOWN" value={branchCode} onChange={(e) => setBranchCode(e.target.value.toUpperCase())} required />
+                      <Label htmlFor="br-code">{t("branches.codeLabel")}</Label>
+                      <Input
+                        id="br-code"
+                        dir="ltr"
+                        placeholder={t("branches.codePlaceholder")}
+                        value={branchCode}
+                        onChange={(e) =>
+                          setBranchCode(e.target.value.toUpperCase())
+                        }
+                        required
+                      />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="br-name">Branch name</Label>
-                      <Input id="br-name" placeholder="Downtown Club" value={name} onChange={(e) => setName(e.target.value)} required />
+                      <Label htmlFor="br-name">{t("branches.nameLabel")}</Label>
+                      <Input
+                        id="br-name"
+                        placeholder={t("branches.namePlaceholder")}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                      />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="br-city">City</Label>
-                      <Input id="br-city" placeholder="Cairo" value={city} onChange={(e) => setCity(e.target.value)} />
+                      <Label htmlFor="br-city">{t("branches.cityLabel")}</Label>
+                      <Input
+                        id="br-city"
+                        placeholder={t("branches.cityPlaceholder")}
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                      />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="br-tz">IANA Timezone</Label>
-                      <Input id="br-tz" placeholder="Africa/Cairo" value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
+                      <Label htmlFor="br-tz">
+                        {t("branches.timezoneLabel")}
+                      </Label>
+                      <Input
+                        id="br-tz"
+                        dir="ltr"
+                        placeholder={t("branches.timezonePlaceholder")}
+                        value={timezone}
+                        onChange={(e) => setTimezone(e.target.value)}
+                        required
+                      />
                     </div>
                     <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setOpen(false)}
+                      >
+                        {t("common.cancel")}
+                      </Button>
                       <Button type="submit" disabled={createMutation.isPending}>
-                        {createMutation.isPending ? "Creating…" : "Create branch"}
+                        {createMutation.isPending
+                          ? t("common.creating")
+                          : t("branches.createButton")}
                       </Button>
                     </DialogFooter>
                   </form>
@@ -294,10 +472,19 @@ function BranchesPage() {
 
         <Tabs defaultValue="branches" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="branches">Branches ({branches.length})</TabsTrigger>
+            <TabsTrigger value="branches">
+              {t("branches.tabBranches", {
+                count: formatLocaleNumber(branches.length, locale),
+              })}
+            </TabsTrigger>
             <TabsTrigger value="closures">
               <CalendarOff className="me-1.5 size-4" aria-hidden="true" />
-              Holidays &amp; Closures ({closuresQuery.data?.length ?? 0})
+              {t("branches.tabClosures", {
+                count: formatLocaleNumber(
+                  closuresQuery.data?.length ?? 0,
+                  locale,
+                ),
+              })}
             </TabsTrigger>
           </TabsList>
 
@@ -306,7 +493,7 @@ function BranchesPage() {
               columns={columns}
               data={branches}
               isLoading={query.isPending}
-              emptyMessage="No branches found."
+              emptyMessage={t("branches.empty")}
             />
           </TabsContent>
 
@@ -318,17 +505,23 @@ function BranchesPage() {
                     <Button
                       size="sm"
                       onClick={() => {
-                        if (!closureBranchId && branches[0]) setClosureBranchId(branches[0].id);
+                        if (!closureBranchId && branches[0]) {
+                          setClosureBranchId(branches[0].id);
+                        }
                       }}
                     >
                       <Plus className="size-4" aria-hidden="true" />
-                      Add holiday / closure
+                      {t("branches.closures.addButton")}
                     </Button>
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Add holiday or closure</DialogTitle>
-                      <DialogDescription>Scheduling automatically validates against branch closures and special operating hours.</DialogDescription>
+                      <DialogTitle>
+                        {t("branches.closures.dialogTitle")}
+                      </DialogTitle>
+                      <DialogDescription>
+                        {t("branches.closures.dialogDescription")}
+                      </DialogDescription>
                     </DialogHeader>
                     <form
                       className="space-y-3"
@@ -342,8 +535,12 @@ function BranchesPage() {
                             startDate: closureStart,
                             endDate: closureEnd || closureStart,
                             isFullDay: closureFullDay,
-                            specialOpenTime: !closureFullDay ? closureOpenTime : null,
-                            specialCloseTime: !closureFullDay ? closureCloseTime : null,
+                            specialOpenTime: !closureFullDay
+                              ? closureOpenTime
+                              : null,
+                            specialCloseTime: !closureFullDay
+                              ? closureCloseTime
+                              : null,
                             isRecurringYearly: closureRecurring,
                             status: "active",
                           },
@@ -351,64 +548,146 @@ function BranchesPage() {
                       }}
                     >
                       <div className="space-y-1">
-                        <Label>Branch</Label>
-                        <Select value={closureBranchId} onValueChange={setClosureBranchId}>
-                          <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                        <Label>{t("branches.closures.branchLabel")}</Label>
+                        <Select
+                          value={closureBranchId}
+                          onValueChange={setClosureBranchId}
+                        >
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={t("branches.closures.selectBranch")}
+                            />
+                          </SelectTrigger>
                           <SelectContent>
                             {branches.map((b) => (
-                              <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                              <SelectItem key={b.id} value={b.id}>
+                                {b.name}
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
                       <div className="space-y-1">
-                        <Label>Type</Label>
-                        <Select value={closureType} onValueChange={(v) => setClosureType(v as typeof closureType)}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                        <Label>{t("branches.closures.typeLabel")}</Label>
+                        <Select
+                          value={closureType}
+                          onValueChange={(v) =>
+                            setClosureType(v as typeof closureType)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="holiday">Holiday</SelectItem>
-                            <SelectItem value="closure">Closure</SelectItem>
-                            <SelectItem value="special_hours">Special Hours</SelectItem>
+                            <SelectItem value="holiday">
+                              {t("branches.closureType.holiday")}
+                            </SelectItem>
+                            <SelectItem value="closure">
+                              {t("branches.closureType.closure")}
+                            </SelectItem>
+                            <SelectItem value="special_hours">
+                              {t("branches.closureType.special_hours")}
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
                       <div className="space-y-1">
-                        <Label>Title</Label>
-                        <Input value={closureTitle} onChange={(e) => setClosureTitle(e.target.value)} placeholder="National Holiday" required />
+                        <Label>{t("branches.closures.titleLabel")}</Label>
+                        <Input
+                          value={closureTitle}
+                          onChange={(e) => setClosureTitle(e.target.value)}
+                          placeholder={t("branches.closures.titlePlaceholder")}
+                          required
+                        />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1">
-                          <Label>Start date</Label>
-                          <Input type="date" value={closureStart} onChange={(e) => setClosureStart(e.target.value)} required />
+                          <Label>{t("branches.closures.startDateLabel")}</Label>
+                          <Input
+                            type="date"
+                            dir="ltr"
+                            value={closureStart}
+                            onChange={(e) => setClosureStart(e.target.value)}
+                            required
+                          />
                         </div>
                         <div className="space-y-1">
-                          <Label>End date</Label>
-                          <Input type="date" value={closureEnd || closureStart} onChange={(e) => setClosureEnd(e.target.value)} required />
+                          <Label>{t("branches.closures.endDateLabel")}</Label>
+                          <Input
+                            type="date"
+                            dir="ltr"
+                            value={closureEnd || closureStart}
+                            onChange={(e) => setClosureEnd(e.target.value)}
+                            required
+                          />
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Checkbox id="cl-fullday" checked={closureFullDay} onCheckedChange={(c) => setClosureFullDay(Boolean(c))} />
-                        <Label htmlFor="cl-fullday">Full day closure</Label>
+                        <Checkbox
+                          id="cl-fullday"
+                          checked={closureFullDay}
+                          onCheckedChange={(c) => setClosureFullDay(Boolean(c))}
+                        />
+                        <Label htmlFor="cl-fullday">
+                          {t("branches.closures.fullDayLabel")}
+                        </Label>
                       </div>
                       {!closureFullDay && (
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1">
-                            <Label>Special open</Label>
-                            <Input type="time" value={closureOpenTime} onChange={(e) => setClosureOpenTime(e.target.value)} />
+                            <Label>
+                              {t("branches.closures.specialOpenLabel")}
+                            </Label>
+                            <Input
+                              type="time"
+                              dir="ltr"
+                              value={closureOpenTime}
+                              onChange={(e) =>
+                                setClosureOpenTime(e.target.value)
+                              }
+                            />
                           </div>
                           <div className="space-y-1">
-                            <Label>Special close</Label>
-                            <Input type="time" value={closureCloseTime} onChange={(e) => setClosureCloseTime(e.target.value)} />
+                            <Label>
+                              {t("branches.closures.specialCloseLabel")}
+                            </Label>
+                            <Input
+                              type="time"
+                              dir="ltr"
+                              value={closureCloseTime}
+                              onChange={(e) =>
+                                setClosureCloseTime(e.target.value)
+                              }
+                            />
                           </div>
                         </div>
                       )}
                       <div className="flex items-center gap-2">
-                        <Checkbox id="cl-yearly" checked={closureRecurring} onCheckedChange={(c) => setClosureRecurring(Boolean(c))} />
-                        <Label htmlFor="cl-yearly">Repeats yearly</Label>
+                        <Checkbox
+                          id="cl-yearly"
+                          checked={closureRecurring}
+                          onCheckedChange={(c) =>
+                            setClosureRecurring(Boolean(c))
+                          }
+                        />
+                        <Label htmlFor="cl-yearly">
+                          {t("branches.closures.recurringLabel")}
+                        </Label>
                       </div>
                       <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setClosureOpen(false)}>Cancel</Button>
-                        <Button type="submit" disabled={closureMutation.isPending}>Save</Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setClosureOpen(false)}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={closureMutation.isPending}
+                        >
+                          {t("branches.closures.saveButton")}
+                        </Button>
                       </DialogFooter>
                     </form>
                   </DialogContent>
@@ -418,44 +697,8 @@ function BranchesPage() {
             <DataTable
               data={closuresQuery.data ?? []}
               isLoading={closuresQuery.isPending}
-              emptyMessage="No holidays or closures configured."
-              columns={[
-                { accessorKey: "branchName", header: "Branch" },
-                { accessorKey: "title", header: "Title" },
-                {
-                  accessorKey: "closureType",
-                  header: "Type",
-                  cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.closureType.replace("_", " ")}</Badge>,
-                },
-                {
-                  id: "dates",
-                  header: "Dates",
-                  cell: ({ row }) => `${row.original.startDate}${row.original.endDate !== row.original.startDate ? ` → ${row.original.endDate}` : ""}`,
-                },
-                {
-                  id: "window",
-                  header: "Hours",
-                  cell: ({ row }) =>
-                    row.original.isFullDay
-                      ? "Full day"
-                      : `${row.original.specialOpenTime ?? ""}–${row.original.specialCloseTime ?? ""}`,
-                },
-                {
-                  id: "actions",
-                  header: "",
-                  cell: ({ row }) => (
-                    <PermissionGuard permission="branches.update">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => deleteClosureMutation.mutate({ data: { id: row.original.id } })}
-                      >
-                        <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-                      </Button>
-                    </PermissionGuard>
-                  ),
-                },
-              ]}
+              emptyMessage={t("branches.closures.empty")}
+              columns={closureColumns}
             />
           </TabsContent>
         </Tabs>
@@ -463,8 +706,10 @@ function BranchesPage() {
         <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Edit Branch &amp; Operating Hours</DialogTitle>
-              <DialogDescription>Configure timezone and weekly operating windows used by Class Scheduling validation.</DialogDescription>
+              <DialogTitle>{t("branches.edit.title")}</DialogTitle>
+              <DialogDescription>
+                {t("branches.edit.description")}
+              </DialogDescription>
             </DialogHeader>
             {editing && (
               <form
@@ -484,46 +729,80 @@ function BranchesPage() {
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <Label>Name</Label>
-                    <Input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+                    <Label>{t("branches.edit.nameLabel")}</Label>
+                    <Input
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      required
+                    />
                   </div>
                   <div className="space-y-1">
-                    <Label>City</Label>
-                    <Input value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+                    <Label>{t("branches.edit.cityLabel")}</Label>
+                    <Input
+                      value={editCity}
+                      onChange={(e) => setEditCity(e.target.value)}
+                    />
                   </div>
                   <div className="space-y-1">
-                    <Label>IANA Timezone</Label>
-                    <Input value={editTimezone} onChange={(e) => setEditTimezone(e.target.value)} placeholder="Africa/Cairo" required />
+                    <Label>{t("branches.edit.timezoneLabel")}</Label>
+                    <Input
+                      dir="ltr"
+                      value={editTimezone}
+                      onChange={(e) => setEditTimezone(e.target.value)}
+                      placeholder={t("branches.timezonePlaceholder")}
+                      required
+                    />
                   </div>
                 </div>
                 <div className="space-y-2 rounded-md border p-3">
-                  <div className="text-sm font-medium">Weekly Operating Hours</div>
-                  {DAY_LIST.map((d) => {
-                    const row = editHours[d.key]!;
+                  <div className="text-sm font-medium">
+                    {t("branches.edit.weeklyHoursTitle")}
+                  </div>
+                  {DAY_KEYS.map((dayKey) => {
+                    const dayLabel = t(`branches.day.${dayKey}`);
+                    const row = editHours[dayKey]!;
                     return (
-                      <div key={d.key} className="grid grid-cols-12 items-center gap-2 text-sm">
-                        <div className="col-span-3 font-medium">{d.label}</div>
+                      <div
+                        key={dayKey}
+                        className="grid grid-cols-12 items-center gap-2 text-sm"
+                      >
+                        <div className="col-span-3 font-medium">{dayLabel}</div>
                         <div className="col-span-3 flex items-center gap-2">
                           <Checkbox
+                            aria-label={t("branches.edit.closedAria", {
+                              day: dayLabel,
+                            })}
                             checked={row.closed}
                             onCheckedChange={(c) =>
                               setEditHours((prev) => ({
                                 ...prev,
-                                [d.key]: { ...prev[d.key]!, closed: Boolean(c) },
+                                [dayKey]: {
+                                  ...prev[dayKey]!,
+                                  closed: Boolean(c),
+                                },
                               }))
                             }
                           />
-                          <span className="text-xs text-muted-foreground">Closed</span>
+                          <span className="text-xs text-muted-foreground">
+                            {t("branches.edit.closed")}
+                          </span>
                         </div>
                         <div className="col-span-3">
                           <Input
                             type="time"
+                            dir="ltr"
+                            aria-label={t("branches.edit.openTimeAria", {
+                              day: dayLabel,
+                            })}
                             disabled={row.closed}
                             value={row.open}
                             onChange={(e) =>
                               setEditHours((prev) => ({
                                 ...prev,
-                                [d.key]: { ...prev[d.key]!, open: e.target.value },
+                                [dayKey]: {
+                                  ...prev[dayKey]!,
+                                  open: e.target.value,
+                                },
                               }))
                             }
                           />
@@ -531,12 +810,19 @@ function BranchesPage() {
                         <div className="col-span-3">
                           <Input
                             type="time"
+                            dir="ltr"
+                            aria-label={t("branches.edit.closeTimeAria", {
+                              day: dayLabel,
+                            })}
                             disabled={row.closed}
                             value={row.close}
                             onChange={(e) =>
                               setEditHours((prev) => ({
                                 ...prev,
-                                [d.key]: { ...prev[d.key]!, close: e.target.value },
+                                [dayKey]: {
+                                  ...prev[dayKey]!,
+                                  close: e.target.value,
+                                },
                               }))
                             }
                           />
@@ -546,8 +832,16 @@ function BranchesPage() {
                   })}
                 </div>
                 <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
-                  <Button type="submit" disabled={updateMutation.isPending}>Save changes</Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditing(null)}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button type="submit" disabled={updateMutation.isPending}>
+                    {t("common.save")}
+                  </Button>
                 </DialogFooter>
               </form>
             )}

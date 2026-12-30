@@ -4,8 +4,17 @@ import { APP_NAME } from "@/config/app";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
 import { getOrganizationDetailsFn } from "@/server/functions/organization";
 
 export const Route = createFileRoute("/_app/organization/")({
@@ -14,47 +23,128 @@ export const Route = createFileRoute("/_app/organization/")({
 });
 
 function OrganizationPage() {
+  useDocumentTitle("org.pageTitle");
+  const { locale, t } = useI18n();
   const query = useQuery({
     queryKey: ["organization", "details"],
     queryFn: () => getOrganizationDetailsFn({ data: {} }),
   });
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError) {
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  }
 
   const org = query.data;
   return (
     <div className="space-y-6">
       <PageHeader
         title={org.name}
-        description={org.legal_name ?? "Organization profile and operational settings."}
-        actions={<Badge className="capitalize">{org.status.replace("_", " ")}</Badge>}
+        description={org.legal_name ?? t("org.defaultDescription")}
+        actions={
+          <Badge>
+            {formatStatusLabel(org.status, locale, "org.status")}
+          </Badge>
+        }
       />
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Profile</CardTitle>
-            <CardDescription>Tenant identity and defaults.</CardDescription>
+            <CardTitle>{t("org.profile.title")}</CardTitle>
+            <CardDescription>{t("org.profile.description")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Slug</span><span className="font-mono">{org.slug}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{org.email ?? "—"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span>{org.phone ?? "—"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Timezone</span><span>{org.timezone}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Currency</span><span>{org.currency_code}</span></div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">{t("org.profile.slug")}</span>
+              <span className="font-mono" dir="ltr">
+                {org.slug}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">{t("org.profile.email")}</span>
+              <span dir="ltr">{org.email ?? "—"}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">{t("org.profile.phone")}</span>
+              <span dir="ltr">{org.phone ?? "—"}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.profile.timezone")}
+              </span>
+              <span dir="ltr">{org.timezone}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.profile.currency")}
+              </span>
+              <span dir="ltr">{org.currency_code}</span>
+            </div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Security Policies</CardTitle>
-            <CardDescription>Authentication, MFA, and retention rules.</CardDescription>
+            <CardTitle>{t("org.security.title")}</CardTitle>
+            <CardDescription>{t("org.security.description")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Self-registration</span><span>{org.organization_settings?.allow_employee_self_registration ? "Enabled" : "Disabled"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">MFA (Privileged)</span><span>{org.organization_settings?.require_mfa_for_privileged ? "Required" : "Optional"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Password min length</span><span>{org.organization_settings?.password_min_length ?? 10}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Invite TTL</span><span>{org.organization_settings?.invitation_ttl_hours ?? 168}h</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Audit retention</span><span>{org.organization_settings?.audit_retention_days ?? 2555} days</span></div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.security.selfRegistration")}
+              </span>
+              <span>
+                {org.organization_settings?.allow_employee_self_registration
+                  ? t("common.enabled")
+                  : t("common.disabled")}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.security.mfaPrivileged")}
+              </span>
+              <span>
+                {org.organization_settings?.require_mfa_for_privileged
+                  ? t("org.security.required")
+                  : t("org.security.optional")}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.security.passwordMinLength")}
+              </span>
+              <span>
+                {formatLocaleNumber(
+                  org.organization_settings?.password_min_length ?? 10,
+                  locale,
+                )}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.security.inviteTtl")}
+              </span>
+              <span>
+                {t("org.security.inviteTtlValue", {
+                  hours: formatLocaleNumber(
+                    org.organization_settings?.invitation_ttl_hours ?? 168,
+                    locale,
+                  ),
+                })}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">
+                {t("org.security.auditRetention")}
+              </span>
+              <span>
+                {t("org.security.auditRetentionValue", {
+                  days: formatLocaleNumber(
+                    org.organization_settings?.audit_retention_days ?? 2555,
+                    locale,
+                  ),
+                })}
+              </span>
+            </div>
           </CardContent>
         </Card>
       </div>

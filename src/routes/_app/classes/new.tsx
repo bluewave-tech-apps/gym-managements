@@ -11,7 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { classKeys, programKeys } from "@/lib/query-keys";
 import { createClassFn, listClassCatalogsFn } from "@/server/functions/classes";
 import { listTrainingProgramsFn } from "@/server/functions/training-programs";
@@ -22,6 +24,8 @@ export const Route = createFileRoute("/_app/classes/new")({
 });
 
 function NewClassPage() {
+  useDocumentTitle("classes.new.pageTitle");
+  const { locale, t } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const catalogsQ = useQuery({ queryKey: classKeys.catalogs(), queryFn: () => listClassCatalogsFn({ data: {} }) });
@@ -40,17 +44,17 @@ function NewClassPage() {
   const createM = useMutation({
     mutationFn: createClassFn,
     onSuccess: async (res) => {
-      toast.success("Class created");
+      toast.success(t("classes.toast.created"));
       await qc.invalidateQueries({ queryKey: classKeys.all() });
       await navigate({ to: "/classes/$classId", params: { classId: res.id } });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   return (
     <ProtectedRoute permission="classes.create" screenCode="SCR-CLS-02">
       <div className="mx-auto max-w-2xl space-y-6">
-        <PageHeader title="New Class Definition" description="Configure defaults used when creating schedules and sessions." />
+        <PageHeader title={t("classes.new.title")} description={t("classes.new.subtitle")} />
         <Card>
           <CardContent className="pt-6">
             <form
@@ -75,64 +79,68 @@ function NewClassPage() {
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label>Training Program</Label>
+                  <Label>{t("classes.form.trainingProgram")}</Label>
                   <Select value={programId} onValueChange={setProgramId}>
-                    <SelectTrigger><SelectValue placeholder="Program" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("classes.form.programPlaceholder")} /></SelectTrigger>
                     <SelectContent>
                       {(programsQ.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Category</Label>
+                  <Label>{t("classes.form.category")}</Label>
                   <Select value={categoryId} onValueChange={setCategoryId}>
-                    <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("classes.form.categoryPlaceholder")} /></SelectTrigger>
                     <SelectContent>
                       {(catalogsQ.data?.categories ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Class Type</Label>
+                  <Label>{t("classes.form.classType")}</Label>
                   <Select value={classTypeId} onValueChange={setClassTypeId}>
-                    <SelectTrigger><SelectValue placeholder="Type" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t("classes.form.typePlaceholder")} /></SelectTrigger>
                     <SelectContent>
-                      {(catalogsQ.data?.types ?? []).map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                      {(catalogsQ.data?.types ?? []).map((ct) => <SelectItem key={ct.id} value={ct.id}>{ct.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Code</Label>
-                  <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="YOGA-101" required />
+                  <Label>{t("classes.form.code")}</Label>
+                  <Input dir="ltr" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t("classes.form.codePlaceholder")} required />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Name</Label>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vinyasa Yoga" required />
+                  <Label>{t("classes.form.name")}</Label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("classes.form.namePlaceholder")} required />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Duration (min)</Label>
-                  <Input type="number" min={5} max={480} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} required />
+                  <Label>{t("classes.form.duration")}</Label>
+                  <Input dir="ltr" type="number" min={5} max={480} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} required />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Min Capacity</Label>
-                  <Input type="number" min={1} max={1000} value={minCapacity} onChange={(e) => setMinCapacity(Number(e.target.value))} required />
+                  <Label>{t("classes.form.minCapacity")}</Label>
+                  <Input dir="ltr" type="number" min={1} max={1000} value={minCapacity} onChange={(e) => setMinCapacity(Number(e.target.value))} required />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Max Capacity</Label>
-                  <Input type="number" min={1} max={1000} value={maxCapacity} onChange={(e) => setMaxCapacity(Number(e.target.value))} required />
+                  <Label>{t("classes.form.maxCapacity")}</Label>
+                  <Input dir="ltr" type="number" min={1} max={1000} value={maxCapacity} onChange={(e) => setMaxCapacity(Number(e.target.value))} required />
                 </div>
               </div>
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={requiresFacility} onCheckedChange={(c) => setRequiresFacility(Boolean(c))} />
-                <span>Requires facility / room assignment when scheduling</span>
+                <span>{t("classes.form.requiresFacility")}</span>
               </label>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => void navigate({ to: "/classes" })}>Cancel</Button>
-                <Button type="submit" disabled={createM.isPending || !programId || !categoryId || !classTypeId}>Create class</Button>
+                <Button type="button" variant="outline" onClick={() => void navigate({ to: "/classes" })}>
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" disabled={createM.isPending || !programId || !categoryId || !classTypeId}>
+                  {createM.isPending ? t("common.creating") : t("classes.new.submit")}
+                </Button>
               </div>
             </form>
           </CardContent>

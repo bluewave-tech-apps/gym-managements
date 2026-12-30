@@ -16,7 +16,9 @@ import {
   type MergeCandidateItem,
 } from "@/features/members/components/member-merge-dialog";
 import { potentialDuplicatesQueryOptions } from "@/features/members/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber } from "@/lib/i18n-utils";
 
 export const Route = createFileRoute("/_app/members/duplicates")({
   head: () => ({ meta: [{ title: `Duplicate Resolution · ${APP_NAME}` }] }),
@@ -24,7 +26,8 @@ export const Route = createFileRoute("/_app/members/duplicates")({
 });
 
 function MemberDuplicatesPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("members.duplicates");
   const q = useQuery(potentialDuplicatesQueryOptions);
   const [activeGroup, setActiveGroup] = React.useState<MergeCandidateItem[] | null>(null);
 
@@ -32,13 +35,13 @@ function MemberDuplicatesPage() {
     <ProtectedRoute permission="members.merge" screenCode="SCR-MEM-06">
       <div className="space-y-6">
         <PageHeader
-          title={t("members.duplicates", "Duplicate Detection & Merge")}
-          description="Review potential duplicate member groups and merge transactionally without losing subscriptions, payments, or attendance."
+          title={t("members.duplicates")}
+          description={t("members.duplicates.description")}
           actions={
             <Button variant="outline" size="sm" asChild>
               <Link to="/members">
                 <ArrowLeft className="size-4 rtl:rotate-180" />
-                {t("common.back", "Back")}
+                {t("common.back")}
               </Link>
             </Button>
           }
@@ -51,8 +54,8 @@ function MemberDuplicatesPage() {
         ) : (q.data?.groups ?? []).length === 0 ? (
           <EmptyState
             icon={GitMerge}
-            title="No duplicate groups detected"
-            description="No active members share the same national ID, normalized phone, or email."
+            title={t("members.duplicates.emptyTitle")}
+            description={t("members.duplicates.emptyDescription")}
           />
         ) : (
           <div className="space-y-4">
@@ -60,25 +63,40 @@ function MemberDuplicatesPage() {
               <Card key={`${group.reason}-${group.key}`}>
                 <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
                   <div className="space-y-1">
-                    <CardTitle className="text-base">
-                      Matched on <Badge variant="secondary">{group.reason}</Badge>
+                    <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                      <span>{t("members.duplicates.matchedOn")}</span>
+                      <Badge variant="secondary">
+                        {t(`members.duplicates.reason.${group.reason}`, group.reason)}
+                      </Badge>
                     </CardTitle>
-                    <p className="font-mono text-xs text-muted-foreground">{group.key}</p>
+                    <p className="font-mono text-xs text-muted-foreground" dir="ltr">
+                      {group.key}
+                    </p>
                   </div>
                   <Button size="sm" onClick={() => setActiveGroup(group.members)}>
                     <GitMerge className="size-4" />
-                    Review & Merge
+                    {t("members.duplicates.reviewMerge")}
                   </Button>
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {group.members.map((m) => (
                     <div key={m.id} className="rounded-md border p-3 text-sm">
-                      <Link to="/members/$memberId" params={{ memberId: m.id }} className="font-medium hover:underline">
+                      <Link
+                        to="/members/$memberId"
+                        params={{ memberId: m.id }}
+                        className="font-medium hover:underline"
+                      >
                         {m.fullName}
                       </Link>
-                      <p className="font-mono text-xs text-muted-foreground">{m.memberNumber}</p>
+                      <p className="font-mono text-xs text-muted-foreground" dir="ltr">
+                        {m.memberNumber}
+                      </p>
                       <p className="mt-1 text-xs">
-                        Subs: {m.subscriptionsCount} · Payments: {m.paymentsCount} · Attendance: {m.attendanceCount}
+                        {t("members.duplicates.counts", {
+                          subs: formatLocaleNumber(m.subscriptionsCount, locale),
+                          payments: formatLocaleNumber(m.paymentsCount, locale),
+                          attendance: formatLocaleNumber(m.attendanceCount, locale),
+                        })}
                       </p>
                     </div>
                   ))}
@@ -91,7 +109,9 @@ function MemberDuplicatesPage() {
         {activeGroup ? (
           <MemberMergeDialog
             open={Boolean(activeGroup)}
-            onOpenChange={(open) => { if (!open) setActiveGroup(null); }}
+            onOpenChange={(open) => {
+              if (!open) setActiveGroup(null);
+            }}
             candidates={activeGroup}
           />
         ) : null}

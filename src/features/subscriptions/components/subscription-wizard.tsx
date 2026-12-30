@@ -18,21 +18,30 @@ import { membersListQueryOptions } from "@/features/members/queries";
 import { plansListQueryOptions } from "@/features/membership-plans/queries";
 import { paymentMethodsQueryOptions } from "@/features/payments/queries";
 import { useAuthorization } from "@/hooks/use-permission";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import {
+  formatLocaleCurrency,
+  formatLocaleDate,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { recordPaymentFn } from "@/server/functions/payments";
 import { createSubscriptionFn, previewSubscriptionFn } from "@/server/functions/subscriptions";
 
-const STEPS = [
-  "Select Member",
-  "Select Plan",
-  "Duration & Dates",
-  "Benefits & Pricing",
-  "Summary",
-  "Confirm & Pay",
+const STEP_KEYS = [
+  "subscriptions.wizard.step.member",
+  "subscriptions.wizard.step.plan",
+  "subscriptions.wizard.step.dates",
+  "subscriptions.wizard.step.benefits",
+  "subscriptions.wizard.step.summary",
+  "subscriptions.wizard.step.pay",
 ] as const;
 
 export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: string }) {
+  const { t, locale, dir } = useI18n();
+  const arrow = dir === "rtl" ? "←" : "→";
   const auth = useAuthorization();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -70,7 +79,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
 
   const previewMutation = useMutation({
     mutationFn: previewSubscriptionFn,
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const createSubMutation = useMutation({
@@ -78,9 +87,9 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
     onSuccess: async (res) => {
       setCreatedSub(res);
       await queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.all() });
-      toast.success(`Subscription ${res.subscriptionNumber} created`);
+      toast.success(t("subscriptions.toast.created", { number: res.subscriptionNumber }));
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const payMutation = useMutation({
@@ -92,8 +101,10 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
       ]);
       toast.success(
         res.status === "completed"
-          ? `Payment completed — subscription is now ${res.subscriptionStatus}`
-          : `Payment ${res.paymentNumber} recorded (pending verification)`,
+          ? t("subscriptions.toast.paymentCompleted", {
+              status: formatStatusLabel(res.subscriptionStatus, locale, "subscriptions.status"),
+            })
+          : t("subscriptions.toast.paymentRecordedPending", { number: res.paymentNumber }),
       );
       if (createdSub) {
         await navigate({
@@ -102,7 +113,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
         });
       }
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const canProceed = () => {
@@ -129,7 +140,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
       );
       return;
     }
-    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+    setStep((s) => Math.min(STEP_KEYS.length - 1, s + 1));
   };
 
   const selectedMethod = methodsQuery.data?.find((m) => m.id === effectivePaymentMethodId);
@@ -139,9 +150,9 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
     <div className="space-y-6">
       {/* Stepper */}
       <ol className="flex flex-wrap gap-2">
-        {STEPS.map((label, idx) => (
+        {STEP_KEYS.map((key, idx) => (
           <li
-            key={label}
+            key={key}
             className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
               idx === step
                 ? "border-primary bg-primary text-primary-foreground"
@@ -151,28 +162,26 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
             }`}
           >
             {idx < step ? <Check className="size-3.5" aria-hidden="true" /> : <span>{idx + 1}.</span>}
-            {label}
+            {t(key)}
           </li>
         ))}
       </ol>
 
       <Card>
         <CardHeader>
-          <CardTitle>{STEPS[step]}</CardTitle>
-          <CardDescription>
-            Idempotent wizard — navigating steps never creates duplicate subscriptions.
-          </CardDescription>
+          <CardTitle>{t(STEP_KEYS[step] ?? STEP_KEYS[0])}</CardTitle>
+          <CardDescription>{t("subscriptions.wizard.description")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {step === 0 ? (
             <div className="space-y-2 max-w-md">
-              <Label>Member *</Label>
+              <Label>{t("subscriptions.wizard.memberRequired")}</Label>
               <Select value={memberId} onValueChange={setMemberId}>
-                <SelectTrigger><SelectValue placeholder="Select member" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={t("subscriptions.wizard.selectMember")} /></SelectTrigger>
                 <SelectContent>
                   {(membersQuery.data?.items ?? []).map((m) => (
                     <SelectItem key={m.id} value={m.id}>
-                      {m.fullName} ({m.memberNumber}) — {m.status}
+                      {m.fullName} ({m.memberNumber}) — {formatStatusLabel(m.status, locale, "subscriptions.status")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -183,9 +192,9 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
           {step === 1 ? (
             <div className="grid gap-4 sm:grid-cols-2 max-w-xl">
               <div className="space-y-1.5">
-                <Label>Sales Branch *</Label>
+                <Label>{t("subscriptions.wizard.salesBranchRequired")}</Label>
                 <Select value={effectiveBranchId} onValueChange={setBranchId}>
-                  <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("subscriptions.wizard.selectBranch")} /></SelectTrigger>
                   <SelectContent>
                     {auth.accessibleBranches.map((b) => (
                       <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
@@ -194,9 +203,9 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Membership Plan *</Label>
+                <Label>{t("subscriptions.wizard.planRequired")}</Label>
                 <Select value={planId} onValueChange={setPlanId}>
-                  <SelectTrigger><SelectValue placeholder="Select plan" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("subscriptions.wizard.selectPlan")} /></SelectTrigger>
                   <SelectContent>
                     {(plansQuery.data?.items ?? []).map((p) => (
                       <SelectItem key={p.id} value={p.id}>
@@ -212,7 +221,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
           {step === 2 ? (
             <div className="grid gap-4 sm:grid-cols-2 max-w-xl">
               <div className="space-y-1.5">
-                <Label htmlFor="wiz-start">Start Date *</Label>
+                <Label htmlFor="wiz-start">{t("subscriptions.wizard.startDateRequired")}</Label>
                 <Input
                   id="wiz-start"
                   type="date"
@@ -222,10 +231,11 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
               </div>
               {auth.hasPermission("subscriptions.discount") ? (
                 <div className="space-y-1.5">
-                  <Label htmlFor="wiz-disc">Manual Discount</Label>
+                  <Label htmlFor="wiz-disc">{t("subscriptions.wizard.manualDiscount")}</Label>
                   <Input
                     id="wiz-disc"
                     type="number"
+                    dir="ltr"
                     min={0}
                     step="0.01"
                     value={discountAmount}
@@ -239,26 +249,59 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
           {step === 3 && preview ? (
             <div className="space-y-4 text-sm">
               <div className="grid gap-3 sm:grid-cols-2 rounded-md border p-4">
-                <div><span className="text-muted-foreground">Period:</span> {preview.startDate} → {preview.endDate}</div>
-                <div><span className="text-muted-foreground">Duration:</span> {preview.durationValue} {preview.durationUnit}</div>
-                <div><span className="text-muted-foreground">Base Price:</span> {preview.originalPrice} {preview.currencyCode}</div>
-                <div><span className="text-muted-foreground">Discount:</span> -{preview.discountAmount} {preview.currencyCode}</div>
-                <div><span className="text-muted-foreground">Tax:</span> +{preview.taxAmount} {preview.currencyCode}</div>
+                <div>
+                  <span className="text-muted-foreground">{t("subscriptions.wizard.period")}</span>{" "}
+                  {formatLocaleDate(preview.startDate, locale)} {arrow}{" "}
+                  {formatLocaleDate(preview.endDate, locale)}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">{t("subscriptions.wizard.duration")}</span>{" "}
+                  {formatLocaleNumber(preview.durationValue, locale)}{" "}
+                  {formatStatusLabel(preview.durationUnit, locale, "subscriptions.duration")}
+                </div>
+                <div>
+                  <span className="text-muted-foreground">{t("subscriptions.wizard.basePrice")}</span>{" "}
+                  <span dir="ltr" className="font-mono">
+                    {formatLocaleCurrency(preview.originalPrice, preview.currencyCode, locale)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">{t("subscriptions.wizard.discount")}</span>{" "}
+                  <span dir="ltr" className="font-mono">
+                    -{formatLocaleCurrency(preview.discountAmount, preview.currencyCode, locale)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">{t("subscriptions.wizard.tax")}</span>{" "}
+                  <span dir="ltr" className="font-mono">
+                    +{formatLocaleCurrency(preview.taxAmount, preview.currencyCode, locale)}
+                  </span>
+                </div>
                 <div className="font-semibold text-base">
-                  Total Due: {preview.finalPrice} {preview.currencyCode}
+                  {t("subscriptions.wizard.totalDue")}{" "}
+                  <span dir="ltr" className="font-mono">
+                    {formatLocaleCurrency(preview.finalPrice, preview.currencyCode, locale)}
+                  </span>
                 </div>
               </div>
               {preview.requiresDiscountApproval ? (
                 <p className="text-xs text-amber-600 font-medium">
-                  Discount exceeds auto-approval threshold and will open a maker-checker approval request.
+                  {t("subscriptions.wizard.discountApprovalHint")}
                 </p>
               ) : null}
               <div className="space-y-1.5">
-                <p className="font-medium">Snapshotted Benefits ({preview.benefits.length})</p>
+                <p className="font-medium">
+                  {t("subscriptions.wizard.snapshottedBenefits", {
+                    count: formatLocaleNumber(preview.benefits.length, locale),
+                  })}
+                </p>
                 <ul className="grid gap-1.5 sm:grid-cols-2">
                   {preview.benefits.map((b) => (
                     <li key={b.benefitCode} className="rounded border px-3 py-1.5 text-xs">
-                      {b.benefitName}: {b.isEnabled ? String((b.configValue as { value?: unknown }).value ?? "Included") : "Disabled"}
+                      {b.benefitName}:{" "}
+                      {b.isEnabled
+                        ? String((b.configValue as { value?: unknown }).value ?? t("subscriptions.entitlements.included"))
+                        : t("common.disabled")}
                     </li>
                   ))}
                 </ul>
@@ -268,12 +311,19 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
 
           {step === 4 && preview ? (
             <div className="space-y-2 text-sm rounded-md border p-4 max-w-lg">
-              <div><span className="text-muted-foreground">Member:</span> <span className="font-medium">{preview.memberName}</span></div>
-              <div><span className="text-muted-foreground">Plan:</span> <span className="font-medium">{preview.planName}</span></div>
-              <div><span className="text-muted-foreground">Sales Branch:</span> {preview.branchName}</div>
-              <div><span className="text-muted-foreground">Dates:</span> {preview.startDate} → {preview.endDate}</div>
+              <div><span className="text-muted-foreground">{t("subscriptions.col.member")}:</span> <span className="font-medium">{preview.memberName}</span></div>
+              <div><span className="text-muted-foreground">{t("subscriptions.col.plan")}:</span> <span className="font-medium">{preview.planName}</span></div>
+              <div><span className="text-muted-foreground">{t("subscriptions.col.branch")}:</span> {preview.branchName}</div>
+              <div>
+                <span className="text-muted-foreground">{t("subscriptions.col.dates")}:</span>{" "}
+                {formatLocaleDate(preview.startDate, locale)} {arrow}{" "}
+                {formatLocaleDate(preview.endDate, locale)}
+              </div>
               <div className="pt-2 border-t font-semibold text-base">
-                Full Payment Required: {preview.finalPrice} {preview.currencyCode}
+                {t("subscriptions.wizard.fullPaymentRequired")}{" "}
+                <span dir="ltr" className="font-mono">
+                  {formatLocaleCurrency(preview.finalPrice, preview.currencyCode, locale)}
+                </span>
               </div>
             </div>
           ) : null}
@@ -283,7 +333,9 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
               {!createdSub ? (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    Confirm to create the subscription in <strong>pending_payment</strong> status with immutable plan & benefit snapshots.
+                    {t("subscriptions.wizard.confirmPendingBefore")}{" "}
+                    <strong>{t("subscriptions.status.pending_payment")}</strong>{" "}
+                    {t("subscriptions.wizard.confirmPendingAfter")}
                   </p>
                   <Button
                     disabled={createSubMutation.isPending}
@@ -300,26 +352,28 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                       })
                     }
                   >
-                    {createSubMutation.isPending ? "Creating…" : "Create Subscription"}
+                    {createSubMutation.isPending ? t("common.creating") : t("subscriptions.new")}
                   </Button>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">
-                    Created <strong>{createdSub.subscriptionNumber}</strong> — Amount due:{" "}
-                    <strong className="font-mono">{createdSub.finalPrice} {createdSub.currencyCode}</strong>
+                    {t("subscriptions.wizard.createdBanner", { number: createdSub.subscriptionNumber })}{" "}
+                    <strong dir="ltr" className="font-mono">
+                      {formatLocaleCurrency(createdSub.finalPrice, createdSub.currencyCode, locale)}
+                    </strong>
                   </div>
 
                   {auth.hasPermission("payments.create") && methodsQuery.data ? (
                     <div className="grid gap-3 sm:grid-cols-2 max-w-xl">
                       <div className="space-y-1.5">
-                        <Label>Payment Method</Label>
+                        <Label>{t("subscriptions.dialog.paymentMethod")}</Label>
                         <Select value={effectivePaymentMethodId} onValueChange={setPaymentMethodId}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {methodsQuery.data.map((m) => (
                               <SelectItem key={m.id} value={m.id}>
-                                {m.name} {m.requiresVerification ? "(Requires verification)" : ""}
+                                {m.name} {m.requiresVerification ? t("subscriptions.dialog.requiresVerification") : ""}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -327,13 +381,16 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="wiz-txref">
-                          Transaction Reference {selectedMethod?.requiresReference ? "*" : "(optional)"}
+                          {selectedMethod?.requiresReference
+                            ? t("subscriptions.dialog.txRefRequired")
+                            : t("subscriptions.dialog.txRefOptional")}
                         </Label>
                         <Input
                           id="wiz-txref"
+                          dir="ltr"
                           value={txRef}
                           onChange={(e) => setTxRef(e.target.value)}
-                          placeholder="Receipt / InstaPay ref"
+                          placeholder={t("subscriptions.wizard.txRefPlaceholder")}
                         />
                       </div>
                       <div className="sm:col-span-2 flex flex-wrap gap-2">
@@ -354,10 +411,10 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                           }
                         >
                           {payMutation.isPending
-                            ? "Processing…"
+                            ? t("subscriptions.wizard.processing")
                             : selectedMethod?.requiresVerification
-                              ? "Submit Pending Payment for Verification"
-                              : "Record Full Payment & Activate"}
+                              ? t("subscriptions.wizard.submitPendingPayment")
+                              : t("subscriptions.wizard.recordAndActivate")}
                         </Button>
                         <Button
                           variant="outline"
@@ -368,7 +425,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                             })
                           }
                         >
-                          Pay Later
+                          {t("subscriptions.wizard.payLater")}
                         </Button>
                       </div>
                     </div>
@@ -381,7 +438,7 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                         })
                       }
                     >
-                      View Subscription
+                      {t("subscriptions.wizard.viewSubscription")}
                     </Button>
                   )}
                 </div>
@@ -399,16 +456,16 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
             disabled={step === 0}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            Previous
+            <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+            {t("common.previous")}
           </Button>
           <Button
             type="button"
             disabled={!canProceed() || previewMutation.isPending}
             onClick={handleNext}
           >
-            {previewMutation.isPending ? "Calculating…" : "Next"}
-            <ChevronRight className="size-4" aria-hidden="true" />
+            {previewMutation.isPending ? t("subscriptions.wizard.calculating") : t("common.next")}
+            <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
         </div>
       ) : null}

@@ -8,8 +8,10 @@ import { submitRegistrationRequestSchema } from "@/features/auth/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { submitRegistrationRequestFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/register-request/")({
@@ -20,7 +22,8 @@ export const Route = createFileRoute("/register-request/")({
 });
 
 function RegisterRequestPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("auth.registerReq.pageTitle");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [organizationSlug, setOrganizationSlug] = React.useState("");
@@ -35,7 +38,7 @@ function RegisterRequestPage() {
       await queryClient.invalidateQueries({ queryKey: ["my-registration-requests"] });
       await navigate({ to: "/register-request/status" });
     },
-    onError: (err) => setErrorMsg(getErrorMessage(err)),
+    onError: (err) => setErrorMsg(getLocalizedErrorMessage(err, locale)),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -48,7 +51,9 @@ function RegisterRequestPage() {
       notes: notes || undefined,
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? "Please review your request fields.");
+      setErrorMsg(
+        translateValidationError(parsed.error, locale) || t("auth.registerReq.reviewFields"),
+      );
       return;
     }
     mutation.mutate({ data: parsed.data });
@@ -71,10 +76,7 @@ function RegisterRequestPage() {
     >
       <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>
-          Submitting a request does not grant access or roles until an authorized manager reviews
-          and approves it.
-        </span>
+        <span>{t("auth.registerReq.infoNotice")}</span>
       </div>
 
       {errorMsg ? (
@@ -89,9 +91,10 @@ function RegisterRequestPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="req-org-slug">Organization slug</Label>
+          <Label htmlFor="req-org-slug">{t("auth.registerReq.orgSlug")}</Label>
           <Input
             id="req-org-slug"
+            dir="ltr"
             placeholder="peak-fitness"
             value={organizationSlug}
             onChange={(e) => setOrganizationSlug(e.target.value)}
@@ -99,29 +102,30 @@ function RegisterRequestPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="req-job-title">Job title</Label>
+          <Label htmlFor="req-job-title">{t("auth.registerReq.jobTitle")}</Label>
           <Input
             id="req-job-title"
-            placeholder="Front Desk Receptionist"
+            placeholder={t("auth.registerReq.jobTitlePlaceholder")}
             value={requestedJobTitle}
             onChange={(e) => setRequestedJobTitle(e.target.value)}
             required
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="req-branch-code">Branch code (optional)</Label>
+          <Label htmlFor="req-branch-code">{t("auth.registerReq.branchCode")}</Label>
           <Input
             id="req-branch-code"
-            placeholder="MAIN"
+            dir="ltr"
+            placeholder={t("auth.registerReq.branchCodePlaceholder")}
             value={requestedBranchCode}
             onChange={(e) => setRequestedBranchCode(e.target.value)}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="req-notes">Notes (optional)</Label>
+          <Label htmlFor="req-notes">{t("auth.registerReq.notes")}</Label>
           <Input
             id="req-notes"
-            placeholder="Brief note for the hiring manager"
+            placeholder={t("auth.registerReq.notesPlaceholder")}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />

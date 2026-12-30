@@ -11,8 +11,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { acceptInvitationFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/invitations/accept")({
@@ -26,7 +28,8 @@ export const Route = createFileRoute("/invitations/accept")({
 });
 
 function AcceptInvitationPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("auth.invite.pageTitle");
   const { token: urlToken } = Route.useSearch();
   const [token] = React.useState(urlToken);
   const navigate = useNavigate();
@@ -50,7 +53,7 @@ function AcceptInvitationPage() {
       await queryClient.invalidateQueries({ queryKey: ["session"] });
       await navigate({ to: res.redirectTo as "/" });
     },
-    onError: (err) => setErrorMsg(getErrorMessage(err)),
+    onError: (err) => setErrorMsg(getLocalizedErrorMessage(err, locale)),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -61,7 +64,9 @@ function AcceptInvitationPage() {
       ...(preview.data?.requiresAccountCreation ? { fullName, password } : {}),
     });
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? "Please complete all required fields.");
+      setErrorMsg(
+        translateValidationError(parsed.error, locale) || t("auth.invite.completeFields"),
+      );
       return;
     }
     accept.mutate({ data: parsed.data });
@@ -102,10 +107,10 @@ function AcceptInvitationPage() {
             className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{getErrorMessage(preview.error)}</span>
+            <span>{getLocalizedErrorMessage(preview.error, locale)}</span>
           </div>
           <Button asChild variant="outline" className="w-full">
-            <Link to="/login">Back to sign in</Link>
+            <Link to="/login">{t("auth.forgot.backToLogin")}</Link>
           </Button>
         </div>
       ) : (
@@ -114,10 +119,12 @@ function AcceptInvitationPage() {
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium">{preview.data.organizationName}</span>
               <Badge variant="secondary" className="capitalize">
-                {preview.data.invitationType}
+                {formatStatusLabel(preview.data.invitationType, locale)}
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">{preview.data.email}</p>
+            <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
+              {preview.data.email}
+            </p>
           </div>
 
           {errorMsg ? (
@@ -157,7 +164,7 @@ function AcceptInvitationPage() {
           ) : (
             <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>You are signed in. Confirm below to link this invitation to your account.</span>
+              <span>{t("auth.invite.signedInConfirm")}</span>
             </div>
           )}
 

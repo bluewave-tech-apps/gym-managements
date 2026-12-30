@@ -19,11 +19,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { downloadCsvFile } from "@/features/finance/components/csv-download";
-import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { paymentMethodsQueryOptions, paymentsListQueryOptions } from "@/features/payments/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleCurrency,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { exportPaymentsCsvFn, type PaymentSummaryRow } from "@/server/functions/payments";
 
 export const Route = createFileRoute("/_app/payments/")({
@@ -31,77 +36,10 @@ export const Route = createFileRoute("/_app/payments/")({
   component: PaymentsPage,
 });
 
-const columns: ColumnDef<PaymentSummaryRow>[] = [
-  {
-    accessorKey: "paymentNumber",
-    header: "Payment #",
-    cell: ({ row }) => (
-      <Link
-        to="/payments/$paymentId"
-        params={{ paymentId: row.original.id }}
-        className="font-mono text-xs font-medium text-primary hover:underline"
-      >
-        {row.original.paymentNumber}
-      </Link>
-    ),
-  },
-  {
-    accessorKey: "paymentDate",
-    header: "Date",
-    cell: ({ row }) => new Date(row.original.paymentDate).toLocaleString(),
-  },
-  {
-    id: "member",
-    header: "Member",
-    cell: ({ row }) => (
-      <div>
-        <div className="font-medium text-sm">{row.original.memberName}</div>
-        <div className="font-mono text-xs text-muted-foreground">{row.original.memberNumber}</div>
-      </div>
-    ),
-  },
-  { accessorKey: "branchName", header: "Branch" },
-  { accessorKey: "subscriptionNumber", header: "Subscription" },
-  { accessorKey: "methodName", header: "Method" },
-  {
-    id: "amount",
-    header: "Amount",
-    cell: ({ row }) => <MoneyDisplay amount={row.original.amount} currencyCode={row.original.currencyCode} className="text-xs" />,
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => <FinanceStatusBadge status={row.original.status} />,
-  },
-  { accessorKey: "receivedByName", header: "Recorded By" },
-  {
-    id: "verifiedBy",
-    header: "Confirmed By",
-    cell: ({ row }) => row.original.verifiedByName ?? "—",
-  },
-  {
-    id: "docs",
-    header: "Documents",
-    cell: ({ row }) => (
-      <div className="flex gap-2 text-xs">
-        {row.original.invoiceId ? (
-          <Link to="/invoices/$invoiceId" params={{ invoiceId: row.original.invoiceId }} className="text-primary hover:underline">
-            Invoice
-          </Link>
-        ) : null}
-        {row.original.receiptId ? (
-          <Link to="/receipts/$receiptId" params={{ receiptId: row.original.receiptId }} className="text-emerald-700 dark:text-emerald-400 hover:underline">
-            Receipt
-          </Link>
-        ) : null}
-        {!row.original.invoiceId && !row.original.receiptId ? <span className="text-muted-foreground">—</span> : null}
-      </div>
-    ),
-  },
-];
-
 function PaymentsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("payments.title");
+
   const [status, setStatus] = React.useState<string>("all");
   const [methodId, setMethodId] = React.useState<string>("all");
   const [search, setSearch] = React.useState("");
@@ -122,6 +60,107 @@ function PaymentsPage() {
     }),
   );
 
+  const columns = React.useMemo<ColumnDef<PaymentSummaryRow>[]>(
+    () => [
+      {
+        accessorKey: "paymentNumber",
+        header: t("payments.col.paymentNumber"),
+        cell: ({ row }) => (
+          <Link
+            to="/payments/$paymentId"
+            params={{ paymentId: row.original.id }}
+            className="font-mono text-xs font-medium text-primary hover:underline"
+            dir="ltr"
+          >
+            {row.original.paymentNumber}
+          </Link>
+        ),
+      },
+      {
+        accessorKey: "paymentDate",
+        header: t("payments.col.date"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {formatLocaleDateTime(row.original.paymentDate, locale)}
+          </span>
+        ),
+      },
+      {
+        id: "member",
+        header: t("payments.col.member"),
+        cell: ({ row }) => (
+          <div>
+            <div className="font-medium text-sm">{row.original.memberName}</div>
+            <div className="font-mono text-xs text-muted-foreground" dir="ltr">
+              {row.original.memberNumber}
+            </div>
+          </div>
+        ),
+      },
+      { accessorKey: "branchName", header: t("payments.col.branch") },
+      {
+        accessorKey: "subscriptionNumber",
+        header: t("payments.col.subscription"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs" dir="ltr">
+            {row.original.subscriptionNumber}
+          </span>
+        ),
+      },
+      { accessorKey: "methodName", header: t("payments.col.method") },
+      {
+        id: "amount",
+        header: t("payments.col.amount"),
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums whitespace-nowrap text-xs" dir="ltr">
+            {formatLocaleCurrency(row.original.amount, row.original.currencyCode, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: t("payments.col.status"),
+        cell: ({ row }) => <FinanceStatusBadge status={row.original.status} />,
+      },
+      { accessorKey: "receivedByName", header: t("payments.col.recordedBy") },
+      {
+        id: "verifiedBy",
+        header: t("payments.col.confirmedBy"),
+        cell: ({ row }) => row.original.verifiedByName ?? "—",
+      },
+      {
+        id: "docs",
+        header: t("payments.col.documents"),
+        cell: ({ row }) => (
+          <div className="flex gap-2 text-xs">
+            {row.original.invoiceId ? (
+              <Link
+                to="/invoices/$invoiceId"
+                params={{ invoiceId: row.original.invoiceId }}
+                className="text-primary hover:underline"
+              >
+                {t("payments.doc.invoice")}
+              </Link>
+            ) : null}
+            {row.original.receiptId ? (
+              <Link
+                to="/receipts/$receiptId"
+                params={{ receiptId: row.original.receiptId }}
+                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                {t("payments.doc.receipt")}
+              </Link>
+            ) : null}
+            {!row.original.invoiceId && !row.original.receiptId ? (
+              <span className="text-muted-foreground">—</span>
+            ) : null}
+          </div>
+        ),
+      },
+    ],
+    [t, locale],
+  );
+
   const exportMutation = useMutation({
     mutationFn: () =>
       exportPaymentsCsvFn({
@@ -134,9 +173,9 @@ function PaymentsPage() {
       }),
     onSuccess: (res) => {
       downloadCsvFile(res.fileName, res.csv);
-      toast.success("Payments exported");
+      toast.success(t("payments.exportSuccess"));
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -150,7 +189,12 @@ function PaymentsPage() {
           actions={
             <div className="flex flex-wrap gap-2">
               <PermissionGuard permission="payments.export">
-                <Button variant="outline" size="sm" disabled={exportMutation.isPending} onClick={() => exportMutation.mutate()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exportMutation.isPending}
+                  onClick={() => exportMutation.mutate()}
+                >
                   <Download className="size-4" aria-hidden="true" />
                   {t("common.export")}
                 </Button>
@@ -177,49 +221,101 @@ function PaymentsPage() {
             }}
             className="w-72"
           />
-          <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-            <SelectTrigger className="w-48"><SelectValue placeholder="Status" /></SelectTrigger>
+          <Select
+            value={status}
+            onValueChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder={t("payments.filter.status")} />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="awaiting_verification">Awaiting Verification</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
-              <SelectItem value="refunded">Refunded</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="all">{t("payments.status.all")}</SelectItem>
+              <SelectItem value="awaiting_verification">
+                {t("payments.status.awaiting_verification")}
+              </SelectItem>
+              <SelectItem value="pending">{t("payments.status.pending")}</SelectItem>
+              <SelectItem value="completed">{t("payments.status.completed")}</SelectItem>
+              <SelectItem value="rejected">{t("payments.status.rejected")}</SelectItem>
+              <SelectItem value="refunded">{t("payments.status.refunded")}</SelectItem>
+              <SelectItem value="cancelled">{t("payments.status.cancelled")}</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={methodId} onValueChange={(v) => { setMethodId(v); setPage(1); }}>
-            <SelectTrigger className="w-44"><SelectValue placeholder="Method" /></SelectTrigger>
+          <Select
+            value={methodId}
+            onValueChange={(v) => {
+              setMethodId(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder={t("payments.filter.method")} />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All methods</SelectItem>
+              <SelectItem value="all">{t("payments.filter.allMethods")}</SelectItem>
               {(methodsQuery.data ?? []).map((m) => (
-                <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
+                <SelectItem key={m.id} value={m.id}>
+                  {t(`payments.method.${m.code}`, m.name)}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} className="w-40" aria-label="Date from" />
-          <Input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} className="w-40" aria-label="Date to" />
+          <Input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+            className="w-40"
+            aria-label={t("payments.filter.dateFrom")}
+          />
+          <Input
+            type="date"
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+            className="w-40"
+            aria-label={t("payments.filter.dateTo")}
+          />
         </div>
 
         <DataTable
           columns={columns}
           data={query.data?.items ?? []}
           isLoading={query.isPending}
-          emptyMessage="No payments match your filters."
+          emptyMessage={t("payments.empty")}
         />
 
         {query.data && query.data.pagination.totalPages > 1 ? (
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>
-              Page {query.data.pagination.page} of {query.data.pagination.totalPages} ({query.data.pagination.totalItems} total)
+              {t("payments.pagination.summary", {
+                page: formatLocaleNumber(query.data.pagination.page, locale),
+                totalPages: formatLocaleNumber(query.data.pagination.totalPages, locale),
+                totalItems: formatLocaleNumber(query.data.pagination.totalItems, locale),
+              })}
             </span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={!query.data.pagination.hasPreviousPage} onClick={() => setPage((p) => p - 1)}>
-                Previous
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!query.data.pagination.hasPreviousPage}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                {t("common.previous")}
               </Button>
-              <Button variant="outline" size="sm" disabled={!query.data.pagination.hasNextPage} onClick={() => setPage((p) => p + 1)}>
-                Next
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!query.data.pagination.hasNextPage}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                {t("common.next")}
               </Button>
             </div>
           </div>

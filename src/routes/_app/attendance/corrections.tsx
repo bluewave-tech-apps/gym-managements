@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -7,6 +8,9 @@ import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { listAttendanceCorrectionsFn } from "@/server/functions/attendance";
 
@@ -29,59 +33,95 @@ interface CorrectionRow {
   createdAt: string;
 }
 
-const columns: ColumnDef<CorrectionRow>[] = [
-  {
-    accessorKey: "createdAt",
-    header: "Corrected At",
-    cell: ({ row }) => new Date(row.original.createdAt).toLocaleString(),
-  },
-  {
-    accessorKey: "memberName",
-    header: "Member",
-    cell: ({ row }) => `${row.original.memberName} (${row.original.memberNumber})`,
-  },
-  { accessorKey: "branchName", header: "Branch" },
-  {
-    id: "before",
-    header: "Previous",
-    cell: ({ row }) => (
-      <div className="text-xs text-muted-foreground">
-        <div>In: {new Date(row.original.previousCheckInAt).toLocaleString()}</div>
-        <div>Out: {row.original.previousCheckOutAt ? new Date(row.original.previousCheckOutAt).toLocaleString() : "Open"}</div>
-      </div>
-    ),
-  },
-  {
-    id: "after",
-    header: "Updated",
-    cell: ({ row }) => (
-      <div className="text-xs font-medium">
-        <div>In: {new Date(row.original.newCheckInAt).toLocaleString()}</div>
-        <div>Out: {row.original.newCheckOutAt ? new Date(row.original.newCheckOutAt).toLocaleString() : "Open"}</div>
-      </div>
-    ),
-  },
-  { accessorKey: "reason", header: "Reason" },
-  { accessorKey: "correctedByName", header: "By" },
-];
-
 function AttendanceCorrectionsPage() {
+  useDocumentTitle("attendance.corrections.title");
+  const { locale, t } = useI18n();
   const q = useQuery({
     queryKey: membershipKeys.attendance.corrections(),
     queryFn: () => listAttendanceCorrectionsFn({ data: { page: 1, pageSize: 50 } }),
   });
 
+  const columns = React.useMemo<ColumnDef<CorrectionRow>[]>(
+    () => [
+      {
+        accessorKey: "createdAt",
+        header: t("attendance.corrections.col.correctedAt"),
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block tabular-nums">
+            {formatLocaleDateTime(row.original.createdAt, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "memberName",
+        header: t("attendance.corrections.col.member"),
+        cell: ({ row }) => (
+          <span>
+            {row.original.memberName}{" "}
+            <span dir="ltr" className="inline-block font-mono text-xs text-muted-foreground">
+              ({row.original.memberNumber})
+            </span>
+          </span>
+        ),
+      },
+      { accessorKey: "branchName", header: t("attendance.corrections.col.branch") },
+      {
+        id: "before",
+        header: t("attendance.corrections.col.previous"),
+        cell: ({ row }) => (
+          <div className="text-xs text-muted-foreground">
+            <div>
+              {t("attendance.corrections.inLabel", {
+                time: formatLocaleDateTime(row.original.previousCheckInAt, locale),
+              })}
+            </div>
+            <div>
+              {t("attendance.corrections.outLabel", {
+                time: row.original.previousCheckOutAt
+                  ? formatLocaleDateTime(row.original.previousCheckOutAt, locale)
+                  : t("attendance.corrections.open"),
+              })}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: "after",
+        header: t("attendance.corrections.col.updated"),
+        cell: ({ row }) => (
+          <div className="text-xs font-medium">
+            <div>
+              {t("attendance.corrections.inLabel", {
+                time: formatLocaleDateTime(row.original.newCheckInAt, locale),
+              })}
+            </div>
+            <div>
+              {t("attendance.corrections.outLabel", {
+                time: row.original.newCheckOutAt
+                  ? formatLocaleDateTime(row.original.newCheckOutAt, locale)
+                  : t("attendance.corrections.open"),
+              })}
+            </div>
+          </div>
+        ),
+      },
+      { accessorKey: "reason", header: t("attendance.corrections.col.reason") },
+      { accessorKey: "correctedByName", header: t("attendance.corrections.col.by") },
+    ],
+    [locale, t],
+  );
+
   return (
     <ProtectedRoute permission="attendance.correct" screenCode="SCR-ATT-02">
       <div className="space-y-6">
         <PageHeader
-          title="Attendance Corrections"
-          description="Immutable audit trail of all timestamp corrections applied to attendance records."
+          title={t("attendance.corrections.title")}
+          description={t("attendance.corrections.subtitle")}
           actions={
             <Button variant="outline" size="sm" asChild>
               <Link to="/attendance">
                 <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-                Back to Attendance
+                {t("attendance.corrections.back")}
               </Link>
             </Button>
           }
@@ -90,7 +130,7 @@ function AttendanceCorrectionsPage() {
           columns={columns}
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No attendance corrections have been recorded yet."
+          emptyMessage={t("attendance.corrections.empty")}
         />
       </div>
     </ProtectedRoute>

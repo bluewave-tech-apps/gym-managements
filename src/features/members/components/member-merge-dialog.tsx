@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { mergeMembersFn } from "@/server/functions/member-admin";
 
@@ -42,6 +43,7 @@ export function MemberMergeDialog({
   candidates: MergeCandidateItem[];
 }) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const [targetId, setTargetId] = React.useState(candidates[0]?.id ?? "");
   const [sourceId, setSourceId] = React.useState(candidates[1]?.id ?? "");
   const [reason, setReason] = React.useState("");
@@ -68,12 +70,15 @@ export function MemberMergeDialog({
       }),
     onSuccess: async (res) => {
       toast.success(
-        `Merged successfully (${res.summary.subscriptionsMoved} subscriptions, ${res.summary.paymentsMoved} payments moved)`,
+        t("members.merge.successToast", {
+          subs: formatLocaleNumber(res.summary.subscriptionsMoved, locale),
+          payments: formatLocaleNumber(res.summary.paymentsMoved, locale),
+        }),
       );
       await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
       onOpenChange(false);
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const canSubmit =
@@ -89,11 +94,9 @@ export function MemberMergeDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitMerge className="size-5" aria-hidden="true" />
-            Merge Duplicate Members
+            {t("members.merge.title")}
           </DialogTitle>
-          <DialogDescription>
-            Choose the surviving profile. All subscriptions, payments, attendance, documents, consents, notes, and tags from the source will be reassigned transactionally. The source record is archived (never hard-deleted).
-          </DialogDescription>
+          <DialogDescription>{t("members.merge.description")}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -103,12 +106,24 @@ export function MemberMergeDialog({
             return (
               <div
                 key={m.id}
-                className={`rounded-lg border p-3 text-sm ${isTarget ? "border-primary bg-primary/5" : isSource ? "border-amber-500/60 bg-amber-50/40 dark:bg-amber-950/20" : ""}`}
+                className={`rounded-lg border p-3 text-sm ${
+                  isTarget
+                    ? "border-primary bg-primary/5"
+                    : isSource
+                      ? "border-amber-500/60 bg-amber-50/40 dark:bg-amber-950/20"
+                      : ""
+                }`}
               >
                 <p className="font-semibold">{m.fullName}</p>
-                <p className="font-mono text-xs text-muted-foreground">{m.memberNumber}</p>
+                <p className="font-mono text-xs text-muted-foreground" dir="ltr">
+                  {m.memberNumber}
+                </p>
                 <p className="mt-1 text-xs">
-                  Subs: {m.subscriptionsCount} · Payments: {m.paymentsCount} · Attendance: {m.attendanceCount}
+                  {t("members.duplicates.counts", {
+                    subs: formatLocaleNumber(m.subscriptionsCount, locale),
+                    payments: formatLocaleNumber(m.paymentsCount, locale),
+                    attendance: formatLocaleNumber(m.attendanceCount, locale),
+                  })}
                 </p>
                 <div className="mt-2 flex gap-2">
                   <Button
@@ -123,7 +138,7 @@ export function MemberMergeDialog({
                       }
                     }}
                   >
-                    Keep (Target)
+                    {t("members.merge.keepTarget")}
                   </Button>
                   <Button
                     type="button"
@@ -137,7 +152,7 @@ export function MemberMergeDialog({
                       }
                     }}
                   >
-                    Archive (Source)
+                    {t("members.merge.archiveSource")}
                   </Button>
                 </div>
               </div>
@@ -147,21 +162,19 @@ export function MemberMergeDialog({
 
         <Alert variant="warning">
           <AlertTriangle className="size-4" aria-hidden="true" />
-          <AlertTitle>Irreversible operation</AlertTitle>
-          <AlertDescription>
-            Active QR credentials on the source member will be revoked immediately.
-          </AlertDescription>
+          <AlertTitle>{t("members.merge.irreversibleTitle")}</AlertTitle>
+          <AlertDescription>{t("members.merge.irreversibleDescription")}</AlertDescription>
         </Alert>
 
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="merge-reason">Merge reason (min 5 characters)</Label>
+            <Label htmlFor="merge-reason">{t("members.merge.reasonLabel")}</Label>
             <Textarea
               id="merge-reason"
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Verified same person via national ID…"
+              placeholder={t("members.merge.reasonPlaceholder")}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -171,21 +184,21 @@ export function MemberMergeDialog({
               onCheckedChange={(v) => setConfirmed(v === true)}
             />
             <Label htmlFor="merge-confirm" className="text-sm font-normal">
-              I confirm this merge is verified and irreversible.
+              {t("members.merge.confirmCheckbox")}
             </Label>
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             variant="destructive"
             disabled={!canSubmit || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
-            {mutation.isPending ? "Merging…" : "Merge Records"}
+            {mutation.isPending ? t("members.merge.merging") : t("members.merge.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

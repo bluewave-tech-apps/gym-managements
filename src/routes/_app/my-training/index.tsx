@@ -9,7 +9,14 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import {
   getMyTrainingHomeFn,
   startOrMaterializeWorkoutFn,
@@ -21,6 +28,9 @@ export const Route = createFileRoute("/_app/my-training/")({
 });
 
 function MyTrainingPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("myTraining.pageTitle");
+
   const navigate = useNavigate();
   const q = useQuery({
     queryKey: ["my_training", "home"],
@@ -36,19 +46,19 @@ function MyTrainingPage() {
         params: { workoutId: res.id },
       });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   return (
     <ProtectedRoute permission="training_programs.workouts.log_own" screenCode="SCR-MYT-01">
       <div className="space-y-6">
         <PageHeader
-          title="My Training"
-          description="Your assigned programs, workouts, and progress."
+          title={t("myTraining.title")}
+          description={t("myTraining.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/my-training/progress">
-                <TrendingUp className="size-4" /> My Progress
+                <TrendingUp className="size-4" /> {t("myTraining.action.progress")}
               </Link>
             </Button>
           }
@@ -56,24 +66,27 @@ function MyTrainingPage() {
 
         {q.data && !q.data.hasMemberProfile ? (
           <Alert>
-            <AlertTitle>No member profile linked</AlertTitle>
-            <AlertDescription>
-              Ask gym staff to link your user account to your member record to access personal
-              training programs.
-            </AlertDescription>
+            <AlertTitle>{t("myTraining.noProfile.title")}</AlertTitle>
+            <AlertDescription>{t("myTraining.noProfile.description")}</AlertDescription>
           </Alert>
         ) : null}
 
         {(q.data?.missedWorkouts.length ?? 0) > 0 ? (
           <Alert variant="destructive">
             <AlertTriangle className="size-4" />
-            <AlertTitle>{q.data?.missedWorkouts.length} Missed Workout(s)</AlertTitle>
+            <AlertTitle>
+              {t("myTraining.missed.title", {
+                count: formatLocaleNumber(q.data?.missedWorkouts.length ?? 0, locale),
+              })}
+            </AlertTitle>
             <AlertDescription>
-              You have past-due sessions without a completed log:{" "}
-              {q.data?.missedWorkouts
-                .slice(0, 3)
-                .map((m) => `${m.sessionName} (${m.scheduledDate})`)
-                .join(", ")}
+              {t("myTraining.missed.description", {
+                sessions:
+                  q.data?.missedWorkouts
+                    .slice(0, 3)
+                    .map((m) => `${m.sessionName} (${formatLocaleDate(m.scheduledDate, locale)})`)
+                    .join(", ") ?? "",
+              })}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -90,21 +103,28 @@ function MyTrainingPage() {
                   >
                     <Dumbbell className="size-4" /> {p.programName}
                   </Link>
-                  <Badge className="capitalize">{p.status}</Badge>
+                  <Badge>{formatStatusLabel(p.status, locale, "assignments.status")}</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                <div className="text-muted-foreground text-xs">
-                  {p.startDate} → {p.plannedEndDate}
+                <div className="text-muted-foreground text-xs" dir="ltr">
+                  {formatLocaleDate(p.startDate, locale)} →{" "}
+                  {formatLocaleDate(p.plannedEndDate, locale)}
                 </div>
                 <div className="space-y-1.5">
                   {p.weeks
                     .flatMap((w) => w.sessions.filter((s) => !s.isRestDay))
                     .slice(0, 4)
                     .map((s) => (
-                      <div key={s.id} className="flex items-center justify-between rounded border px-2.5 py-1.5">
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between rounded border px-2.5 py-1.5"
+                      >
                         <span>
-                          Day {s.dayNumber}: {s.name}
+                          {t("myTraining.dayTitle", {
+                            day: formatLocaleNumber(s.dayNumber, locale),
+                            name: s.name,
+                          })}
                         </span>
                         <Button
                           size="sm"
@@ -114,7 +134,7 @@ function MyTrainingPage() {
                             startMut.mutate({ assignmentId: p.id, snapshotSessionId: s.id })
                           }
                         >
-                          <Play className="size-3.5" /> Start
+                          <Play className="size-3.5 rtl:rotate-180" /> {t("myTraining.action.start")}
                         </Button>
                       </div>
                     ))}
@@ -127,7 +147,7 @@ function MyTrainingPage() {
         {(q.data?.recentWorkouts.length ?? 0) > 0 ? (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recent Workouts</CardTitle>
+              <CardTitle className="text-base">{t("myTraining.recentWorkouts")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               {q.data?.recentWorkouts.map((w) => (
@@ -135,18 +155,20 @@ function MyTrainingPage() {
                   key={w.id}
                   to="/my-training/workouts/$workoutId"
                   params={{ workoutId: w.id }}
-                  className="flex items-center justify-between rounded border p-2.5 hover:bg-muted/40"
+                  className="hover:bg-muted/40 flex items-center justify-between rounded border p-2.5"
                 >
                   <div>
                     <div className="font-medium">{w.sessionName}</div>
-                    <div className="text-muted-foreground text-xs">{w.scheduledDate}</div>
+                    <div className="text-muted-foreground text-xs" dir="ltr">
+                      {formatLocaleDate(w.scheduledDate, locale)}
+                    </div>
                   </div>
                   <div className="flex gap-1.5">
-                    <Badge variant="outline" className="capitalize">
-                      {w.status.replace("_", " ")}
+                    <Badge variant="outline">
+                      {formatStatusLabel(w.status, locale, "workouts.status")}
                     </Badge>
-                    <Badge variant="secondary" className="capitalize">
-                      {w.reviewStatus.replace("_", " ")}
+                    <Badge variant="secondary">
+                      {formatStatusLabel(w.reviewStatus, locale, "workouts.reviewStatus")}
                     </Badge>
                   </div>
                 </Link>

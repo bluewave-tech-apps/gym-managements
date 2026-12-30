@@ -19,39 +19,48 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { formatStatusLabel } from "@/lib/i18n/index";
 import { membershipKeys } from "@/lib/query-keys";
 import { setMemberStatusFn } from "@/server/functions/members";
 
-const ALLOWED_BY_STATUS: Record<string, Array<{ to: "active" | "inactive" | "suspended" | "blocked" | "archived"; label: string; requiresReason: boolean }>> = {
+const ALLOWED_BY_STATUS: Record<
+  string,
+  Array<{
+    to: "active" | "inactive" | "suspended" | "blocked" | "archived";
+    actionKey: string;
+    requiresReason: boolean;
+  }>
+> = {
   pending: [
-    { to: "active", label: "Activate", requiresReason: false },
-    { to: "inactive", label: "Deactivate", requiresReason: false },
-    { to: "archived", label: "Archive", requiresReason: true },
+    { to: "active", actionKey: "members.statusAction.activate", requiresReason: false },
+    { to: "inactive", actionKey: "members.statusAction.deactivate", requiresReason: false },
+    { to: "archived", actionKey: "members.statusAction.archive", requiresReason: true },
   ],
   active: [
-    { to: "inactive", label: "Deactivate", requiresReason: false },
-    { to: "suspended", label: "Suspend", requiresReason: true },
-    { to: "blocked", label: "Block", requiresReason: true },
-    { to: "archived", label: "Archive", requiresReason: true },
+    { to: "inactive", actionKey: "members.statusAction.deactivate", requiresReason: false },
+    { to: "suspended", actionKey: "members.statusAction.suspend", requiresReason: true },
+    { to: "blocked", actionKey: "members.statusAction.block", requiresReason: true },
+    { to: "archived", actionKey: "members.statusAction.archive", requiresReason: true },
   ],
   inactive: [
-    { to: "active", label: "Reactivate", requiresReason: false },
-    { to: "suspended", label: "Suspend", requiresReason: true },
-    { to: "archived", label: "Archive", requiresReason: true },
+    { to: "active", actionKey: "members.statusAction.reactivate", requiresReason: false },
+    { to: "suspended", actionKey: "members.statusAction.suspend", requiresReason: true },
+    { to: "archived", actionKey: "members.statusAction.archive", requiresReason: true },
   ],
   suspended: [
-    { to: "active", label: "Reactivate", requiresReason: true },
-    { to: "inactive", label: "Deactivate", requiresReason: false },
-    { to: "blocked", label: "Block", requiresReason: true },
-    { to: "archived", label: "Archive", requiresReason: true },
+    { to: "active", actionKey: "members.statusAction.reactivate", requiresReason: true },
+    { to: "inactive", actionKey: "members.statusAction.deactivate", requiresReason: false },
+    { to: "blocked", actionKey: "members.statusAction.block", requiresReason: true },
+    { to: "archived", actionKey: "members.statusAction.archive", requiresReason: true },
   ],
   blocked: [
-    { to: "active", label: "Unblock & Reactivate", requiresReason: true },
-    { to: "suspended", label: "Suspend", requiresReason: true },
-    { to: "archived", label: "Archive", requiresReason: true },
+    { to: "active", actionKey: "members.statusAction.unblockReactivate", requiresReason: true },
+    { to: "suspended", actionKey: "members.statusAction.suspend", requiresReason: true },
+    { to: "archived", actionKey: "members.statusAction.archive", requiresReason: true },
   ],
-  archived: [{ to: "active", label: "Restore", requiresReason: true }],
+  archived: [{ to: "active", actionKey: "members.statusAction.restore", requiresReason: true }],
 };
 
 export function MemberStatusDialog({
@@ -68,6 +77,7 @@ export function MemberStatusDialog({
   memberName: string;
 }) {
   const qc = useQueryClient();
+  const { t, locale } = useI18n();
   const options = ALLOWED_BY_STATUS[currentStatus] ?? [];
   const [target, setTarget] = React.useState(options[0]?.to ?? "active");
   const [reason, setReason] = React.useState("");
@@ -87,15 +97,23 @@ export function MemberStatusDialog({
         data: {
           memberId,
           status: target,
-          reason: reason.trim() || `Changed status to ${target}`,
+          reason:
+            reason.trim() ||
+            t("members.statusDialog.defaultReason", {
+              status: formatStatusLabel(target, locale, "members.status"),
+            }),
         },
       }),
     onSuccess: async () => {
-      toast.success(`Member status updated to ${target}`);
+      toast.success(
+        t("members.statusDialog.updatedToast", {
+          status: formatStatusLabel(target, locale, "members.status"),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
       onOpenChange(false);
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const canSubmit =
@@ -105,15 +123,15 @@ export function MemberStatusDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Change Member Status</DialogTitle>
+          <DialogTitle>{t("members.statusDialog.title")}</DialogTitle>
           <DialogDescription>
-            Update profile status for <strong>{memberName}</strong>. This does not alter or delete subscriptions or payments.
+            {t("members.statusDialog.description", { name: memberName })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="status-target">New status</Label>
+            <Label htmlFor="status-target">{t("members.statusDialog.newStatus")}</Label>
             <Select value={target} onValueChange={(v) => setTarget(v as typeof target)}>
               <SelectTrigger id="status-target">
                 <SelectValue />
@@ -121,7 +139,10 @@ export function MemberStatusDialog({
               <SelectContent>
                 {options.map((opt) => (
                   <SelectItem key={opt.to} value={opt.to}>
-                    {opt.label} ({opt.to})
+                    {t("members.statusDialog.optionLabel", {
+                      action: t(opt.actionKey),
+                      status: formatStatusLabel(opt.to, locale, "members.status"),
+                    })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -130,28 +151,32 @@ export function MemberStatusDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="status-reason">
-              Reason {selected?.requiresReason ? "(required, min 3 chars)" : "(optional)"}
+              {selected?.requiresReason
+                ? t("members.statusDialog.reasonRequired")
+                : t("members.statusDialog.reasonOptional")}
             </Label>
             <Textarea
               id="status-reason"
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain why the member status is changing…"
+              placeholder={t("members.statusDialog.reasonPlaceholder")}
             />
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             variant={target === "blocked" || target === "archived" ? "destructive" : "default"}
             disabled={!canSubmit || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
-            {mutation.isPending ? "Updating…" : "Confirm Change"}
+            {mutation.isPending
+              ? t("members.statusDialog.updating")
+              : t("members.statusDialog.confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

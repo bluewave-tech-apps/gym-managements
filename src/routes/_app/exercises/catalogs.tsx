@@ -12,7 +12,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { exerciseKeys } from "@/lib/query-keys";
 import {
   createExerciseCatalogItemFn,
@@ -25,6 +28,9 @@ export const Route = createFileRoute("/_app/exercises/catalogs")({
 });
 
 function ExerciseCatalogsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("exercises.catalogs.pageTitle");
+
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: exerciseKeys.catalogs(),
@@ -49,14 +55,21 @@ function ExerciseCatalogsPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Catalog item added.");
+      toast.success(t("exercises.catalogs.addedToast"));
       setCode("");
       setName("");
       setNameAr("");
       void qc.invalidateQueries({ queryKey: exerciseKeys.catalogs() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(translateValidationError(getLocalizedErrorMessage(err, locale), locale)),
   });
+
+  const addLabel =
+    tab === "category"
+      ? t("exercises.catalogs.addToCategory")
+      : tab === "muscle_group"
+        ? t("exercises.catalogs.addToMuscleGroup")
+        : t("exercises.catalogs.addToEquipment");
 
   const renderList = (
     items: Array<{ id: string; code: string; name: string; nameAr: string | null; isGlobal: boolean }>,
@@ -65,15 +78,17 @@ function ExerciseCatalogsPage() {
       {items.map((item) => (
         <div key={item.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
           <div>
-            <div className="font-medium">{item.name}</div>
-            <div className="text-muted-foreground text-xs">{item.code}</div>
+            <div className="font-medium">{locale === "ar" && item.nameAr ? item.nameAr : item.name}</div>
+            <div dir="ltr" className="text-muted-foreground text-start font-mono text-xs">
+              {item.code}
+            </div>
           </div>
           {item.isGlobal ? (
             <Badge variant="secondary" className="gap-1">
-              <Globe className="size-3" /> Global
+              <Globe className="size-3" aria-hidden="true" /> {t("training.badge.global")}
             </Badge>
           ) : (
-            <Badge variant="outline">Custom</Badge>
+            <Badge variant="outline">{t("training.badge.custom")}</Badge>
           )}
         </div>
       ))}
@@ -91,12 +106,12 @@ function ExerciseCatalogsPage() {
     >
       <div className="space-y-6">
         <PageHeader
-          title="Exercise Catalogs"
-          description="Manage categories, muscle groups, and abstract exercise equipment."
+          title={t("exercises.catalogs.title")}
+          description={t("exercises.catalogs.description")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/exercises">
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Back to Library
+                <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t("exercises.catalogs.backToLibrary")}
               </Link>
             </Button>
           }
@@ -104,19 +119,24 @@ function ExerciseCatalogsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Add Custom Item</CardTitle>
+            <CardTitle className="text-base">{t("exercises.catalogs.addCardTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-4">
             <div className="space-y-1">
-              <Label>Code</Label>
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="kettlebell_flow" />
+              <Label>{t("exercises.catalogs.code")}</Label>
+              <Input
+                dir="ltr"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder={t("exercises.catalogs.codePlaceholder")}
+              />
             </div>
             <div className="space-y-1">
-              <Label>Name (EN)</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Label>{t("exercises.catalogs.nameEn")}</Label>
+              <Input dir="ltr" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Name (AR)</Label>
+              <Label>{t("exercises.catalogs.nameAr")}</Label>
               <Input dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
             </div>
             <div className="flex items-end">
@@ -125,7 +145,7 @@ function ExerciseCatalogsPage() {
                 disabled={mut.isPending || !code.trim() || !name.trim()}
                 onClick={() => mut.mutate()}
               >
-                <Plus className="size-4" /> Add to {tab.replace("_", " ")}
+                <Plus className="size-4" aria-hidden="true" /> {addLabel}
               </Button>
             </div>
           </CardContent>
@@ -133,9 +153,21 @@ function ExerciseCatalogsPage() {
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
           <TabsList>
-            <TabsTrigger value="category">Categories ({q.data?.categories.length ?? 0})</TabsTrigger>
-            <TabsTrigger value="muscle_group">Muscle Groups ({q.data?.muscleGroups.length ?? 0})</TabsTrigger>
-            <TabsTrigger value="equipment">Equipment ({q.data?.equipment.length ?? 0})</TabsTrigger>
+            <TabsTrigger value="category">
+              {t("exercises.catalogs.tabCategories", {
+                count: formatLocaleNumber(q.data?.categories.length ?? 0, locale),
+              })}
+            </TabsTrigger>
+            <TabsTrigger value="muscle_group">
+              {t("exercises.catalogs.tabMuscleGroups", {
+                count: formatLocaleNumber(q.data?.muscleGroups.length ?? 0, locale),
+              })}
+            </TabsTrigger>
+            <TabsTrigger value="equipment">
+              {t("exercises.catalogs.tabEquipment", {
+                count: formatLocaleNumber(q.data?.equipment.length ?? 0, locale),
+              })}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="category" className="pt-4">
             {renderList(q.data?.categories ?? [])}

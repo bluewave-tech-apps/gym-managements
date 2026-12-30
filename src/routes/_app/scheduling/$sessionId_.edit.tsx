@@ -12,8 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n/index";
 import { facilityKeys, schedulingKeys } from "@/lib/query-keys";
 import { listFacilitiesFn } from "@/server/functions/facilities";
 import { getClassSessionFn, updateClassSessionFn } from "@/server/functions/class-sessions";
@@ -24,7 +25,8 @@ export const Route = createFileRoute("/_app/scheduling/$sessionId_/edit")({
 });
 
 function EditSessionPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.edit.title");
   const { sessionId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -61,11 +63,15 @@ function EditSessionPage() {
   const updateM = useMutation({
     mutationFn: updateClassSessionFn,
     onSuccess: async (res) => {
-      toast.success(`Updated ${res.updatedCount} session(s)`);
+      toast.success(
+        t("scheduling.edit.toastUpdated", {
+          count: formatLocaleNumber(res.updatedCount, locale),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
       await navigate({ to: "/scheduling/$sessionId", params: { sessionId } });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -77,11 +83,7 @@ function EditSessionPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <PageHeader
           title={t("scheduling.edit.title")}
-          description={
-            isSeries
-              ? t("scheduling.edit.subtitle")
-              : t("scheduling.edit.subtitle")
-          }
+          description={t("scheduling.edit.subtitle")}
         />
         <Card>
           <CardContent className="pt-6">
@@ -106,61 +108,70 @@ function EditSessionPage() {
             >
               {isSeries && (
                 <div className="space-y-1.5 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
-                  <Label>Modification Scope</Label>
+                  <Label>{t("scheduling.edit.modificationScope")}</Label>
                   <Select value={scope} onValueChange={(v) => setScope(v as typeof scope)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="this_session_only">This session only</SelectItem>
-                      <SelectItem value="this_and_future">This session and future sessions</SelectItem>
-                      <SelectItem value="all_future_unexecuted">All future unexecuted sessions</SelectItem>
-                      <SelectItem value="entire_schedule">Entire series (preserves historical records)</SelectItem>
+                      <SelectItem value="this_session_only">{t("scheduling.scope.this_session_only")}</SelectItem>
+                      <SelectItem value="this_and_future">{t("scheduling.scope.this_and_future")}</SelectItem>
+                      <SelectItem value="all_future_unexecuted">{t("scheduling.scope.all_future_unexecuted")}</SelectItem>
+                      <SelectItem value="entire_schedule">{t("scheduling.scope.entire_schedule")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               )}
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label>Date</Label>
+                  <Label>{t("scheduling.edit.date")}</Label>
                   <Input type="date" disabled={scope !== "this_session_only"} value={date} onChange={(e) => setDate(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Local Start Time</Label>
+                  <Label>{t("scheduling.edit.localStartTime")}</Label>
                   <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Duration (min)</Label>
+                  <Label>{t("scheduling.edit.durationMin")}</Label>
                   <Input type="number" min={5} max={480} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Facility</Label>
+                  <Label>{t("scheduling.edit.facility")}</Label>
                   <Select value={facilityId} onValueChange={setFacilityId}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No facility</SelectItem>
+                      <SelectItem value="none">{t("scheduling.edit.noFacility")}</SelectItem>
                       {(facilitiesQ.data ?? []).map((f) => (
-                        <SelectItem key={f.id} value={f.id}>{f.name} (Cap {f.capacity})</SelectItem>
+                        <SelectItem key={f.id} value={f.id}>
+                          {t("scheduling.edit.facilityOption", {
+                            name: f.name,
+                            capacity: formatLocaleNumber(f.capacity, locale),
+                          })}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Capacity</Label>
+                  <Label>{t("scheduling.edit.capacity")}</Label>
                   <Input type="number" min={1} max={1000} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
                 </div>
               </div>
               <div className="space-y-1">
-                <Label>Notes</Label>
+                <Label>{t("scheduling.edit.notes")}</Label>
                 <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label>Reason for change (required for audit)</Label>
-                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Trainer requested room swap" required />
+                <Label>{t("scheduling.edit.reasonLabel")}</Label>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("scheduling.edit.reasonPlaceholder")} required />
               </div>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => void navigate({ to: "/scheduling/$sessionId", params: { sessionId } })}>Cancel</Button>
-                <Button type="submit" disabled={updateM.isPending || reason.trim().length < 2}>Save changes</Button>
+                <Button type="button" variant="outline" onClick={() => void navigate({ to: "/scheduling/$sessionId", params: { sessionId } })}>
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" disabled={updateM.isPending || reason.trim().length < 2}>
+                  {t("common.save")}
+                </Button>
               </div>
             </form>
           </CardContent>

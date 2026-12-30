@@ -4,7 +4,9 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { AuthLayout } from "@/features/auth/components/auth-layout";
 import { Button } from "@/components/ui/button";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { exchangeAuthCodeFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/auth/callback")({
@@ -12,11 +14,13 @@ export const Route = createFileRoute("/auth/callback")({
 });
 
 function AuthCallbackPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("auth.callback.title", "Completing sign in");
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = React.useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    return params.get("access_token") ? null : "No authentication token was found in this callback link.";
+    return params.get("access_token") ? null : "missing_token";
   });
 
   const exchange = useMutation({
@@ -24,7 +28,7 @@ function AuthCallbackPage() {
     onSuccess: async () => {
       await navigate({ to: "/" });
     },
-    onError: (err) => setErrorMsg(getErrorMessage(err)),
+    onError: (err) => setErrorMsg(getLocalizedErrorMessage(err, locale)),
   });
 
   React.useEffect(() => {
@@ -46,19 +50,27 @@ function AuthCallbackPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const displayError =
+    errorMsg === "missing_token"
+      ? t("auth.callback.missingToken", "No authentication token was found in this callback link.")
+      : errorMsg;
+
   return (
-    <AuthLayout title="Completing sign in" description="Verifying your authentication link…">
-      {errorMsg ? (
+    <AuthLayout
+      title={t("auth.callback.title", "Completing sign in")}
+      description={t("auth.callback.description", "Verifying your authentication link…")}
+    >
+      {displayError ? (
         <div className="space-y-4">
           <div
             role="alert"
             className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{errorMsg}</span>
+            <span>{displayError}</span>
           </div>
           <Button asChild className="w-full">
-            <Link to="/login">Go to sign in</Link>
+            <Link to="/login">{t("auth.callback.goToLogin", "Go to sign in")}</Link>
           </Button>
         </div>
       ) : (

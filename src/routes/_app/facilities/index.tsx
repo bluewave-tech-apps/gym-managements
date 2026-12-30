@@ -8,6 +8,9 @@ import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
 import { facilityKeys } from "@/lib/query-keys";
 import { listFacilitiesFn } from "@/server/functions/facilities";
 
@@ -17,6 +20,8 @@ export const Route = createFileRoute("/_app/facilities/")({
 });
 
 function FacilitiesPage() {
+  useDocumentTitle("facilities.title");
+  const { locale, t } = useI18n();
   const query = useQuery({
     queryKey: facilityKeys.list(),
     queryFn: () => listFacilitiesFn({ data: {} }),
@@ -28,14 +33,14 @@ function FacilitiesPage() {
     <ProtectedRoute permission="facilities.view" screenCode="SCR-FAC-01">
       <div className="space-y-6">
         <PageHeader
-          title="Facilities & Rooms"
-          description="Manage studios, rooms, courts, and zones available for class scheduling."
+          title={t("facilities.title")}
+          description={t("facilities.subtitle")}
           actions={
             <PermissionGuard permission="facilities.create">
               <Button asChild size="sm">
                 <Link to="/facilities/new">
                   <Plus className="size-4" aria-hidden="true" />
-                  New facility
+                  {t("facilities.new.action")}
                 </Link>
               </Button>
             </PermissionGuard>
@@ -44,12 +49,20 @@ function FacilitiesPage() {
         <DataTable
           data={query.data ?? []}
           isLoading={query.isPending}
-          emptyMessage="No facilities created yet."
+          emptyMessage={t("facilities.empty")}
           columns={[
-            { accessorKey: "code", header: "Code" },
+            {
+              accessorKey: "code",
+              header: t("facilities.col.code"),
+              cell: ({ row }) => (
+                <span dir="ltr" className="inline-block font-mono text-xs">
+                  {row.original.code}
+                </span>
+              ),
+            },
             {
               accessorKey: "name",
-              header: "Facility",
+              header: t("facilities.col.facility"),
               cell: ({ row }) => (
                 <Link
                   to="/facilities/$facilityId"
@@ -60,15 +73,23 @@ function FacilitiesPage() {
                 </Link>
               ),
             },
-            { accessorKey: "branchName", header: "Branch" },
-            { accessorKey: "facilityTypeName", header: "Type" },
-            { accessorKey: "capacity", header: "Capacity" },
+            { accessorKey: "branchName", header: t("facilities.col.branch") },
+            { accessorKey: "facilityTypeName", header: t("facilities.col.type") },
+            {
+              accessorKey: "capacity",
+              header: t("facilities.col.capacity"),
+              cell: ({ row }) => (
+                <span dir="ltr" className="inline-block tabular-nums">
+                  {formatLocaleNumber(row.original.capacity, locale)}
+                </span>
+              ),
+            },
             {
               accessorKey: "status",
-              header: "Status",
+              header: t("facilities.col.status"),
               cell: ({ row }) => (
-                <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">
-                  {row.original.status}
+                <Badge variant={row.original.status === "active" ? "default" : "secondary"}>
+                  {formatStatusLabel(row.original.status, locale, "facilities.status")}
                 </Badge>
               ),
             },

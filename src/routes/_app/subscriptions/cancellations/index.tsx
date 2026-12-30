@@ -12,7 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cancellationRequestsQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import { formatLocaleCurrency } from "@/lib/i18n-utils";
 
 export const Route = createFileRoute("/_app/subscriptions/cancellations/")({
   head: () => ({ meta: [{ title: `Cancellation Requests · ${APP_NAME}` }] }),
@@ -31,36 +34,9 @@ interface CancellationRow {
   currencyCode: string;
 }
 
-const columns: ColumnDef<CancellationRow>[] = [
-  {
-    accessorKey: "subscriptionNumber",
-    header: "Subscription",
-    cell: ({ row }) => (
-      <Link
-        to="/subscriptions/cancellations/$requestId"
-        params={{ requestId: row.original.id }}
-        className="font-mono text-xs font-medium text-primary hover:underline"
-      >
-        {row.original.subscriptionNumber}
-      </Link>
-    ),
-  },
-  { accessorKey: "memberName", header: "Member" },
-  { accessorKey: "branchName", header: "Branch" },
-  { accessorKey: "cancellationType", header: "Type", cell: ({ row }) => <Badge variant="secondary" className="capitalize">{row.original.cancellationType.replace(/_/g, " ")}</Badge> },
-  {
-    id: "refund",
-    header: "Refund",
-    cell: ({ row }) =>
-      row.original.refundRequired
-        ? `${row.original.refundAmount ?? "0.00"} ${row.original.currencyCode}`
-        : "None",
-  },
-  { accessorKey: "status", header: "Status", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.status.replace(/_/g, " ")}</Badge> },
-];
-
 function CancellationRequestsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("subscriptions.cancellations.title");
   const [status, setStatus] = React.useState("all");
   const query = useQuery(
     cancellationRequestsQueryOptions({
@@ -69,6 +45,51 @@ function CancellationRequestsPage() {
       pageSize: 50,
     }),
   );
+
+  const columns = React.useMemo<ColumnDef<CancellationRow>[]>(() => [
+    {
+      accessorKey: "subscriptionNumber",
+      header: t("subscriptions.col.subscription"),
+      cell: ({ row }) => (
+        <Link
+          to="/subscriptions/cancellations/$requestId"
+          params={{ requestId: row.original.id }}
+          dir="ltr"
+          className="inline-block font-mono text-xs font-medium text-primary hover:underline"
+        >
+          {row.original.subscriptionNumber}
+        </Link>
+      ),
+    },
+    { accessorKey: "memberName", header: t("subscriptions.col.member") },
+    { accessorKey: "branchName", header: t("subscriptions.col.branch") },
+    {
+      accessorKey: "cancellationType",
+      header: t("subscriptions.col.type"),
+      cell: ({ row }) => (
+        <Badge variant="secondary">
+          {formatStatusLabel(row.original.cancellationType, locale, "subscriptions.type")}
+        </Badge>
+      ),
+    },
+    {
+      id: "refund",
+      header: t("subscriptions.col.refund"),
+      cell: ({ row }) =>
+        row.original.refundRequired
+          ? formatLocaleCurrency(row.original.refundAmount ?? "0.00", row.original.currencyCode, locale)
+          : t("common.none"),
+    },
+    {
+      accessorKey: "status",
+      header: t("subscriptions.col.status"),
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {formatStatusLabel(row.original.status, locale, "subscriptions.status")}
+        </Badge>
+      ),
+    },
+  ], [t, locale]);
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
@@ -89,12 +110,12 @@ function CancellationRequestsPage() {
             <SelectTrigger className="w-56"><SelectValue placeholder={t("subscriptions.status.all")} /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("subscriptions.status.all")}</SelectItem>
-              <SelectItem value="requested">Requested</SelectItem>
-              <SelectItem value="under_review">Under Review</SelectItem>
-              <SelectItem value="refund_pending">Refund Pending</SelectItem>
-              <SelectItem value="cancellation_pending">Cancellation Pending</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
+              <SelectItem value="requested">{t("subscriptions.status.requested")}</SelectItem>
+              <SelectItem value="under_review">{t("subscriptions.status.under_review")}</SelectItem>
+              <SelectItem value="refund_pending">{t("subscriptions.status.refund_pending")}</SelectItem>
+              <SelectItem value="cancellation_pending">{t("subscriptions.status.cancellation_pending")}</SelectItem>
+              <SelectItem value="completed">{t("subscriptions.status.completed")}</SelectItem>
+              <SelectItem value="rejected">{t("subscriptions.status.rejected")}</SelectItem>
             </SelectContent>
           </Select>
         </div>

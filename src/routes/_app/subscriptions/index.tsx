@@ -18,7 +18,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { subscriptionsListQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import { formatLocaleDate } from "@/lib/i18n-utils";
 import type { SubscriptionSummaryRow } from "@/server/functions/subscriptions";
 
 export const Route = createFileRoute("/_app/subscriptions/")({
@@ -36,59 +39,9 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
   cancelled: "destructive",
 };
 
-const columns: ColumnDef<SubscriptionSummaryRow>[] = [
-  {
-    accessorKey: "subscriptionNumber",
-    header: "Subscription #",
-    cell: ({ row }) => (
-      <Link
-        to="/subscriptions/$subscriptionId"
-        params={{ subscriptionId: row.original.id }}
-        className="font-mono text-xs font-medium text-primary hover:underline"
-      >
-        {row.original.subscriptionNumber}
-      </Link>
-    ),
-  },
-  { accessorKey: "memberName", header: "Member" },
-  {
-    accessorKey: "subscriptionType",
-    header: "Type",
-    cell: ({ row }) => (
-      <Badge variant="secondary" className="capitalize">
-        {row.original.subscriptionType}
-      </Badge>
-    ),
-  },
-  { accessorKey: "planName", header: "Plan" },
-  { accessorKey: "branchName", header: "Branch" },
-  {
-    id: "dates",
-    header: "Period",
-    cell: ({ row }) => `${row.original.startDate} → ${row.original.endDate}`,
-  },
-  {
-    accessorKey: "paymentStatus",
-    header: "Payment",
-    cell: ({ row }) => (
-      <Badge variant={row.original.paymentStatus === "completed" ? "default" : "outline"} className="capitalize">
-        {row.original.paymentStatus}
-      </Badge>
-    ),
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => (
-      <Badge variant={STATUS_VARIANT[row.original.status] ?? "secondary"} className="capitalize">
-        {row.original.status.replace(/_/g, " ")}
-      </Badge>
-    ),
-  },
-];
-
 function SubscriptionsPage() {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
+  useDocumentTitle("subscriptions.title");
   const [status, setStatus] = React.useState<string>("all");
   const query = useQuery(
     subscriptionsListQueryOptions({
@@ -97,6 +50,66 @@ function SubscriptionsPage() {
       pageSize: 50,
     }),
   );
+
+  const columns = React.useMemo<ColumnDef<SubscriptionSummaryRow>[]>(() => {
+    const arrow = dir === "rtl" ? "←" : "→";
+    return [
+      {
+        accessorKey: "subscriptionNumber",
+        header: t("subscriptions.col.subscriptionNumber"),
+        cell: ({ row }) => (
+          <Link
+            to="/subscriptions/$subscriptionId"
+            params={{ subscriptionId: row.original.id }}
+            dir="ltr"
+            className="inline-block font-mono text-xs font-medium text-primary hover:underline"
+          >
+            {row.original.subscriptionNumber}
+          </Link>
+        ),
+      },
+      { accessorKey: "memberName", header: t("subscriptions.col.member") },
+      {
+        accessorKey: "subscriptionType",
+        header: t("subscriptions.col.type"),
+        cell: ({ row }) => (
+          <Badge variant="secondary">
+            {formatStatusLabel(row.original.subscriptionType, locale, "subscriptions.type")}
+          </Badge>
+        ),
+      },
+      { accessorKey: "planName", header: t("subscriptions.col.plan") },
+      { accessorKey: "branchName", header: t("subscriptions.col.branch") },
+      {
+        id: "dates",
+        header: t("subscriptions.col.period"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {formatLocaleDate(row.original.startDate, locale)} {arrow}{" "}
+            {formatLocaleDate(row.original.endDate, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "paymentStatus",
+        header: t("subscriptions.col.payment"),
+        cell: ({ row }) => (
+          <Badge variant={row.original.paymentStatus === "completed" ? "default" : "outline"}>
+            {formatStatusLabel(row.original.paymentStatus, locale, "subscriptions.status")}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: t("subscriptions.col.status"),
+        cell: ({ row }) => (
+          <Badge variant={STATUS_VARIANT[row.original.status] ?? "secondary"}>
+            {formatStatusLabel(row.original.status, locale, "subscriptions.status")}
+          </Badge>
+        ),
+      },
+    ];
+  }, [t, locale, dir]);
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
@@ -131,15 +144,15 @@ function SubscriptionsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("subscriptions.status.all")}</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="pending_approval">Pending Approval</SelectItem>
-              <SelectItem value="pending_payment">Pending Payment</SelectItem>
-              <SelectItem value="scheduled">Scheduled</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="frozen">Frozen</SelectItem>
-              <SelectItem value="expired">Expired</SelectItem>
-              <SelectItem value="suspended">Suspended</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="draft">{t("subscriptions.status.draft")}</SelectItem>
+              <SelectItem value="pending_approval">{t("subscriptions.status.pending_approval")}</SelectItem>
+              <SelectItem value="pending_payment">{t("subscriptions.status.pending_payment")}</SelectItem>
+              <SelectItem value="scheduled">{t("subscriptions.status.scheduled")}</SelectItem>
+              <SelectItem value="active">{t("subscriptions.status.active")}</SelectItem>
+              <SelectItem value="frozen">{t("subscriptions.status.frozen")}</SelectItem>
+              <SelectItem value="expired">{t("subscriptions.status.expired")}</SelectItem>
+              <SelectItem value="suspended">{t("subscriptions.status.suspended")}</SelectItem>
+              <SelectItem value="cancelled">{t("subscriptions.status.cancelled")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -148,7 +161,7 @@ function SubscriptionsPage() {
           columns={columns}
           data={query.data?.items ?? []}
           isLoading={query.isPending}
-          emptyMessage="No subscriptions found."
+          emptyMessage={t("subscriptions.emptyList")}
         />
       </div>
     </ProtectedRoute>

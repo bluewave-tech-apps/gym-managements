@@ -44,9 +44,17 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requestCancellationFn } from "@/server/functions/cancellations";
 import { subscriptionDetailsQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
-import { getErrorMessage } from "@/lib/errors";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import {
+  formatLocaleCurrency,
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { addDays } from "@/server/memberships/dates";
 import { recordPaymentFn } from "@/server/functions/payments";
@@ -62,10 +70,12 @@ export const Route = createFileRoute("/_app/subscriptions/$subscriptionId")({
 });
 
 function SubscriptionDetailPage() {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
+  useDocumentTitle("subscriptions.detail.title");
   const { subscriptionId } = Route.useParams();
   const auth = useAuthorization();
   const queryClient = useQueryClient();
+  const arrow = dir === "rtl" ? "←" : "→";
 
   const [renewOpen, setRenewOpen] = React.useState(false);
   const [freezeOpen, setFreezeOpen] = React.useState(false);
@@ -96,22 +106,29 @@ function SubscriptionDetailPage() {
     onSuccess: async (res) => {
       toast.success(
         res.status === "completed"
-          ? `Payment completed — subscription is now ${res.subscriptionStatus}`
-          : "Pending payment recorded for verification",
+          ? t("subscriptions.toast.paymentCompleted", {
+              status: formatStatusLabel(res.subscriptionStatus, locale, "subscriptions.status"),
+            })
+          : t("subscriptions.toast.paymentPending"),
       );
       setPayOpen(false);
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const resumeMutation = useMutation({
     mutationFn: resumeSubscriptionEarlyFn,
     onSuccess: async (res) => {
-      toast.success(`Resumed early (${res.actualDays} day(s) used; new end date ${res.newEndDate})`);
+      toast.success(
+        t("subscriptions.toast.resumedEarly", {
+          days: formatLocaleNumber(res.actualDays, locale),
+          date: formatLocaleDate(res.newEndDate, locale),
+        }),
+      );
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const statusMutation = useMutation({
@@ -127,12 +144,12 @@ function SubscriptionDetailPage() {
       return suspendSubscriptionFn({ data: { subscriptionId, reason: vars.reason } });
     },
     onSuccess: async () => {
-      toast.success("Subscription status updated");
+      toast.success(t("subscriptions.toast.statusUpdated"));
       setReasonDialog(null);
       setActionReason("");
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (subQuery.isPending) return <Skeleton className="h-64 w-full" />;
@@ -141,6 +158,13 @@ function SubscriptionDetailPage() {
   const sub = subQuery.data;
   const activeFreeze = sub.freezes.find((f) => f.status === "active");
   const selectedMethod = methodsQuery.data?.find((m) => m.id === effectivePayMethodId);
+
+  const reasonDialogTitle =
+    reasonDialog === "cancel"
+      ? t("subscriptions.dialog.cancelTitle")
+      : reasonDialog === "suspend"
+        ? t("subscriptions.dialog.suspendTitle")
+        : t("subscriptions.dialog.requestCancelTitle");
 
   return (
     <ProtectedRoute permission="subscriptions.view" screenCode="SCR-SUB-03">
@@ -160,7 +184,7 @@ function SubscriptionDetailPage() {
                 <PermissionGuard permission="payments.create">
                   <Button asChild size="sm">
                     <Link to="/payments/new" search={{ subscriptionId: sub.id }}>
-                      Record Full Payment
+                      {t("subscriptions.action.recordFullPayment")}
                     </Link>
                   </Button>
                 </PermissionGuard>
@@ -169,7 +193,7 @@ function SubscriptionDetailPage() {
                 <PermissionGuard permission="subscriptions.renew">
                   <Button size="sm" variant="outline" onClick={() => setRenewOpen(true)}>
                     <RotateCw className="size-4" aria-hidden="true" />
-                    Renew
+                    {t("subscriptions.action.renew")}
                   </Button>
                 </PermissionGuard>
               ) : null}
@@ -177,7 +201,7 @@ function SubscriptionDetailPage() {
                 <PermissionGuard permission="subscriptions.freeze">
                   <Button size="sm" variant="outline" onClick={() => setFreezeOpen(true)}>
                     <Snowflake className="size-4" aria-hidden="true" />
-                    Freeze
+                    {t("subscriptions.action.freezeShort")}
                   </Button>
                 </PermissionGuard>
               ) : null}
@@ -192,14 +216,14 @@ function SubscriptionDetailPage() {
                       })
                     }
                   >
-                    Resume Early
+                    {t("subscriptions.action.resumeEarly")}
                   </Button>
                 </PermissionGuard>
               ) : null}
               {sub.status === "active" || sub.status === "scheduled" ? (
                 <PermissionGuard permission="subscriptions.suspend">
                   <Button size="sm" variant="outline" onClick={() => setReasonDialog("suspend")}>
-                    Suspend
+                    {t("subscriptions.action.suspend")}
                   </Button>
                 </PermissionGuard>
               ) : null}
@@ -207,13 +231,13 @@ function SubscriptionDetailPage() {
                 ["scheduled", "active", "frozen", "suspended"].includes(sub.status) ? (
                   <PermissionGuard permission="subscription_cancellations.request">
                     <Button size="sm" variant="destructive" onClick={() => setReasonDialog("request_cancel")}>
-                      Request Cancellation
+                      {t("subscriptions.action.requestCancellation")}
                     </Button>
                   </PermissionGuard>
                 ) : (
                   <PermissionGuard permission="subscriptions.cancel">
                     <Button size="sm" variant="destructive" onClick={() => setReasonDialog("cancel")}>
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                   </PermissionGuard>
                 )
@@ -224,11 +248,11 @@ function SubscriptionDetailPage() {
 
         <Tabs defaultValue="overview" className="space-y-4">
           <TabsList className="flex flex-wrap">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="entitlements">Entitlements</TabsTrigger>
-            <TabsTrigger value="usage">Usage Ledger</TabsTrigger>
-            <TabsTrigger value="branch-access">Branch Access</TabsTrigger>
-            <TabsTrigger value="guest-passes">Guest Passes</TabsTrigger>
+            <TabsTrigger value="overview">{t("subscriptions.tab.overview")}</TabsTrigger>
+            <TabsTrigger value="entitlements">{t("subscriptions.tab.entitlements")}</TabsTrigger>
+            <TabsTrigger value="usage">{t("subscriptions.tab.usageLedger")}</TabsTrigger>
+            <TabsTrigger value="branch-access">{t("subscriptions.tab.branchAccess")}</TabsTrigger>
+            <TabsTrigger value="guest-passes">{t("subscriptions.tab.guestPasses")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="entitlements">
@@ -248,134 +272,178 @@ function SubscriptionDetailPage() {
           </TabsContent>
 
           <TabsContent value="overview" className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Lifecycle Status</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex items-center gap-2">
-                <Badge className="capitalize">{sub.status.replace(/_/g, " ")}</Badge>
-                <Badge variant="outline" className="capitalize">Payment: {sub.paymentStatus}</Badge>
-              </div>
-              <div>Start: {sub.startDate}</div>
-              <div>End: {sub.endDate} (orig: {sub.originalEndDate})</div>
-              {sub.statusReason ? (
-                <p className="text-xs text-muted-foreground">{sub.statusReason}</p>
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("subscriptions.detail.lifecycleStatus")}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>{formatStatusLabel(sub.status, locale, "subscriptions.status")}</Badge>
+                    <Badge variant="outline">
+                      {t("subscriptions.detail.paymentBadge", {
+                        status: formatStatusLabel(sub.paymentStatus, locale, "subscriptions.status"),
+                      })}
+                    </Badge>
+                  </div>
+                  <div>{t("subscriptions.detail.start")} {formatLocaleDate(sub.startDate, locale)}</div>
+                  <div>
+                    {t("subscriptions.detail.end")} {formatLocaleDate(sub.endDate, locale)}{" "}
+                    {t("subscriptions.detail.origEnd", {
+                      date: formatLocaleDate(sub.originalEndDate, locale),
+                    })}
+                  </div>
+                  {sub.statusReason ? (
+                    <p className="text-xs text-muted-foreground">{sub.statusReason}</p>
+                  ) : null}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("subscriptions.detail.freezeAllowance")}</CardTitle>
+                  <CardDescription>{t("subscriptions.detail.fromImmutableSnapshot")}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-1 text-sm">
+                  <div>
+                    {t("subscriptions.detail.daysUsed", {
+                      used: formatLocaleNumber(sub.freezeAllowance.usedDays, locale),
+                      max: formatLocaleNumber(sub.freezeAllowance.maxDays, locale),
+                    })}
+                  </div>
+                  <div>
+                    {t("subscriptions.detail.freezesUsed", {
+                      used: formatLocaleNumber(sub.freezeAllowance.usedCount, locale),
+                      max: formatLocaleNumber(sub.freezeAllowance.maxCount, locale),
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {sub.canViewPayments && sub.pricing ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">{t("subscriptions.detail.pricingSnapshot")}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-1 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>{t("subscriptions.detail.base")}</span>
+                      <span dir="ltr" className="font-mono">
+                        {formatLocaleCurrency(sub.pricing.originalPrice, sub.pricing.currencyCode, locale)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>{t("subscriptions.detail.discount")}</span>
+                      <span dir="ltr" className="font-mono">
+                        -{formatLocaleCurrency(sub.pricing.discountAmount, sub.pricing.currencyCode, locale)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>{t("subscriptions.detail.tax")}</span>
+                      <span dir="ltr" className="font-mono">
+                        +{formatLocaleCurrency(sub.pricing.taxAmount, sub.pricing.currencyCode, locale)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t pt-1 font-semibold">
+                      <span>{t("subscriptions.detail.final")}</span>
+                      <span dir="ltr" className="font-mono">
+                        {formatLocaleCurrency(sub.pricing.finalPrice, sub.pricing.currencyCode, locale)}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
               ) : null}
-            </CardContent>
-          </Card>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Freeze Allowance</CardTitle>
-              <CardDescription>From immutable snapshot</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <div>Days: {sub.freezeAllowance.usedDays} / {sub.freezeAllowance.maxDays} used</div>
-              <div>Freezes: {sub.freezeAllowance.usedCount} / {sub.freezeAllowance.maxCount} used</div>
-            </CardContent>
-          </Card>
-
-          {sub.canViewPayments && sub.pricing ? (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Pricing Snapshot</CardTitle>
+                <CardTitle className="text-base">{t("subscriptions.detail.benefitSnapshots")}</CardTitle>
+                <CardDescription>{t("subscriptions.detail.benefitSnapshotsDesc")}</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-1 text-sm font-mono">
-                <div>Base: {sub.pricing.originalPrice} {sub.pricing.currencyCode}</div>
-                <div>Discount: -{sub.pricing.discountAmount}</div>
-                <div>Tax: +{sub.pricing.taxAmount}</div>
-                <div className="font-semibold border-t pt-1">
-                  Final: {sub.pricing.finalPrice} {sub.pricing.currencyCode}
-                </div>
+              <CardContent>
+                {sub.benefitSnapshots.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("subscriptions.detail.noBenefitSnapshots")}</p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {sub.benefitSnapshots.map((b) => (
+                      <div key={b.id} className="rounded-md border p-3 text-sm">
+                        <div className="font-medium">{b.benefitName}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {b.isEnabled
+                            ? String((b.configValue as { value?: unknown }).value ?? t("common.enabled"))
+                            : t("common.disabled")}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
-          ) : null}
-        </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Immutable Benefit Snapshots</CardTitle>
-            <CardDescription>Preserved even if the source membership plan changes later.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {sub.benefitSnapshots.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No benefit snapshots.</p>
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {sub.benefitSnapshots.map((b) => (
-                  <div key={b.id} className="rounded-md border p-3 text-sm">
-                    <div className="font-medium">{b.benefitName}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {b.isEnabled
-                        ? String((b.configValue as { value?: unknown }).value ?? "Enabled")
-                        : "Disabled"}
+            {sub.canViewPayments ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("subscriptions.detail.payments")}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {sub.payments.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t("subscriptions.detail.noPayments")}</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {sub.payments.map((p) => (
+                        <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                          <div>
+                            <Link
+                              to="/payments/$paymentId"
+                              params={{ paymentId: p.id }}
+                              dir="ltr"
+                              className="inline-block font-mono text-xs font-medium text-primary hover:underline"
+                            >
+                              {p.paymentNumber}
+                            </Link>
+                            <p className="text-xs text-muted-foreground">{p.methodName}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span dir="ltr" className="font-mono text-xs">
+                              {formatLocaleCurrency(p.amount, p.currencyCode, locale)}
+                            </span>
+                            <Badge variant="outline">
+                              {formatStatusLabel(p.status, locale, "subscriptions.status")}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
 
-        {sub.canViewPayments ? (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Payments</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {sub.payments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No payment records yet.</p>
-              ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("subscriptions.detail.statusHistory")}</CardTitle>
+              </CardHeader>
+              <CardContent>
                 <div className="space-y-2">
-                  {sub.payments.map((p) => (
-                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                  {sub.statusHistory.map((h) => (
+                    <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
                       <div>
-                        <Link
-                          to="/payments/$paymentId"
-                          params={{ paymentId: p.id }}
-                          className="font-mono text-xs font-medium text-primary hover:underline"
-                        >
-                          {p.paymentNumber}
-                        </Link>
-                        <p className="text-xs text-muted-foreground">{p.methodName}</p>
+                        <span className="text-xs font-medium">
+                          {formatStatusLabel(h.fromStatus ?? "new", locale, "subscriptions.status")}{" "}
+                          {arrow}{" "}
+                          {formatStatusLabel(h.toStatus, locale, "subscriptions.status")}
+                        </span>
+                        {h.reason ? <p className="text-xs text-muted-foreground">{h.reason}</p> : null}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs">{p.amount} {p.currencyCode}</span>
-                        <Badge variant="outline" className="capitalize">{p.status}</Badge>
-                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {formatStatusLabel(h.source, locale, "subscriptions.source")} · {h.actorName} ·{" "}
+                        {formatLocaleDateTime(h.createdAt, locale)}
+                      </span>
                     </div>
                   ))}
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Status History (Append-Only)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {sub.statusHistory.map((h) => (
-                <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
-                  <div>
-                    <span className="font-mono text-xs">
-                      {h.fromStatus ?? "new"} → {h.toStatus}
-                    </span>
-                    {h.reason ? <p className="text-xs text-muted-foreground">{h.reason}</p> : null}
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {h.source} · {h.actorName} · {new Date(h.createdAt).toLocaleString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
 
@@ -397,14 +465,14 @@ function SubscriptionDetailPage() {
         <Dialog open={reasonDialog !== null} onOpenChange={(o) => !o && setReasonDialog(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle className="capitalize">{reasonDialog} Subscription</DialogTitle>
+              <DialogTitle>{reasonDialogTitle}</DialogTitle>
             </DialogHeader>
             <div className="space-y-2">
-              <Label htmlFor="sub-reason">Reason *</Label>
+              <Label htmlFor="sub-reason">{t("subscriptions.dialog.reasonRequired")}</Label>
               <Textarea id="sub-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} />
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setReasonDialog(null)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setReasonDialog(null)}>{t("common.cancel")}</Button>
               <Button
                 variant={reasonDialog === "cancel" || reasonDialog === "request_cancel" ? "destructive" : "default"}
                 disabled={statusMutation.isPending || actionReason.trim().length < 3}
@@ -412,7 +480,7 @@ function SubscriptionDetailPage() {
                   reasonDialog && statusMutation.mutate({ type: reasonDialog, reason: actionReason.trim() })
                 }
               >
-                Confirm
+                {t("common.confirm")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -422,20 +490,23 @@ function SubscriptionDetailPage() {
           <Dialog open={payOpen} onOpenChange={setPayOpen}>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Record Full Payment</DialogTitle>
+                <DialogTitle>{t("subscriptions.action.recordFullPayment")}</DialogTitle>
               </DialogHeader>
               <div className="space-y-3">
                 <div className="text-sm">
-                  Full amount due: <strong className="font-mono">{sub.pricing.finalPrice} {sub.pricing.currencyCode}</strong>
+                  {t("subscriptions.dialog.fullAmountDue")}{" "}
+                  <strong dir="ltr" className="font-mono">
+                    {formatLocaleCurrency(sub.pricing.finalPrice, sub.pricing.currencyCode, locale)}
+                  </strong>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Payment Method</Label>
+                  <Label>{t("subscriptions.dialog.paymentMethod")}</Label>
                   <Select value={effectivePayMethodId} onValueChange={setPayMethodId}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {(methodsQuery.data ?? []).map((m) => (
                         <SelectItem key={m.id} value={m.id}>
-                          {m.name} {m.requiresVerification ? "(Requires verification)" : ""}
+                          {m.name} {m.requiresVerification ? t("subscriptions.dialog.requiresVerification") : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -443,13 +514,15 @@ function SubscriptionDetailPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="pay-ref">
-                    Transaction Reference {selectedMethod?.requiresReference ? "*" : "(optional)"}
+                    {selectedMethod?.requiresReference
+                      ? t("subscriptions.dialog.txRefRequired")
+                      : t("subscriptions.dialog.txRefOptional")}
                   </Label>
-                  <Input id="pay-ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
+                  <Input id="pay-ref" dir="ltr" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setPayOpen(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setPayOpen(false)}>{t("common.cancel")}</Button>
                 <Button
                   disabled={payMutation.isPending || !effectivePayMethodId}
                   onClick={() =>
@@ -466,7 +539,9 @@ function SubscriptionDetailPage() {
                     })
                   }
                 >
-                  {selectedMethod?.requiresVerification ? "Submit Pending Payment" : "Complete Payment"}
+                  {selectedMethod?.requiresVerification
+                    ? t("subscriptions.dialog.submitPendingPayment")
+                    : t("subscriptions.dialog.completePayment")}
                 </Button>
               </DialogFooter>
             </DialogContent>

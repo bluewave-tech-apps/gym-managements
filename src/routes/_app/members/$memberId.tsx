@@ -32,9 +32,15 @@ import {
   MemberTagsControl,
 } from "@/features/members/components/profile-tabs-panels";
 import { memberProfileQueryOptions } from "@/features/members/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
-import { formatLocaleDate, formatLocaleDateTime } from "@/lib/i18n-utils";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
+import { formatStatusLabel } from "@/lib/i18n/index";
 import { membershipKeys } from "@/lib/query-keys";
 import { issueMemberQrCredentialFn } from "@/server/functions/members";
 
@@ -47,6 +53,7 @@ function MemberProfilePage() {
   const { memberId } = Route.useParams();
   const qc = useQueryClient();
   const { t, locale } = useI18n();
+  useDocumentTitle("members.profile.title");
   const profileQ = useQuery(memberProfileQueryOptions(memberId));
   const [statusOpen, setStatusOpen] = React.useState(false);
   const [qrToken, setQrToken] = React.useState<string | null>(null);
@@ -56,9 +63,9 @@ function MemberProfilePage() {
     onSuccess: async (res) => {
       setQrToken(res.rawToken);
       await qc.invalidateQueries({ queryKey: membershipKeys.members.detail(memberId) });
-      toast.success("New QR credential issued");
+      toast.success(t("members.qr.issued"));
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (profileQ.isLoading) {
@@ -72,7 +79,12 @@ function MemberProfilePage() {
   }
 
   if (profileQ.error || !profileQ.data) {
-    return <ErrorState error={profileQ.error ?? new Error("Member not found")} onRetry={() => void profileQ.refetch()} />;
+    return (
+      <ErrorState
+        error={profileQ.error ?? new Error(t("members.notFound"))}
+        onRetry={() => void profileQ.refetch()}
+      />
+    );
   }
 
   const { member, permissions, currentSubscription, subscriptions, payments, activityTimeline } =
@@ -89,24 +101,29 @@ function MemberProfilePage() {
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members">
                   <ArrowLeft className="size-4 rtl:rotate-180" />
-                  {t("common.back", "Members")}
+                  {t("common.back")}
                 </Link>
               </Button>
               <PermissionGuard permission="membership_access.credentials.manage">
-                <Button variant="outline" size="sm" disabled={issueQr.isPending} onClick={() => issueQr.mutate()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={issueQr.isPending}
+                  onClick={() => issueQr.mutate()}
+                >
                   <QrCode className="size-4" />
-                  {member.activeQrCredential ? "Rotate QR" : "Issue QR"}
+                  {member.activeQrCredential ? t("members.qr.rotateQr") : t("members.qr.issueQr")}
                 </Button>
               </PermissionGuard>
               <Button variant="outline" size="sm" onClick={() => setStatusOpen(true)}>
                 <ShieldAlert className="size-4" />
-                {t("members.changeStatus", "Change Status")}
+                {t("members.changeStatus")}
               </Button>
               <PermissionGuard permission="members.update">
                 <Button size="sm" asChild>
                   <Link to="/members/$memberId/edit" params={{ memberId }}>
                     <Edit className="size-4" />
-                    {t("common.edit", "Edit")}
+                    {t("common.edit")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -122,34 +139,64 @@ function MemberProfilePage() {
                 fullName={member.fullName}
                 signedAvatarUrl={member.signedAvatarUrl}
                 canUpload={permissions.canUploadDocuments}
-                onUploaded={() => void qc.invalidateQueries({ queryKey: membershipKeys.members.detail(memberId) })}
+                onUploaded={() =>
+                  void qc.invalidateQueries({ queryKey: membershipKeys.members.detail(memberId) })
+                }
               />
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={member.status === "active" ? "default" : member.status === "suspended" || member.status === "blocked" ? "destructive" : "outline"}>
-                    {t(`members.status.${member.status}`, member.status)}
+                  <Badge
+                    variant={
+                      member.status === "active"
+                        ? "default"
+                        : member.status === "suspended" || member.status === "blocked"
+                          ? "destructive"
+                          : "outline"
+                    }
+                  >
+                    {formatStatusLabel(member.status, locale, "members.status")}
                   </Badge>
                   {member.mergedIntoMemberId ? (
-                    <Badge variant="destructive">Merged record</Badge>
+                    <Badge variant="destructive">{t("members.profile.mergedRecord")}</Badge>
                   ) : null}
                   {currentSubscription ? (
-                    <Badge variant="secondary">Sub: {currentSubscription.status}</Badge>
+                    <Badge variant="secondary">
+                      {t("members.profile.subBadge", {
+                        status: formatStatusLabel(
+                          currentSubscription.status,
+                          locale,
+                          "members.subStatus",
+                        ),
+                      })}
+                    </Badge>
                   ) : (
-                    <Badge variant="outline">{t("members.noSubscription", "No subscription")}</Badge>
+                    <Badge variant="outline">{t("members.noSubscription")}</Badge>
                   )}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  <span className="font-mono">{member.primaryPhone ?? "—"}</span>
-                  {member.email ? ` · ${member.email}` : ""}
+                  <span className="font-mono" dir="ltr">
+                    {member.primaryPhone ?? "—"}
+                  </span>
+                  {member.email ? (
+                    <>
+                      {" · "}
+                      <span dir="ltr">{member.email}</span>
+                    </>
+                  ) : null}
                 </p>
                 <MemberTagsControl
                   memberId={memberId}
-                  assignedTagIds={member.tags.map((t) => t.id)}
+                  assignedTagIds={member.tags.map((tag) => tag.id)}
                   canManage={permissions.canManageTags}
                 />
               </div>
             </div>
-            <Button variant="ghost" size="icon-sm" onClick={() => void profileQ.refetch()} aria-label="Refresh profile">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => void profileQ.refetch()}
+              aria-label={t("members.profile.refreshAria")}
+            >
               <RefreshCw className="size-4" />
             </Button>
           </CardContent>
@@ -157,71 +204,126 @@ function MemberProfilePage() {
 
         <Tabs defaultValue="overview" className="w-full">
           <TabsList>
-            <TabsTrigger value="overview">{t("members.tab.overview", "Overview")}</TabsTrigger>
-            <TabsTrigger value="personal">{t("members.tab.personal", "Personal")}</TabsTrigger>
-            <TabsTrigger value="contacts">{t("members.tab.contacts", "Contacts")}</TabsTrigger>
-            <TabsTrigger value="addresses">{t("members.tab.addresses", "Addresses")}</TabsTrigger>
-            <TabsTrigger value="emergency">{t("members.tab.emergency", "Emergency")}</TabsTrigger>
-            <TabsTrigger value="guardians">{t("members.tab.guardians", "Guardians")}</TabsTrigger>
+            <TabsTrigger value="overview">{t("members.tab.overview")}</TabsTrigger>
+            <TabsTrigger value="personal">{t("members.tab.personal")}</TabsTrigger>
+            <TabsTrigger value="contacts">{t("members.tab.contacts")}</TabsTrigger>
+            <TabsTrigger value="addresses">{t("members.tab.addresses")}</TabsTrigger>
+            <TabsTrigger value="emergency">{t("members.tab.emergency")}</TabsTrigger>
+            <TabsTrigger value="guardians">{t("members.tab.guardians")}</TabsTrigger>
             {permissions.canViewMedical ? (
-              <TabsTrigger value="medical">{t("members.tab.medical", "Medical")}</TabsTrigger>
+              <TabsTrigger value="medical">{t("members.tab.medical")}</TabsTrigger>
             ) : null}
-            <TabsTrigger value="documents">{t("members.tab.documents", "Documents")}</TabsTrigger>
-            <TabsTrigger value="consents">{t("members.tab.consents", "Consents")}</TabsTrigger>
-            <TabsTrigger value="notes">{t("members.tab.notes", "Notes")}</TabsTrigger>
+            <TabsTrigger value="documents">{t("members.tab.documents")}</TabsTrigger>
+            <TabsTrigger value="consents">{t("members.tab.consents")}</TabsTrigger>
+            <TabsTrigger value="notes">{t("members.tab.notes")}</TabsTrigger>
             {permissions.canViewSubscriptions ? (
-              <TabsTrigger value="memberships">{t("members.tab.memberships", "Memberships")}</TabsTrigger>
+              <TabsTrigger value="memberships">{t("members.tab.memberships")}</TabsTrigger>
             ) : null}
             {permissions.canViewAttendance ? (
-              <TabsTrigger value="attendance">{t("members.tab.attendance", "Attendance")}</TabsTrigger>
+              <TabsTrigger value="attendance">{t("members.tab.attendance")}</TabsTrigger>
             ) : null}
-            <TabsTrigger value="qr">{t("members.tab.qr", "QR Credentials")}</TabsTrigger>
-            <TabsTrigger value="training">{t("members.tab.training", "Training")}</TabsTrigger>
+            <TabsTrigger value="qr">{t("members.tab.qr")}</TabsTrigger>
+            <TabsTrigger value="training">{t("members.tab.training")}</TabsTrigger>
             {permissions.canViewPayments ? (
-              <TabsTrigger value="payments">{t("members.tab.payments", "Payments")}</TabsTrigger>
+              <TabsTrigger value="payments">{t("members.tab.payments")}</TabsTrigger>
             ) : null}
             {permissions.canViewHistory ? (
-              <TabsTrigger value="history">{t("members.tab.history", "Status History")}</TabsTrigger>
+              <TabsTrigger value="history">{t("members.tab.history")}</TabsTrigger>
             ) : null}
             {permissions.canViewHistory ? (
-              <TabsTrigger value="timeline">{t("members.tab.timeline", "Timeline")}</TabsTrigger>
+              <TabsTrigger value="timeline">{t("members.tab.timeline")}</TabsTrigger>
             ) : null}
           </TabsList>
 
           <TabsContent value="overview">
             <div className="grid gap-4 md:grid-cols-3">
               <Card>
-                <CardHeader><CardTitle className="text-sm">Identity</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-sm">{t("members.profile.identity")}</CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-1 text-sm">
-                  <p>Code: <span className="font-mono">{member.memberNumber}</span></p>
-                  <p>Status: {t(`members.status.${member.status}`, member.status)}</p>
-                  <p>Registered: {formatLocaleDate(member.joinedAt ?? member.createdAt, locale)}</p>
-                  <p>Branch: {member.registrationBranchName ?? "—"}</p>
-                  <p>Preferred: {member.preferredBranchName ?? "—"}</p>
+                  <p>
+                    {t("members.profile.codeLabel")}{" "}
+                    <span className="font-mono" dir="ltr">
+                      {member.memberNumber}
+                    </span>
+                  </p>
+                  <p>
+                    {t("members.profile.statusLabel")}{" "}
+                    {formatStatusLabel(member.status, locale, "members.status")}
+                  </p>
+                  <p>
+                    {t("members.profile.registeredLabel")}{" "}
+                    {formatLocaleDate(member.joinedAt ?? member.createdAt, locale)}
+                  </p>
+                  <p>
+                    {t("members.profile.branchLabel")} {member.registrationBranchName ?? "—"}
+                  </p>
+                  <p>
+                    {t("members.profile.preferredBranchLabel")} {member.preferredBranchName ?? "—"}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-sm">Contact Summary</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-sm">{t("members.profile.contactSummary")}</CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-1 text-sm">
-                  <p>Phone: <span className="font-mono">{member.primaryPhone ?? "—"}</span></p>
-                  <p>Email: {member.email ?? "—"}</p>
-                  <p>Preferred Channel: {member.preferredContactMethod}</p>
-                  <p>QR Credential: {member.activeQrCredential ? `Active (${member.activeQrCredential.credentialPrefix}…)` : "Not issued"}</p>
+                  <p>
+                    {t("members.profile.phoneLabel")}{" "}
+                    <span className="font-mono" dir="ltr">
+                      {member.primaryPhone ?? "—"}
+                    </span>
+                  </p>
+                  <p>
+                    {t("members.profile.emailLabel")}{" "}
+                    <span dir="ltr">{member.email ?? "—"}</span>
+                  </p>
+                  <p>
+                    {t("members.profile.preferredChannelLabel")}{" "}
+                    {t(
+                      `members.contactMethod.${member.preferredContactMethod}`,
+                      member.preferredContactMethod,
+                    )}
+                  </p>
+                  <p>
+                    {t("members.profile.qrCredentialLabel")}{" "}
+                    {member.activeQrCredential ? (
+                      <>
+                        {t("members.profile.qrActive", {
+                          prefix: member.activeQrCredential.credentialPrefix,
+                        })}
+                      </>
+                    ) : (
+                      t("members.profile.qrNotIssued")
+                    )}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-sm">Current Subscription (Read-Only)</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-sm">
+                    {t("members.profile.currentSubscription")}
+                  </CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-1 text-sm">
                   {currentSubscription ? (
                     <>
                       <p className="font-medium">{currentSubscription.planName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {currentSubscription.startDate} → {currentSubscription.endDate}
+                      <p className="text-xs text-muted-foreground" dir="ltr">
+                        {formatLocaleDate(currentSubscription.startDate, locale)} →{" "}
+                        {formatLocaleDate(currentSubscription.endDate, locale)}
                       </p>
-                      <Badge>{currentSubscription.status}</Badge>
+                      <Badge>
+                        {formatStatusLabel(
+                          currentSubscription.status,
+                          locale,
+                          "members.subStatus",
+                        )}
+                      </Badge>
                     </>
                   ) : (
-                    <p className="text-muted-foreground">{t("members.noSubscription", "No active subscription")}</p>
+                    <p className="text-muted-foreground">{t("members.noSubscription")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -230,15 +332,61 @@ function MemberProfilePage() {
 
           <TabsContent value="personal">
             <Card>
-              <CardHeader><CardTitle className="text-base">Personal Information</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-base">{t("members.profile.personalInfo")}</CardTitle>
+              </CardHeader>
               <CardContent className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                <div><span className="text-xs text-muted-foreground">First Name</span><p className="font-medium">{member.firstName}</p></div>
-                <div><span className="text-xs text-muted-foreground">Middle Name</span><p className="font-medium">{member.middleName ?? "—"}</p></div>
-                <div><span className="text-xs text-muted-foreground">Last Name</span><p className="font-medium">{member.lastName}</p></div>
-                <div><span className="text-xs text-muted-foreground">Date of Birth</span><p className="font-medium">{formatLocaleDate(member.dateOfBirth, locale)}</p></div>
-                <div><span className="text-xs text-muted-foreground">Gender</span><p className="font-medium">{member.gender ?? "—"}</p></div>
-                <div><span className="text-xs text-muted-foreground">Nationality</span><p className="font-medium">{locale === "ar" ? member.nationalityNameAr ?? "—" : member.nationalityNameEn ?? "—"}</p></div>
-                <div><span className="text-xs text-muted-foreground">National ID</span><p className="font-mono font-medium">{member.nationalId ?? (permissions.canViewSensitive ? "—" : "Restricted")}</p></div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.firstName")}
+                  </span>
+                  <p className="font-medium">{member.firstName}</p>
+                </div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.middleName")}
+                  </span>
+                  <p className="font-medium">{member.middleName ?? "—"}</p>
+                </div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.lastName")}
+                  </span>
+                  <p className="font-medium">{member.lastName}</p>
+                </div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.dateOfBirth")}
+                  </span>
+                  <p className="font-medium">{formatLocaleDate(member.dateOfBirth, locale)}</p>
+                </div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.gender")}
+                  </span>
+                  <p className="font-medium">
+                    {member.gender ? t(`members.gender.${member.gender}`, member.gender) : "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.nationality")}
+                  </span>
+                  <p className="font-medium">
+                    {locale === "ar"
+                      ? (member.nationalityNameAr ?? "—")
+                      : (member.nationalityNameEn ?? "—")}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    {t("members.profile.nationalId")}
+                  </span>
+                  <p className="font-mono font-medium" dir="ltr">
+                    {member.nationalId ??
+                      (permissions.canViewSensitive ? "—" : t("members.profile.restricted"))}
+                  </p>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -248,11 +396,19 @@ function MemberProfilePage() {
           </TabsContent>
 
           <TabsContent value="addresses">
-            <MemberAddressesPanel memberId={memberId} canView={permissions.canViewSensitive} canManage={permissions.canManageContacts} />
+            <MemberAddressesPanel
+              memberId={memberId}
+              canView={permissions.canViewSensitive}
+              canManage={permissions.canManageContacts}
+            />
           </TabsContent>
 
           <TabsContent value="emergency">
-            <MemberEmergencyPanel memberId={memberId} canView={permissions.canViewSensitive} canManage={permissions.canManageContacts} />
+            <MemberEmergencyPanel
+              memberId={memberId}
+              canView={permissions.canViewSensitive}
+              canManage={permissions.canManageContacts}
+            />
           </TabsContent>
 
           <TabsContent value="guardians">
@@ -261,12 +417,20 @@ function MemberProfilePage() {
 
           {permissions.canViewMedical ? (
             <TabsContent value="medical">
-              <MemberMedicalPanel memberId={memberId} canView={permissions.canViewMedical} canUpdate={permissions.canUpdateMedical} />
+              <MemberMedicalPanel
+                memberId={memberId}
+                canView={permissions.canViewMedical}
+                canUpdate={permissions.canUpdateMedical}
+              />
             </TabsContent>
           ) : null}
 
           <TabsContent value="documents">
-            <MemberDocumentsPanel memberId={memberId} canView={permissions.canViewDocuments} canUpload={permissions.canUploadDocuments} />
+            <MemberDocumentsPanel
+              memberId={memberId}
+              canView={permissions.canViewDocuments}
+              canUpload={permissions.canUploadDocuments}
+            />
           </TabsContent>
 
           <TabsContent value="consents">
@@ -274,26 +438,52 @@ function MemberProfilePage() {
           </TabsContent>
 
           <TabsContent value="notes">
-            <MemberNotesPanel memberId={memberId} canView={permissions.canViewNotes} canManage={permissions.canManageNotes} />
+            <MemberNotesPanel
+              memberId={memberId}
+              canView={permissions.canViewNotes}
+              canManage={permissions.canManageNotes}
+            />
           </TabsContent>
 
           {permissions.canViewSubscriptions ? (
             <TabsContent value="memberships">
               <Card>
-                <CardHeader><CardTitle className="text-base">Memberships (Read-Only Integration)</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {t("members.profile.membershipsTitle")}
+                  </CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-2">
                   {subscriptions.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No subscriptions found.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("members.profile.noSubscriptions")}
+                    </p>
                   ) : (
                     subscriptions.map((s) => (
-                      <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                      <div
+                        key={s.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+                      >
                         <div>
-                          <Link to="/subscriptions/$subscriptionId" params={{ subscriptionId: s.id }} className="font-medium hover:underline">
-                            {s.planName} ({s.subscriptionNumber})
+                          <Link
+                            to="/subscriptions/$subscriptionId"
+                            params={{ subscriptionId: s.id }}
+                            className="font-medium hover:underline"
+                          >
+                            {s.planName}{" "}
+                            <span dir="ltr">({s.subscriptionNumber})</span>
                           </Link>
-                          <p className="text-xs text-muted-foreground">{s.branchName} · {s.startDate} → {s.endDate}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {s.branchName} ·{" "}
+                            <span dir="ltr">
+                              {formatLocaleDate(s.startDate, locale)} →{" "}
+                              {formatLocaleDate(s.endDate, locale)}
+                            </span>
+                          </p>
                         </div>
-                        <Badge variant="outline">{s.status}</Badge>
+                        <Badge variant="outline">
+                          {formatStatusLabel(s.status, locale, "members.subStatus")}
+                        </Badge>
                       </div>
                     ))
                   )}
@@ -321,24 +511,25 @@ function MemberProfilePage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
-                  <span>Training Assessments & Programs</span>
+                  <span>{t("members.profile.trainingTitle")}</span>
                   <div className="flex gap-2">
                     <PermissionGuard permission="training_programs.assessments.view">
                       <Button asChild size="sm" variant="outline">
-                        <Link to="/assessments">Assessments</Link>
+                        <Link to="/assessments">{t("members.profile.assessments")}</Link>
                       </Button>
                     </PermissionGuard>
                     <PermissionGuard permission="training_programs.assignments.create">
                       <Button asChild size="sm">
-                        <Link to="/program-assignments/new">Assign Program</Link>
+                        <Link to="/program-assignments/new">
+                          {t("members.profile.assignProgram")}
+                        </Link>
                       </Button>
                     </PermissionGuard>
                   </div>
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-muted-foreground text-sm">
-                View this member&apos;s assessments, active personalized program snapshots, workouts,
-                and progress from the Training Programs module.
+                {t("members.profile.trainingDescription")}
               </CardContent>
             </Card>
           </TabsContent>
@@ -346,15 +537,27 @@ function MemberProfilePage() {
           {permissions.canViewPayments ? (
             <TabsContent value="payments">
               <Card>
-                <CardHeader><CardTitle className="text-base">Payments History (Read-Only)</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("members.profile.paymentsTitle")}</CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-2">
                   {payments.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No payments recorded.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("members.profile.noPayments")}
+                    </p>
                   ) : (
                     payments.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between rounded-md border p-2.5 text-sm">
-                        <span>{p.paymentNumber} · {p.methodName}</span>
-                        <span className="font-mono text-xs">{p.amount} {p.currencyCode} · {p.status}</span>
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between rounded-md border p-2.5 text-sm"
+                      >
+                        <span>
+                          <span dir="ltr">{p.paymentNumber}</span> · {p.methodName}
+                        </span>
+                        <span className="font-mono text-xs" dir="ltr">
+                          {formatLocaleNumber(p.amount, locale)} {p.currencyCode} ·{" "}
+                          {formatStatusLabel(p.status, locale, "payments.status")}
+                        </span>
                       </div>
                     ))
                   )}
@@ -372,15 +575,30 @@ function MemberProfilePage() {
           {permissions.canViewHistory ? (
             <TabsContent value="timeline">
               <Card>
-                <CardHeader><CardTitle className="text-base">Activity Timeline</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {t("members.profile.activityTimeline")}
+                  </CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-2">
                   {activityTimeline.map((ev) => (
-                    <div key={ev.id} className="flex items-center justify-between rounded-md border p-2.5 text-sm">
-                      <span className="font-mono text-xs">{ev.action}</span>
-                      <span className="text-xs text-muted-foreground">{ev.actorName} · {formatLocaleDateTime(ev.createdAt, locale)}</span>
+                    <div
+                      key={ev.id}
+                      className="flex items-center justify-between rounded-md border p-2.5 text-sm"
+                    >
+                      <span className="font-mono text-xs" dir="ltr">
+                        {ev.action}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {ev.actorName} · {formatLocaleDateTime(ev.createdAt, locale)}
+                      </span>
                     </div>
                   ))}
-                  {activityTimeline.length === 0 ? <p className="text-sm text-muted-foreground">No audit events yet.</p> : null}
+                  {activityTimeline.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("members.profile.noAuditEvents")}
+                    </p>
+                  ) : null}
                 </CardContent>
               </Card>
             </TabsContent>
@@ -398,7 +616,9 @@ function MemberProfilePage() {
         {qrToken ? (
           <MemberQrCardDialog
             open={Boolean(qrToken)}
-            onOpenChange={(open) => { if (!open) setQrToken(null); }}
+            onOpenChange={(open) => {
+              if (!open) setQrToken(null);
+            }}
             memberName={member.fullName}
             memberNumber={member.memberNumber}
             branchName={member.registrationBranchName}

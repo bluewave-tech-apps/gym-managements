@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { programKeys } from "@/lib/query-keys";
 import { getTrainingProgramFn } from "@/server/functions/training-programs";
 import {
@@ -26,6 +28,9 @@ export const Route = createFileRoute("/_app/training-programs/$programId")({
 });
 
 function ProgramDetailPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.detail.pageTitle");
+
   const { programId } = Route.useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -49,12 +54,14 @@ function ProgramDetailPage() {
         data: {
           programId,
           sourceVersionId,
-          title: newTitle.trim() || `${q.data?.name ?? "Program"} Draft`,
+          title:
+            newTitle.trim() ||
+            t("training.detail.defaultDraftTitle", { name: q.data?.name ?? t("training.detail.fallbackTitle") }),
           durationWeeks: Math.max(1, Number(durationWeeks) || 4),
         },
       }),
     onSuccess: (res) => {
-      toast.success(`Created draft Version ${res.versionNumber}.`);
+      toast.success(t("training.detail.draftCreatedToast", { number: formatLocaleNumber(res.versionNumber, locale) }));
       setNewTitle("");
       void qc.invalidateQueries({ queryKey: programKeys.versions(programId) });
       void navigate({
@@ -63,7 +70,7 @@ function ProgramDetailPage() {
         search: { versionId: res.id },
       });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -77,19 +84,19 @@ function ProgramDetailPage() {
     >
       <div className="space-y-6">
         <PageHeader
-          title={p?.name ?? "Program"}
-          description={p ? `${p.code} · ${p.categoryName}` : "Loading..."}
+          title={p?.name ?? t("training.detail.fallbackTitle")}
+          description={p ? `${p.code} · ${p.categoryName}` : t("training.detail.loading")}
           actions={
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm">
                 <Link to="/training-programs">
-                  <ArrowLeft className="size-4 rtl:rotate-180" /> Back
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t("training.detail.back")}
                 </Link>
               </Button>
               {versions.length >= 2 ? (
                 <Button asChild variant="outline" size="sm">
                   <Link to="/training-programs/$programId/compare" params={{ programId }}>
-                    <GitCompare className="size-4" /> Compare Versions
+                    <GitCompare className="size-4" aria-hidden="true" /> {t("training.detail.compareVersions")}
                   </Link>
                 </Button>
               ) : null}
@@ -102,9 +109,9 @@ function ProgramDetailPage() {
             <Card className="lg:col-span-2">
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
-                  <span>Program Versions</span>
-                  <Badge variant="outline" className="capitalize">
-                    {p.status}
+                  <span>{t("training.detail.versionsTitle")}</span>
+                  <Badge variant="outline">
+                    {formatStatusLabel(p.status, locale, "training.status")}
                   </Badge>
                 </CardTitle>
               </CardHeader>
@@ -114,16 +121,17 @@ function ProgramDetailPage() {
                 >
                   <div className="grid gap-2 rounded-md border p-3 md:grid-cols-4">
                     <div className="space-y-1 md:col-span-2">
-                      <Label className="text-xs">New Version Title</Label>
+                      <Label className="text-xs">{t("training.detail.newVersionTitle")}</Label>
                       <Input
-                        placeholder="e.g. V2 Strength Focus"
+                        placeholder={t("training.detail.newVersionPlaceholder")}
                         value={newTitle}
                         onChange={(e) => setNewTitle(e.target.value)}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs">Weeks</Label>
+                      <Label className="text-xs">{t("training.detail.weeks")}</Label>
                       <Input
+                        dir="ltr"
                         type="number"
                         min={1}
                         max={104}
@@ -138,8 +146,8 @@ function ProgramDetailPage() {
                         disabled={createVerMut.isPending}
                         onClick={() => createVerMut.mutate(versions[0]?.id)}
                       >
-                        <Plus className="size-4" />
-                        {versions.length > 0 ? "New Version" : "Create V1"}
+                        <Plus className="size-4" aria-hidden="true" />
+                        {versions.length > 0 ? t("training.detail.newVersionBtn") : t("training.detail.createV1Btn")}
                       </Button>
                     </div>
                   </div>
@@ -147,7 +155,7 @@ function ProgramDetailPage() {
 
                 {versions.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
-                    No template versions yet. Create V1 to open the Program Builder.
+                    {t("training.detail.noVersions")}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -159,18 +167,22 @@ function ProgramDetailPage() {
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2 font-medium">
                             <span>
-                              V{v.versionNumber} — {v.title}
+                              {t("training.detail.versionLabel", {
+                                number: formatLocaleNumber(v.versionNumber, locale),
+                                title: v.title,
+                              })}
                             </span>
-                            <Badge
-                              variant={v.status === "published" ? "default" : "outline"}
-                              className="capitalize"
-                            >
-                              {v.status}
+                            <Badge variant={v.status === "published" ? "default" : "outline"}>
+                              {formatStatusLabel(v.status, locale, "training.status")}
                             </Badge>
                           </div>
                           <div className="text-muted-foreground text-xs">
-                            {v.durationWeeks} weeks · {v.weekCount} built weeks · {v.sessionCount}{" "}
-                            sessions · {v.assignmentCount} member snapshots
+                            {t("training.detail.versionMeta", {
+                              durationWeeks: formatLocaleNumber(v.durationWeeks, locale),
+                              weekCount: formatLocaleNumber(v.weekCount, locale),
+                              sessionCount: formatLocaleNumber(v.sessionCount, locale),
+                              assignmentCount: formatLocaleNumber(v.assignmentCount, locale),
+                            })}
                           </div>
                         </div>
                         <Button asChild size="sm" variant="outline">
@@ -179,8 +191,8 @@ function ProgramDetailPage() {
                             params={{ programId }}
                             search={{ versionId: v.id }}
                           >
-                            <Wrench className="size-4" />
-                            {v.status === "draft" ? "Edit in Builder" : "View Snapshot"}
+                            <Wrench className="size-4" aria-hidden="true" />
+                            {v.status === "draft" ? t("training.detail.editInBuilder") : t("training.detail.viewSnapshot")}
                           </Link>
                         </Button>
                       </div>
@@ -192,15 +204,17 @@ function ProgramDetailPage() {
 
             <Card className="h-fit">
               <CardHeader>
-                <CardTitle className="text-base">Linked Group Classes ({p.classes.length})</CardTitle>
+                <CardTitle className="text-base">
+                  {t("training.detail.linkedClassesTitle", { count: formatLocaleNumber(p.classes.length, locale) })}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
-                <p className="text-muted-foreground text-xs">{p.description ?? "No description."}</p>
+                <p className="text-muted-foreground text-xs">{p.description ?? t("training.detail.noDescription")}</p>
                 {p.classes.map((c) => (
                   <div key={c.id} className="flex justify-between rounded border px-2 py-1.5">
                     <span>{c.name}</span>
-                    <Badge variant="outline" className="capitalize">
-                      {c.status}
+                    <Badge variant="outline">
+                      {formatStatusLabel(c.status, locale, "training.status")}
                     </Badge>
                   </div>
                 ))}

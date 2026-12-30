@@ -1,6 +1,9 @@
 import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
 
 export function SessionStatusBadge({ status }: { status: string }) {
+  const { locale } = useI18n();
   const variant =
     status === "completed"
       ? "secondary"
@@ -13,23 +16,27 @@ export function SessionStatusBadge({ status }: { status: string }) {
             : "default";
 
   return (
-    <Badge variant={variant} className="capitalize">
-      {status.replace("_", " ")}
+    <Badge variant={variant}>
+      {formatStatusLabel(status, locale, "scheduling.status")}
     </Badge>
   );
 }
 
 export function BookingAvailabilityBadge({ availability }: { availability: string }) {
+  const { t, locale } = useI18n();
   const variant =
     availability === "open" ? "default" : availability === "closed" ? "secondary" : "outline";
   return (
-    <Badge variant={variant} className="capitalize">
-      Booking: {availability.replace("_", " ")}
+    <Badge variant={variant}>
+      {t("scheduling.badge.bookingAvailability", {
+        status: formatStatusLabel(availability, locale, "scheduling.bookingAvailability"),
+      })}
     </Badge>
   );
 }
 
 export function ConflictSeverityBadge({ severity }: { severity: string }) {
+  const { locale } = useI18n();
   const variant =
     severity === "blocking"
       ? "destructive"
@@ -37,8 +44,8 @@ export function ConflictSeverityBadge({ severity }: { severity: string }) {
         ? "secondary"
         : "outline";
   return (
-    <Badge variant={variant} className="capitalize">
-      {severity}
+    <Badge variant={variant}>
+      {formatStatusLabel(severity, locale, "scheduling.severity")}
     </Badge>
   );
 }

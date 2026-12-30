@@ -13,7 +13,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import {
   completeWorkoutFn,
   getWorkoutDetailFn,
@@ -58,6 +65,7 @@ function ExerciseLogCard({
     notes: string | null;
   }) => void;
 }) {
+  const { t, locale } = useI18n();
   const [sets, setSets] = useState(String(ex.actualSets ?? ""));
   const [reps, setReps] = useState(String(ex.actualReps ?? ""));
   const [weight, setWeight] = useState(String(ex.actualWeight ?? ""));
@@ -71,12 +79,12 @@ function ExerciseLogCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-medium">
           {ex.exerciseName}
-          <Badge variant="outline" className="text-[10px] capitalize">
-            {ex.completionStatus}
+          <Badge variant="outline" className="text-[10px]">
+            {formatStatusLabel(ex.completionStatus, locale, "workouts.completionStatus")}
           </Badge>
           {ex.isCorrected ? (
             <Badge variant="secondary" className="text-[10px]">
-              Corrected
+              {t("workouts.detail.badge.corrected")}
             </Badge>
           ) : null}
         </div>
@@ -99,7 +107,7 @@ function ExerciseLogCard({
               })
             }
           >
-            <Save className="size-3.5" /> Save Completed
+            <Save className="size-3.5" /> {t("workouts.action.saveCompleted")}
           </Button>
           <Button
             size="sm"
@@ -119,24 +127,67 @@ function ExerciseLogCard({
               })
             }
           >
-            Skip
+            {t("workouts.action.skip")}
           </Button>
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
-        <Input type="number" placeholder="Sets" value={sets} onChange={(e) => setSets(e.target.value)} />
-        <Input type="number" placeholder="Reps" value={reps} onChange={(e) => setReps(e.target.value)} />
-        <Input type="number" placeholder="Weight" value={weight} onChange={(e) => setWeight(e.target.value)} />
-        <Input type="number" placeholder="Dur (s)" value={dur} onChange={(e) => setDur(e.target.value)} />
-        <Input type="number" placeholder="Dist (m)" value={dist} onChange={(e) => setDist(e.target.value)} />
-        <Input type="number" placeholder="RPE 1-10" value={rpe} onChange={(e) => setRpe(e.target.value)} />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("workouts.detail.placeholder.sets")}
+          value={sets}
+          onChange={(e) => setSets(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("workouts.detail.placeholder.reps")}
+          value={reps}
+          onChange={(e) => setReps(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("workouts.detail.placeholder.weight")}
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("workouts.detail.placeholder.duration")}
+          value={dur}
+          onChange={(e) => setDur(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("workouts.detail.placeholder.distance")}
+          value={dist}
+          onChange={(e) => setDist(e.target.value)}
+        />
+        <Input
+          type="number"
+          dir="ltr"
+          placeholder={t("workouts.detail.placeholder.rpe")}
+          value={rpe}
+          onChange={(e) => setRpe(e.target.value)}
+        />
       </div>
-      <Input placeholder="Exercise notes..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <Input
+        placeholder={t("workouts.detail.placeholder.exerciseNotes")}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+      />
     </div>
   );
 }
 
 function WorkoutDetailPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("workouts.detail.pageTitle");
+
   const { workoutId } = Route.useParams();
   const qc = useQueryClient();
   const q = useQuery({
@@ -162,20 +213,20 @@ function WorkoutDetailPage() {
       notes: string | null;
     }) => logExerciseResultFn({ data: payload }),
     onSuccess: () => {
-      toast.success("Exercise result saved.");
+      toast.success(t("workouts.detail.toast.exerciseSaved"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const completeMut = useMutation({
     mutationFn: () =>
       completeWorkoutFn({ data: { workoutId, memberNotes: memberNotes.trim() || null } }),
     onSuccess: () => {
-      toast.success("Workout completed! (Independent of trainer review)");
+      toast.success(t("workouts.detail.toast.completed"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const reviewMut = useMutation({
@@ -184,11 +235,11 @@ function WorkoutDetailPage() {
         data: { workoutId, reviewStatus: status, comments: reviewComments.trim() || undefined },
       }),
     onSuccess: () => {
-      toast.success("Trainer review saved.");
+      toast.success(t("workouts.detail.toast.reviewSaved"));
       setReviewComments("");
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -198,18 +249,29 @@ function WorkoutDetailPage() {
     <ProtectedRoute permission="training_programs.workouts.view" screenCode="SCR-WRK-02">
       <div className="space-y-6">
         <PageHeader
-          title={w ? `${w.sessionName} (${w.scheduledDate})` : "Workout Session"}
-          description={w ? `${w.memberName} · ${w.programName}` : "Loading..."}
+          title={
+            w
+              ? t("workouts.detail.titleWithDate", {
+                  session: w.sessionName,
+                  date: formatLocaleDate(w.scheduledDate, locale),
+                })
+              : t("workouts.detail.defaultTitle")
+          }
+          description={w ? `${w.memberName} · ${w.programName}` : t("common.loading")}
           actions={
             <div className="flex gap-2">
               <Button asChild variant="outline" size="sm">
                 <Link to="/workouts">
-                  <ArrowLeft className="size-4 rtl:rotate-180" /> Back
+                  <ArrowLeft className="size-4 rtl:rotate-180" /> {t("workouts.action.back")}
                 </Link>
               </Button>
               {w && w.status !== "completed" ? (
-                <Button size="sm" disabled={completeMut.isPending} onClick={() => completeMut.mutate()}>
-                  <CheckCircle2 className="size-4" /> Complete Workout
+                <Button
+                  size="sm"
+                  disabled={completeMut.isPending}
+                  onClick={() => completeMut.mutate()}
+                >
+                  <CheckCircle2 className="size-4" /> {t("workouts.action.complete")}
                 </Button>
               ) : null}
             </div>
@@ -219,15 +281,20 @@ function WorkoutDetailPage() {
         {w ? (
           <div className="space-y-6">
             <div className="flex flex-wrap gap-2">
-              <Badge className="capitalize">Workout: {w.status.replace("_", " ")}</Badge>
-              <Badge
-                variant={w.reviewStatus === "needs_attention" ? "destructive" : "secondary"}
-                className="capitalize"
-              >
-                Review: {w.reviewStatus.replace("_", " ")}
+              <Badge>
+                {t("workouts.detail.badge.workout", {
+                  status: formatStatusLabel(w.status, locale, "workouts.status"),
+                })}
               </Badge>
-              <Badge variant="outline" className="capitalize">
-                Source: {w.loggingSource}
+              <Badge variant={w.reviewStatus === "needs_attention" ? "destructive" : "secondary"}>
+                {t("workouts.detail.badge.review", {
+                  status: formatStatusLabel(w.reviewStatus, locale, "workouts.reviewStatus"),
+                })}
+              </Badge>
+              <Badge variant="outline">
+                {t("workouts.detail.badge.source", {
+                  source: formatStatusLabel(w.loggingSource, locale, "workouts.source"),
+                })}
               </Badge>
             </div>
 
@@ -245,11 +312,11 @@ function WorkoutDetailPage() {
             {w.status !== "completed" ? (
               <Card>
                 <CardContent className="space-y-2 pt-6">
-                  <Label>Session Notes</Label>
+                  <Label>{t("workouts.detail.sessionNotesLabel")}</Label>
                   <Textarea
                     value={memberNotes}
                     onChange={(e) => setMemberNotes(e.target.value)}
-                    placeholder="How did the session feel?"
+                    placeholder={t("workouts.detail.sessionNotesPlaceholder")}
                   />
                 </CardContent>
               </Card>
@@ -258,24 +325,27 @@ function WorkoutDetailPage() {
             <PermissionGuard permission="training_programs.workouts.review">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Trainer Review (Independent from Completion)</CardTitle>
+                  <CardTitle className="text-base">{t("workouts.detail.review.title")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <Textarea
-                    placeholder="Add feedback for the member..."
+                    placeholder={t("workouts.detail.review.placeholder")}
                     value={reviewComments}
                     onChange={(e) => setReviewComments(e.target.value)}
                   />
                   <div className="flex gap-2">
-                    <Button disabled={reviewMut.isPending} onClick={() => reviewMut.mutate("reviewed")}>
-                      <CheckCircle2 className="size-4" /> Mark Reviewed
+                    <Button
+                      disabled={reviewMut.isPending}
+                      onClick={() => reviewMut.mutate("reviewed")}
+                    >
+                      <CheckCircle2 className="size-4" /> {t("workouts.action.markReviewed")}
                     </Button>
                     <Button
                       variant="destructive"
                       disabled={reviewMut.isPending}
                       onClick={() => reviewMut.mutate("needs_attention")}
                     >
-                      <AlertCircle className="size-4" /> Needs Attention
+                      <AlertCircle className="size-4" /> {t("workouts.action.needsAttention")}
                     </Button>
                   </div>
                   {w.reviews.length > 0 ? (
@@ -283,9 +353,11 @@ function WorkoutDetailPage() {
                       {w.reviews.map((r) => (
                         <div key={r.id} className="rounded border p-2 text-xs">
                           <div className="flex justify-between font-medium">
-                            <span className="capitalize">{r.reviewStatus.replace("_", " ")}</span>
-                            <span className="text-muted-foreground">
-                              {r.reviewedAt.slice(0, 16).replace("T", " ")}
+                            <span>
+                              {formatStatusLabel(r.reviewStatus, locale, "workouts.reviewStatus")}
+                            </span>
+                            <span className="text-muted-foreground" dir="ltr">
+                              {formatLocaleDateTime(r.reviewedAt, locale)}
                             </span>
                           </div>
                           {r.comments ? <p className="mt-1">{r.comments}</p> : null}

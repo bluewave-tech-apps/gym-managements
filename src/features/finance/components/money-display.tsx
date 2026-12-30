@@ -1,3 +1,5 @@
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleCurrency } from "@/lib/i18n-utils";
 import { cn } from "@/lib/utils";
 
 export function MoneyDisplay({
@@ -11,13 +13,16 @@ export function MoneyDisplay({
   className?: string;
   signed?: boolean;
 }) {
+  const { locale } = useI18n();
   const num = Number(amount);
-  const formatted = Number.isFinite(num) ? num.toFixed(2) : String(amount);
-  const prefix = signed && num > 0 ? "+" : "";
+  const formatted = Number.isFinite(num)
+    ? formatLocaleCurrency(num, currencyCode, locale)
+    : `${String(amount)} ${currencyCode}`;
+  const prefix = signed && Number.isFinite(num) && num > 0 ? "+" : "";
   return (
-    <span className={cn("font-mono tabular-nums whitespace-nowrap", className)}>
+    <span dir="ltr" className={cn("font-mono tabular-nums whitespace-nowrap inline-block", className)}>
       {prefix}
-      {formatted} {currencyCode}
+      {formatted}
     </span>
   );
 }

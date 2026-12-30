@@ -1,14 +1,21 @@
 import { AppError } from "@/lib/errors";
 import { accessMessages } from "@/lib/i18n/locales/access";
+import { adminMessages } from "@/lib/i18n/locales/admin";
 import { authMessages } from "@/lib/i18n/locales/auth";
 import { commonMessages } from "@/lib/i18n/locales/common";
 import { dashboardMessages } from "@/lib/i18n/locales/dashboard";
 import { errorMessages } from "@/lib/i18n/locales/errors";
+import { financeMessages } from "@/lib/i18n/locales/finance";
 import { membersMessages } from "@/lib/i18n/locales/members";
 import { navMessages } from "@/lib/i18n/locales/nav";
+import { operationsMessages } from "@/lib/i18n/locales/operations";
 import { paymentsMessages } from "@/lib/i18n/locales/payments";
+import { plansMessages } from "@/lib/i18n/locales/plans";
 import { schedulingMessages } from "@/lib/i18n/locales/scheduling";
 import { subscriptionsMessages } from "@/lib/i18n/locales/subscriptions";
+import { trainingMessages } from "@/lib/i18n/locales/training";
+import { validationMessages } from "@/lib/i18n/locales/validation";
+import { workoutsMessages } from "@/lib/i18n/locales/workouts";
 import type { AppLocale, LocaleDir, TranslationParams } from "@/lib/i18n/types";
 
 export type { AppLocale, LocaleDir, TranslationParams } from "@/lib/i18n/types";
@@ -28,6 +35,13 @@ const en = {
   ...paymentsMessages.en,
   ...subscriptionsMessages.en,
   ...schedulingMessages.en,
+  ...financeMessages.en,
+  ...plansMessages.en,
+  ...operationsMessages.en,
+  ...adminMessages.en,
+  ...trainingMessages.en,
+  ...workoutsMessages.en,
+  ...validationMessages.en,
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -41,6 +55,13 @@ const ar: Record<keyof typeof en, string> = {
   ...paymentsMessages.ar,
   ...subscriptionsMessages.ar,
   ...schedulingMessages.ar,
+  ...financeMessages.ar,
+  ...plansMessages.ar,
+  ...operationsMessages.ar,
+  ...adminMessages.ar,
+  ...trainingMessages.ar,
+  ...workoutsMessages.ar,
+  ...validationMessages.ar,
 };
 
 export type MessageKey = keyof typeof en;
@@ -209,6 +230,33 @@ export function getLocalizedErrorMessage(error: unknown, locale: AppLocale): str
     return error.message;
   }
   return translate(locale, "error.code.INTERNAL_ERROR");
+}
+
+/** Return localized text for a snake_case/UPPER_CASE status code with safe humanized fallback. */
+export function formatStatusLabel(
+  status: string | null | undefined,
+  locale: AppLocale,
+  keyPrefix = "status",
+): string {
+  if (!status) return "—";
+  const normalized = status.trim().toLowerCase();
+  const dict = MESSAGES[locale] as Record<string, string>;
+  const enDict = MESSAGES.en as Record<string, string>;
+  const candidates = [
+    `${keyPrefix}.${normalized}`,
+    `${keyPrefix}.${status}`,
+    `common.status.${normalized}`,
+    `status.${normalized}`,
+  ];
+  for (const key of candidates) {
+    if (dict[key]) return dict[key];
+    if (locale === "en" && enDict[key]) return enDict[key];
+  }
+  return normalized
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 /** Client-side helper to write the non-HttpOnly locale cookie immediately. */

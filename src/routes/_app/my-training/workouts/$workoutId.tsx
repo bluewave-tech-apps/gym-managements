@@ -11,7 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import {
   completeWorkoutFn,
   getWorkoutDetailFn,
@@ -24,6 +30,9 @@ export const Route = createFileRoute("/_app/my-training/workouts/$workoutId")({
 });
 
 function MyWorkoutLoggingPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("myTraining.workout.pageTitle");
+
   const { workoutId } = Route.useParams();
   const qc = useQueryClient();
   const q = useQuery({
@@ -31,7 +40,9 @@ function MyWorkoutLoggingPage() {
     queryFn: () => getWorkoutDetailFn({ data: { workoutId } }),
   });
   const [notes, setNotes] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, { sets: string; reps: string; weight: string; dur: string }>>({});
+  const [drafts, setDrafts] = useState<
+    Record<string, { sets: string; reps: string; weight: string; dur: string }>
+  >({});
 
   const logMut = useMutation({
     mutationFn: (vars: {
@@ -43,20 +54,21 @@ function MyWorkoutLoggingPage() {
       completionStatus: "pending" | "completed" | "partial" | "skipped";
     }) => logExerciseResultFn({ data: vars }),
     onSuccess: () => {
-      toast.success("Logged!");
+      toast.success(t("myTraining.workout.toast.logged"));
       void qc.invalidateQueries({ queryKey: ["workouts", "detail", workoutId] });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const completeMut = useMutation({
-    mutationFn: () => completeWorkoutFn({ data: { workoutId, memberNotes: notes.trim() || null } }),
+    mutationFn: () =>
+      completeWorkoutFn({ data: { workoutId, memberNotes: notes.trim() || null } }),
     onSuccess: () => {
-      toast.success("Workout completed!");
+      toast.success(t("myTraining.workout.toast.completed"));
       void qc.invalidateQueries({ queryKey: ["workouts"] });
       void qc.invalidateQueries({ queryKey: ["my_training"] });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const w = q.data;
@@ -65,12 +77,16 @@ function MyWorkoutLoggingPage() {
     <ProtectedRoute permission="training_programs.workouts.log_own" screenCode="SCR-MYT-03">
       <div className="space-y-4">
         <PageHeader
-          title={w?.sessionName ?? "Log Workout"}
-          description={w ? `${w.programName} · ${w.scheduledDate}` : "Loading..."}
+          title={w?.sessionName ?? t("myTraining.workout.defaultTitle")}
+          description={
+            w
+              ? `${w.programName} · ${formatLocaleDate(w.scheduledDate, locale)}`
+              : t("common.loading")
+          }
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/my-training">
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Back
+                <ArrowLeft className="size-4 rtl:rotate-180" /> {t("myTraining.action.back")}
               </Link>
             </Button>
           }
@@ -91,15 +107,39 @@ function MyWorkoutLoggingPage() {
               <CardContent className="space-y-3 pt-4">
                 <div className="flex items-center justify-between">
                   <div className="font-medium">{ex.exerciseName}</div>
-                  <Badge variant="outline" className="capitalize">
-                    {ex.completionStatus}
+                  <Badge variant="outline">
+                    {formatStatusLabel(ex.completionStatus, locale, "workouts.completionStatus")}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <Input type="number" placeholder="Sets" value={d.sets} onChange={(e) => update("sets", e.target.value)} />
-                  <Input type="number" placeholder="Reps" value={d.reps} onChange={(e) => update("reps", e.target.value)} />
-                  <Input type="number" placeholder="Weight" value={d.weight} onChange={(e) => update("weight", e.target.value)} />
-                  <Input type="number" placeholder="Sec" value={d.dur} onChange={(e) => update("dur", e.target.value)} />
+                  <Input
+                    type="number"
+                    dir="ltr"
+                    placeholder={t("myTraining.workout.placeholder.sets")}
+                    value={d.sets}
+                    onChange={(e) => update("sets", e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    dir="ltr"
+                    placeholder={t("myTraining.workout.placeholder.reps")}
+                    value={d.reps}
+                    onChange={(e) => update("reps", e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    dir="ltr"
+                    placeholder={t("myTraining.workout.placeholder.weight")}
+                    value={d.weight}
+                    onChange={(e) => update("weight", e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    dir="ltr"
+                    placeholder={t("myTraining.workout.placeholder.sec")}
+                    value={d.dur}
+                    onChange={(e) => update("dur", e.target.value)}
+                  />
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -116,7 +156,7 @@ function MyWorkoutLoggingPage() {
                       })
                     }
                   >
-                    Mark Done
+                    {t("myTraining.action.markDone")}
                   </Button>
                   <Button
                     size="sm"
@@ -129,7 +169,7 @@ function MyWorkoutLoggingPage() {
                       })
                     }
                   >
-                    Skip
+                    {t("myTraining.action.skip")}
                   </Button>
                 </div>
               </CardContent>
@@ -141,12 +181,16 @@ function MyWorkoutLoggingPage() {
           <Card>
             <CardContent className="space-y-3 pt-4">
               <Textarea
-                placeholder="Notes about today's workout..."
+                placeholder={t("myTraining.workout.notesPlaceholder")}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
-              <Button className="w-full" disabled={completeMut.isPending} onClick={() => completeMut.mutate()}>
-                <CheckCircle2 className="size-4" /> Finish & Complete Workout
+              <Button
+                className="w-full"
+                disabled={completeMut.isPending}
+                onClick={() => completeMut.mutate()}
+              >
+                <CheckCircle2 className="size-4" /> {t("myTraining.action.finishWorkout")}
               </Button>
             </CardContent>
           </Card>

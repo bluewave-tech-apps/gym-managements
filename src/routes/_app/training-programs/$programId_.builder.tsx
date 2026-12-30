@@ -37,7 +37,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { exerciseKeys, programKeys } from "@/lib/query-keys";
 import { listExercisesFn } from "@/server/functions/training-exercises";
 import {
@@ -79,18 +81,41 @@ interface SortableExItemProps {
 }
 
 function SortableExerciseRow({ item, readOnly, onRemove }: SortableExItemProps) {
+  const { t, locale } = useI18n();
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: item.id,
     disabled: readOnly,
   });
   const style = { transform: CSS.Transform.toString(transform), transition };
 
+  const repsLabel =
+    item.minReps === null
+      ? "-"
+      : item.maxReps && item.maxReps !== item.minReps
+        ? `${formatLocaleNumber(item.minReps, locale)}–${formatLocaleNumber(item.maxReps, locale)}`
+        : formatLocaleNumber(item.minReps, locale);
+
   const summary =
     item.measurementType === "duration"
-      ? `${item.targetDurationSeconds ?? 0}s`
+      ? t("training.builder.summaryDuration", {
+          seconds: formatLocaleNumber(item.targetDurationSeconds ?? 0, locale),
+        })
       : item.measurementType === "distance_duration"
-        ? `${item.targetDistanceMeters ?? 0}m / ${item.targetDurationSeconds ?? 0}s`
-        : `${item.sets ?? "-"} sets × ${item.minReps ?? "-"}${item.maxReps && item.maxReps !== item.minReps ? `–${item.maxReps}` : ""} reps${item.targetWeight !== null ? ` @ ${item.targetWeight}${item.weightUnit}` : ""}`;
+        ? t("training.builder.summaryDistanceDuration", {
+            meters: formatLocaleNumber(item.targetDistanceMeters ?? 0, locale),
+            seconds: formatLocaleNumber(item.targetDurationSeconds ?? 0, locale),
+          })
+        : `${t("training.builder.summarySets", {
+            sets: item.sets !== null ? formatLocaleNumber(item.sets, locale) : "-",
+            reps: repsLabel,
+          })}${
+            item.targetWeight !== null
+              ? t("training.builder.summaryWeight", {
+                  weight: formatLocaleNumber(item.targetWeight, locale),
+                  unit: item.weightUnit,
+                })
+              : ""
+          }`;
 
   return (
     <div
@@ -105,9 +130,9 @@ function SortableExerciseRow({ item, readOnly, onRemove }: SortableExItemProps) 
             className="text-muted-foreground cursor-grab"
             {...attributes}
             {...listeners}
-            aria-label="Drag to reorder"
+            aria-label={t("training.builder.dragToReorder")}
           >
-            <GripVertical className="size-4" />
+            <GripVertical className="size-4" aria-hidden="true" />
           </button>
         ) : null}
         <div>
@@ -115,19 +140,28 @@ function SortableExerciseRow({ item, readOnly, onRemove }: SortableExItemProps) 
             {item.exerciseName}
             {item.exerciseStatus === "archived" ? (
               <Badge variant="secondary" className="text-[10px]">
-                Archived
+                {t("training.badge.archived")}
               </Badge>
             ) : null}
           </div>
-          <div className="text-muted-foreground text-xs">
+          <div dir="ltr" className="text-muted-foreground text-start text-xs">
             {summary}
-            {item.restSeconds !== null ? ` · Rest ${item.restSeconds}s` : ""}
+            {item.restSeconds !== null
+              ? t("training.builder.summaryRest", {
+                  seconds: formatLocaleNumber(item.restSeconds, locale),
+                })
+              : ""}
           </div>
         </div>
       </div>
       {!readOnly ? (
-        <Button size="icon" variant="ghost" onClick={() => onRemove(item.id)}>
-          <Trash2 className="text-destructive size-4" />
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t("training.builder.removeExerciseAria")}
+          onClick={() => onRemove(item.id)}
+        >
+          <Trash2 className="text-destructive size-4" aria-hidden="true" />
         </Button>
       ) : null}
     </div>
@@ -135,6 +169,9 @@ function SortableExerciseRow({ item, readOnly, onRemove }: SortableExItemProps) 
 }
 
 function ProgramBuilderPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.builder.pageTitle");
+
   const { programId } = Route.useParams();
   const { versionId } = Route.useSearch();
   const qc = useQueryClient();
@@ -180,32 +217,34 @@ function ProgramBuilderPage() {
     mutationFn: () =>
       setVersionGoalsFn({ data: { versionId, primaryGoalId, secondaryGoalIds: [] } }),
     onSuccess: () => {
-      toast.success("Primary goal saved.");
+      toast.success(t("training.builder.toastGoalSaved"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const addPhaseMut = useMutation({
     mutationFn: () => addProgramPhaseFn({ data: { versionId, name: phaseName.trim() } }),
     onSuccess: () => {
-      toast.success("Phase added.");
+      toast.success(t("training.builder.toastPhaseAdded"));
       setPhaseName("");
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const addWeekMut = useMutation({
     mutationFn: () =>
       addProgramWeekFn({ data: { versionId, title: weekTitle.trim() || undefined } }),
     onSuccess: (res) => {
-      toast.success(`Week ${res.weekNumber} added.`);
+      toast.success(
+        t("training.builder.toastWeekAdded", { number: formatLocaleNumber(res.weekNumber, locale) }),
+      );
       setWeekTitle("");
       setSelectedWeekId(res.id);
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const addSessionMut = useMutation({
@@ -219,12 +258,12 @@ function ProgramBuilderPage() {
         },
       }),
     onSuccess: (res) => {
-      toast.success("Session added.");
+      toast.success(t("training.builder.toastSessionAdded"));
       setSessionName("");
       setSelectedSessionId(res.id);
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const selectedExMeta = (exercisesQ.data?.items ?? []).find((e) => e.id === exerciseId);
@@ -273,36 +312,36 @@ function ProgramBuilderPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Exercise added to session.");
+      toast.success(t("training.builder.toastExerciseAdded"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const removeExMut = useMutation({
     mutationFn: (sessionExerciseId: string) =>
       removeSessionExerciseFn({ data: { sessionExerciseId } }),
     onSuccess: () => {
-      toast.success("Exercise removed.");
+      toast.success(t("training.builder.toastExerciseRemoved"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const reorderMut = useMutation({
     mutationFn: (args: { sessionId: string; orderedIds: string[] }) =>
       reorderSessionExercisesFn({ data: args }),
     onSuccess: () => invalidate(),
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const publishMut = useMutation({
     mutationFn: () => publishProgramVersionFn({ data: { versionId } }),
     onSuccess: () => {
-      toast.success("Program version published and locked as immutable!");
+      toast.success(t("training.builder.toastPublished"));
       invalidate();
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (detailQ.isError) return <ErrorState error={detailQ.error} onRetry={() => void detailQ.refetch()} />;
@@ -326,26 +365,35 @@ function ProgramBuilderPage() {
     >
       <div className="space-y-6">
         <PageHeader
-          title={v ? `${v.programName} — V${v.versionNumber}: ${v.title}` : "Program Builder"}
+          title={
+            v
+              ? t("training.builder.headerTitle", {
+                  programName: v.programName,
+                  number: formatLocaleNumber(v.versionNumber, locale),
+                  title: v.title,
+                })
+              : t("training.builder.pageTitle")
+          }
           description={
-            readOnly
-              ? "Published/archived versions are immutable. Create a new version to make edits."
-              : "Configure goals, phases, weeks, sessions, and drag-to-reorder exercises before publishing."
+            readOnly ? t("training.builder.readOnlyDesc") : t("training.builder.editableDesc")
           }
           actions={
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm">
                 <Link to="/training-programs/$programId" params={{ programId }}>
-                  <ArrowLeft className="size-4 rtl:rotate-180" /> Back
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t("training.builder.back")}
                 </Link>
               </Button>
               {!readOnly ? (
                 <Button size="sm" disabled={publishMut.isPending} onClick={() => publishMut.mutate()}>
-                  <Rocket className="size-4" /> Publish Version
+                  <Rocket className="size-4" aria-hidden="true" /> {t("training.builder.publishVersion")}
                 </Button>
               ) : (
                 <Badge variant="secondary" className="gap-1">
-                  <Lock className="size-3" /> Immutable ({v?.status})
+                  <Lock className="size-3" aria-hidden="true" />{" "}
+                  {t("training.badge.immutable", {
+                    status: formatStatusLabel(v?.status, locale, "training.status"),
+                  })}
                 </Badge>
               )}
             </div>
@@ -358,14 +406,16 @@ function ProgramBuilderPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Training Goals ({v.goals.length})</CardTitle>
+                  <CardTitle className="text-base">
+                    {t("training.builder.goalsTitle", { count: formatLocaleNumber(v.goals.length, locale) })}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap gap-1.5">
                     {v.goals.map((g) => (
                       <Badge key={g.id} variant={g.isPrimary ? "default" : "outline"}>
                         {g.name}
-                        {g.isPrimary ? " (Primary)" : ""}
+                        {g.isPrimary ? ` (${t("training.badge.primary")})` : ""}
                       </Badge>
                     ))}
                   </div>
@@ -373,12 +423,12 @@ function ProgramBuilderPage() {
                     <div className="flex gap-2">
                       <Select value={primaryGoalId} onValueChange={setPrimaryGoalId}>
                         <SelectTrigger>
-                          <SelectValue placeholder="Set primary goal..." />
+                          <SelectValue placeholder={t("training.builder.setPrimaryGoalPlaceholder")} />
                         </SelectTrigger>
                         <SelectContent>
                           {(goalsQ.data ?? []).map((g) => (
                             <SelectItem key={g.id} value={g.id}>
-                              {g.name}
+                              {locale === "ar" && g.nameAr ? g.nameAr : g.name}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -388,7 +438,7 @@ function ProgramBuilderPage() {
                         disabled={!primaryGoalId || setGoalMut.isPending}
                         onClick={() => setGoalMut.mutate()}
                       >
-                        Save
+                        {t("training.builder.save")}
                       </Button>
                     </div>
                   ) : null}
@@ -397,20 +447,25 @@ function ProgramBuilderPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Phases ({v.phases.length})</CardTitle>
+                  <CardTitle className="text-base">
+                    {t("training.builder.phasesTitle", { count: formatLocaleNumber(v.phases.length, locale) })}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap gap-1.5">
                     {v.phases.map((p) => (
                       <Badge key={p.id} variant="outline">
-                        P{p.phaseNumber}: {p.name}
+                        {t("training.builder.phasePrefix", {
+                          number: formatLocaleNumber(p.phaseNumber, locale),
+                          name: p.name,
+                        })}
                       </Badge>
                     ))}
                   </div>
                   {!readOnly ? (
                     <div className="flex gap-2">
                       <Input
-                        placeholder="e.g. Hypertrophy Block"
+                        placeholder={t("training.builder.phasePlaceholder")}
                         value={phaseName}
                         onChange={(e) => setPhaseName(e.target.value)}
                       />
@@ -419,7 +474,7 @@ function ProgramBuilderPage() {
                         disabled={!phaseName.trim() || addPhaseMut.isPending}
                         onClick={() => addPhaseMut.mutate()}
                       >
-                        <Plus className="size-4" /> Add
+                        <Plus className="size-4" aria-hidden="true" /> {t("training.builder.add")}
                       </Button>
                     </div>
                   ) : null}
@@ -431,13 +486,13 @@ function ProgramBuilderPage() {
             {!readOnly ? (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Structure Controls</CardTitle>
+                  <CardTitle className="text-base">{t("training.builder.structureTitle")}</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2 rounded-md border p-3">
-                    <Label className="text-xs font-semibold">1. Add Week</Label>
+                    <Label className="text-xs font-semibold">{t("training.builder.step1AddWeek")}</Label>
                     <Input
-                      placeholder="Week title (optional)"
+                      placeholder={t("training.builder.weekTitlePlaceholder")}
                       value={weekTitle}
                       onChange={(e) => setWeekTitle(e.target.value)}
                     />
@@ -447,35 +502,40 @@ function ProgramBuilderPage() {
                       disabled={addWeekMut.isPending}
                       onClick={() => addWeekMut.mutate()}
                     >
-                      <Plus className="size-4" /> Add Week
+                      <Plus className="size-4" aria-hidden="true" /> {t("training.builder.addWeek")}
                     </Button>
                   </div>
 
                   <div className="space-y-2 rounded-md border p-3">
-                    <Label className="text-xs font-semibold">2. Add Session to Week</Label>
+                    <Label className="text-xs font-semibold">{t("training.builder.step2AddSession")}</Label>
                     <Select value={selectedWeekId} onValueChange={setSelectedWeekId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select week" />
+                        <SelectValue placeholder={t("training.builder.selectWeek")} />
                       </SelectTrigger>
                       <SelectContent>
                         {v.weeks.map((w) => (
                           <SelectItem key={w.id} value={w.id}>
-                            Week {w.weekNumber}: {w.title}
+                            {t("training.builder.weekOption", {
+                              number: formatLocaleNumber(w.weekNumber, locale),
+                              title: w.title ?? "",
+                            })}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     <div className="flex gap-2">
                       <Input
-                        placeholder="Upper Body A"
+                        placeholder={t("training.builder.sessionNamePlaceholder")}
                         value={sessionName}
                         onChange={(e) => setSessionName(e.target.value)}
                       />
                       <Input
+                        dir="ltr"
                         type="number"
                         min={1}
                         max={7}
                         className="w-16"
+                        aria-label={t("training.builder.sessionDayAria")}
                         value={sessionDay}
                         onChange={(e) => setSessionDay(e.target.value)}
                       />
@@ -486,21 +546,25 @@ function ProgramBuilderPage() {
                       disabled={!selectedWeekId || !sessionName.trim() || addSessionMut.isPending}
                       onClick={() => addSessionMut.mutate()}
                     >
-                      <Plus className="size-4" /> Add Session
+                      <Plus className="size-4" aria-hidden="true" /> {t("training.builder.addSession")}
                     </Button>
                   </div>
 
                   <div className="space-y-2 rounded-md border p-3">
-                    <Label className="text-xs font-semibold">3. Prescribe Exercise</Label>
+                    <Label className="text-xs font-semibold">{t("training.builder.step3PrescribeExercise")}</Label>
                     <Select value={selectedSessionId} onValueChange={setSelectedSessionId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select session" />
+                        <SelectValue placeholder={t("training.builder.selectSession")} />
                       </SelectTrigger>
                       <SelectContent>
                         {v.weeks.flatMap((w) =>
                           w.sessions.map((s) => (
                             <SelectItem key={s.id} value={s.id}>
-                              W{w.weekNumber} D{s.dayNumber}: {s.name}
+                              {t("training.builder.sessionOption", {
+                                week: formatLocaleNumber(w.weekNumber, locale),
+                                day: formatLocaleNumber(s.dayNumber, locale),
+                                name: s.name,
+                              })}
                             </SelectItem>
                           )),
                         )}
@@ -508,34 +572,37 @@ function ProgramBuilderPage() {
                     </Select>
                     <Select value={exerciseId} onValueChange={setExerciseId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select exercise" />
+                        <SelectValue placeholder={t("training.builder.selectExercise")} />
                       </SelectTrigger>
                       <SelectContent>
                         {(exercisesQ.data?.items ?? []).map((ex) => (
                           <SelectItem key={ex.id} value={ex.id}>
-                            {ex.name}
+                            {locale === "ar" && ex.nameAr ? ex.nameAr : ex.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     {selectedExMeta?.defaultMeasurementType === "duration" ? (
                       <Input
+                        dir="ltr"
                         type="number"
-                        placeholder="Duration (sec)"
+                        placeholder={t("training.builder.durationSecPlaceholder")}
                         value={durationSeconds}
                         onChange={(e) => setDurationSeconds(e.target.value)}
                       />
                     ) : selectedExMeta?.defaultMeasurementType === "distance_duration" ? (
                       <div className="grid grid-cols-2 gap-1">
                         <Input
+                          dir="ltr"
                           type="number"
-                          placeholder="Meters"
+                          placeholder={t("training.builder.metersPlaceholder")}
                           value={distanceMeters}
                           onChange={(e) => setDistanceMeters(e.target.value)}
                         />
                         <Input
+                          dir="ltr"
                           type="number"
-                          placeholder="Sec"
+                          placeholder={t("training.builder.secPlaceholder")}
                           value={durationSeconds}
                           onChange={(e) => setDurationSeconds(e.target.value)}
                         />
@@ -543,26 +610,30 @@ function ProgramBuilderPage() {
                     ) : (
                       <div className="grid grid-cols-4 gap-1">
                         <Input
+                          dir="ltr"
                           type="number"
-                          placeholder="Sets"
+                          placeholder={t("training.builder.setsPlaceholder")}
                           value={sets}
                           onChange={(e) => setSets(e.target.value)}
                         />
                         <Input
+                          dir="ltr"
                           type="number"
-                          placeholder="Min"
+                          placeholder={t("training.builder.minRepsPlaceholder")}
                           value={minReps}
                           onChange={(e) => setMinReps(e.target.value)}
                         />
                         <Input
+                          dir="ltr"
                           type="number"
-                          placeholder="Max"
+                          placeholder={t("training.builder.maxRepsPlaceholder")}
                           value={maxReps}
                           onChange={(e) => setMaxReps(e.target.value)}
                         />
                         <Input
+                          dir="ltr"
                           type="number"
-                          placeholder="Rest"
+                          placeholder={t("training.builder.restPlaceholder")}
                           value={restSeconds}
                           onChange={(e) => setRestSeconds(e.target.value)}
                         />
@@ -574,7 +645,7 @@ function ProgramBuilderPage() {
                       disabled={!selectedSessionId || !exerciseId || addExMut.isPending}
                       onClick={() => addExMut.mutate()}
                     >
-                      <Plus className="size-4" /> Add Exercise
+                      <Plus className="size-4" aria-hidden="true" /> {t("training.builder.addExercise")}
                     </Button>
                   </div>
                 </CardContent>
@@ -587,7 +658,10 @@ function ProgramBuilderPage() {
                 <Card key={w.id}>
                   <CardHeader>
                     <CardTitle className="text-base">
-                      Week {w.weekNumber} — {w.title}
+                      {t("training.builder.weekHeader", {
+                        number: formatLocaleNumber(w.weekNumber, locale),
+                        title: w.title ?? "",
+                      })}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="grid gap-4 md:grid-cols-2">
@@ -597,10 +671,13 @@ function ProgramBuilderPage() {
                         <div key={s.id} className="bg-muted/30 space-y-2 rounded-md border p-3">
                           <div className="flex items-center justify-between">
                             <div className="font-medium">
-                              Day {s.dayNumber}: {s.name}
+                              {t("training.builder.dayHeader", {
+                                day: formatLocaleNumber(s.dayNumber, locale),
+                                name: s.name,
+                              })}
                             </div>
-                            <Badge variant="outline" className="capitalize">
-                              {s.sessionType}
+                            <Badge variant="outline">
+                              {formatStatusLabel(s.sessionType, locale, "training.sessionType")}
                             </Badge>
                           </div>
                           <DndContext
@@ -619,7 +696,7 @@ function ProgramBuilderPage() {
                                   />
                                 ))}
                                 {s.exercises.length === 0 ? (
-                                  <p className="text-muted-foreground text-xs">No exercises yet.</p>
+                                  <p className="text-muted-foreground text-xs">{t("training.builder.noExercises")}</p>
                                 ) : null}
                               </div>
                             </SortableContext>
@@ -628,7 +705,7 @@ function ProgramBuilderPage() {
                       );
                     })}
                     {w.sessions.length === 0 ? (
-                      <p className="text-muted-foreground text-sm">No sessions in this week.</p>
+                      <p className="text-muted-foreground text-sm">{t("training.builder.noSessions")}</p>
                     ) : null}
                   </CardContent>
                 </Card>

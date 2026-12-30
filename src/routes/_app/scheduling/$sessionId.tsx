@@ -26,8 +26,15 @@ import {
   ConflictSeverityBadge,
   SessionStatusBadge,
 } from "@/features/scheduling/components/status-badges";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n/index";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   cancelClassSessionFn,
@@ -42,7 +49,8 @@ export const Route = createFileRoute("/_app/scheduling/$sessionId")({
 });
 
 function SessionDetailPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.detail.title");
   const { sessionId } = Route.useParams();
   const qc = useQueryClient();
   const [cancelOpen, setCancelOpen] = React.useState(false);
@@ -62,10 +70,10 @@ function SessionDetailPage() {
   const transitionM = useMutation({
     mutationFn: transitionClassSessionStatusFn,
     onSuccess: async () => {
-      toast.success("Session status updated");
+      toast.success(t("scheduling.detail.toastStatusUpdated"));
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const cancelM = useMutation({
@@ -74,23 +82,35 @@ function SessionDetailPage() {
       setCancelOpen(false);
       setCancelReason("");
       if (res.approvalRequired) {
-        toast.info(`Late cancellation submitted for approval (${res.approvalRequestId?.slice(0, 8)})`);
+        toast.info(
+          t("scheduling.detail.toastLateCancelApproval", {
+            id: res.approvalRequestId?.slice(0, 8) ?? "",
+          }),
+        );
       } else {
-        toast.success(`Session cancelled — ${res.notificationsQueued} notification(s) queued`);
+        toast.success(
+          t("scheduling.detail.toastCancelled", {
+            count: formatLocaleNumber(res.notificationsQueued, locale),
+          }),
+        );
       }
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const reschedM = useMutation({
     mutationFn: rescheduleClassSessionFn,
     onSuccess: async (res) => {
       setReschedOpen(false);
-      toast.success(`Session rescheduled — ${res.notificationsQueued} notification(s) queued`);
+      toast.success(
+        t("scheduling.detail.toastRescheduled", {
+          count: formatLocaleNumber(res.notificationsQueued, locale),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -102,7 +122,17 @@ function SessionDetailPage() {
       <div className="space-y-6">
         <PageHeader
           title={s ? s.cls.name : t("scheduling.detail.title")}
-          description={s ? `${s.branch.name} · ${s.localStartDate} ${s.localStartTime} (${s.timezone}) · ${s.durationMinutes} min` : ""}
+          description={
+            s
+              ? t("scheduling.detail.metaLine", {
+                  branch: s.branch.name,
+                  date: formatLocaleDate(s.localStartDate, locale),
+                  time: s.localStartTime,
+                  timezone: s.timezone,
+                  duration: formatLocaleNumber(s.durationMinutes, locale),
+                })
+              : ""
+          }
           actions={
             s && (
               <div className="flex flex-wrap gap-2">
@@ -110,7 +140,7 @@ function SessionDetailPage() {
                   <Button asChild size="sm" variant="outline">
                     <Link to="/scheduling/series/$seriesId" params={{ seriesId: s.series.id }}>
                       <Repeat className="size-4" aria-hidden="true" />
-                      Series
+                      {t("scheduling.action.series")}
                     </Link>
                   </Button>
                 )}
@@ -120,14 +150,14 @@ function SessionDetailPage() {
                       <Button asChild size="sm" variant="outline">
                         <Link to="/scheduling/$sessionId/edit" params={{ sessionId: s.id }}>
                           <Edit className="size-4" aria-hidden="true" />
-                          Edit
+                          {t("common.edit")}
                         </Link>
                       </Button>
                     </PermissionGuard>
                     {s.status === "draft" && (
                       <PermissionGuard permission="class_scheduling.publish">
                         <Button size="sm" onClick={() => transitionM.mutate({ data: { sessionId: s.id, action: "publish" } })}>
-                          Publish
+                          {t("scheduling.action.publish")}
                         </Button>
                       </PermissionGuard>
                     )}
@@ -135,7 +165,7 @@ function SessionDetailPage() {
                       <PermissionGuard anyOf={["class_scheduling.complete_session", "class_scheduling.manage_sessions"]}>
                         <Button size="sm" variant="outline" onClick={() => transitionM.mutate({ data: { sessionId: s.id, action: "start" } })}>
                           <Play className="size-4" aria-hidden="true" />
-                          Start
+                          {t("scheduling.action.start")}
                         </Button>
                       </PermissionGuard>
                     )}
@@ -143,7 +173,7 @@ function SessionDetailPage() {
                       <PermissionGuard anyOf={["class_scheduling.complete_session", "class_scheduling.manage_sessions"]}>
                         <Button size="sm" onClick={() => transitionM.mutate({ data: { sessionId: s.id, action: "complete" } })}>
                           <CheckCircle2 className="size-4" aria-hidden="true" />
-                          Complete
+                          {t("scheduling.action.complete")}
                         </Button>
                       </PermissionGuard>
                     )}
@@ -158,13 +188,13 @@ function SessionDetailPage() {
                         }}
                       >
                         <CalendarClock className="size-4" aria-hidden="true" />
-                        Reschedule
+                        {t("scheduling.action.reschedule")}
                       </Button>
                     </PermissionGuard>
                     <PermissionGuard anyOf={["class_scheduling.cancel_session", "class_scheduling.cancel"]}>
                       <Button size="sm" variant="destructive" onClick={() => setCancelOpen(true)}>
                         <XCircle className="size-4" aria-hidden="true" />
-                        Cancel
+                        {t("scheduling.action.cancelShort")}
                       </Button>
                     </PermissionGuard>
                   </>
@@ -179,43 +209,65 @@ function SessionDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <SessionStatusBadge status={s.status} />
               <BookingAvailabilityBadge availability={s.bookingAvailability} />
-              <Badge variant="outline" className="capitalize">{s.sessionType.replace("_", " ")}</Badge>
-              {s.isException && <Badge variant="secondary">Exception Override</Badge>}
+              <Badge variant="outline">
+                {formatStatusLabel(s.sessionType, locale, "scheduling.sessionType")}
+              </Badge>
+              {s.isException && <Badge variant="secondary">{t("scheduling.detail.exceptionOverride")}</Badge>}
             </div>
 
             {s.status === "cancelled" && (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-                <strong>Cancelled:</strong> {s.cancelReason ?? "—"} · By {s.cancelledByName ?? "—"} at {s.cancelledAt ?? "—"}
+                <strong>{t("scheduling.detail.cancelledLabel")}</strong>{" "}
+                {t("scheduling.detail.cancelledMeta", {
+                  reason: s.cancelReason ?? "—",
+                  actor: s.cancelledByName ?? "—",
+                  at: s.cancelledAt ? formatLocaleDateTime(s.cancelledAt, locale) : "—",
+                })}
               </div>
             )}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Card>
-                <CardHeader><CardTitle className="text-sm text-muted-foreground">Capacity &amp; Booking Summary</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-sm text-muted-foreground">{t("scheduling.detail.capacityTitle")}</CardTitle></CardHeader>
                 <CardContent className="space-y-1 text-sm">
-                  <div className="text-2xl font-bold">{s.bookedCount} / {s.capacity}</div>
-                  <div>Confirmed: {s.bookingSummary.confirmedCount} · Pending: {s.bookingSummary.pendingCount} · Waitlist: {s.bookingSummary.waitlistCount}</div>
-                  <div className="text-xs text-muted-foreground">Live counts owned by Class Booking Module.</div>
+                  <div className="text-2xl font-bold" dir="ltr">
+                    {formatLocaleNumber(s.bookedCount, locale)} / {formatLocaleNumber(s.capacity, locale)}
+                  </div>
+                  <div>
+                    {t("scheduling.detail.bookingBreakdown", {
+                      confirmed: formatLocaleNumber(s.bookingSummary.confirmedCount, locale),
+                      pending: formatLocaleNumber(s.bookingSummary.pendingCount, locale),
+                      waitlist: formatLocaleNumber(s.bookingSummary.waitlistCount, locale),
+                    })}
+                  </div>
+                  <div className="text-xs text-muted-foreground">{t("scheduling.detail.bookingOwnerNote")}</div>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-sm text-muted-foreground">Facility &amp; Buffers</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-sm text-muted-foreground">{t("scheduling.detail.facilityTitle")}</CardTitle></CardHeader>
                 <CardContent className="space-y-1 text-sm">
-                  <div className="font-semibold">{s.facility?.name ?? "No facility assigned"}</div>
-                  {s.area && <div>Area: {s.area.name}</div>}
-                  <div className="text-xs text-muted-foreground">Setup: {s.setupBufferMinutes}m · Cleanup: {s.cleanupBufferMinutes}m</div>
+                  <div className="font-semibold">{s.facility?.name ?? t("scheduling.detail.noFacility")}</div>
+                  {s.area && <div>{t("scheduling.detail.areaLabel", { name: s.area.name })}</div>}
+                  <div className="text-xs text-muted-foreground">
+                    {t("scheduling.detail.buffers", {
+                      setup: formatLocaleNumber(s.setupBufferMinutes, locale),
+                      cleanup: formatLocaleNumber(s.cleanupBufferMinutes, locale),
+                    })}
+                  </div>
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-sm text-muted-foreground">Assigned Trainers</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-sm text-muted-foreground">{t("scheduling.detail.trainersTitle")}</CardTitle></CardHeader>
                 <CardContent className="space-y-1 text-sm">
                   {s.trainers.length === 0 ? (
-                    <span className="text-muted-foreground">None assigned</span>
+                    <span className="text-muted-foreground">{t("scheduling.detail.noTrainers")}</span>
                   ) : (
-                    s.trainers.map((t) => (
-                      <div key={t.trainerId} className="flex items-center justify-between">
-                        <span>{t.name}</span>
-                        <Badge variant="outline" className="capitalize">{t.role}</Badge>
+                    s.trainers.map((tr) => (
+                      <div key={tr.trainerId} className="flex items-center justify-between">
+                        <span>{tr.name}</span>
+                        <Badge variant="outline">
+                          {formatStatusLabel(tr.role, locale, "scheduling.trainerRole")}
+                        </Badge>
                       </div>
                     ))
                   )}
@@ -225,7 +277,13 @@ function SessionDetailPage() {
 
             {s.conflicts.length > 0 && (
               <Card>
-                <CardHeader><CardTitle className="text-base">Conflicts ({s.conflicts.length})</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {t("scheduling.detail.conflictsTitle", {
+                      count: formatLocaleNumber(s.conflicts.length, locale),
+                    })}
+                  </CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-2">
                   {s.conflicts.map((c) => (
                     <div key={c.id} className="flex items-center justify-between rounded-md border p-2 text-sm">
@@ -233,7 +291,9 @@ function SessionDetailPage() {
                         <ConflictSeverityBadge severity={c.severity} />
                         <span>{c.message}</span>
                       </div>
-                      <Badge variant="outline" className="capitalize">{c.status}</Badge>
+                      <Badge variant="outline">
+                        {formatStatusLabel(c.status, locale, "scheduling.conflictStatus")}
+                      </Badge>
                     </div>
                   ))}
                 </CardContent>
@@ -242,19 +302,19 @@ function SessionDetailPage() {
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <Card>
-                <CardHeader><CardTitle className="text-base">Schedule History</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-base">{t("scheduling.detail.historyTitle")}</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   {s.changeLogs.length === 0 ? (
-                    <p className="text-muted-foreground">No changes recorded.</p>
+                    <p className="text-muted-foreground">{t("scheduling.detail.historyEmpty")}</p>
                   ) : (
                     s.changeLogs.map((c) => (
                       <div key={c.id} className="rounded-md border p-2">
                         <div className="flex justify-between font-medium">
-                          <span>{c.action}</span>
+                          <span dir="ltr">{c.action}</span>
                           <span className="text-xs text-muted-foreground">{c.actorName}</span>
                         </div>
                         {c.reason && <div className="text-xs text-muted-foreground">{c.reason}</div>}
-                        <div className="text-[11px] text-muted-foreground">{c.createdAt}</div>
+                        <div className="text-[11px] text-muted-foreground">{formatLocaleDateTime(c.createdAt, locale)}</div>
                       </div>
                     ))
                   )}
@@ -262,29 +322,35 @@ function SessionDetailPage() {
               </Card>
 
               <Card>
-                <CardHeader><CardTitle className="text-base">Outbox Events &amp; Notification Queue</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-base">{t("scheduling.detail.outboxTitle")}</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   <p className="text-xs text-muted-foreground">
-                    Status reflects database queue state only — <strong>queued/pending</strong> does not mean externally delivered.
+                    {t("scheduling.detail.outboxDisclaimerPrefix")}{" "}
+                    <strong>{t("scheduling.detail.outboxDisclaimerStrong")}</strong>{" "}
+                    {t("scheduling.detail.outboxDisclaimerSuffix")}
                   </p>
                   {s.outboxEvents.map((e) => (
                     <div key={e.id} className="flex items-center justify-between rounded-md border p-2">
-                      <span className="font-mono text-xs">{e.eventType}</span>
-                      <Badge variant={e.status === "delivered" ? "default" : "secondary"} className="capitalize">
-                        Outbox: {e.status}
+                      <span className="font-mono text-xs" dir="ltr">{e.eventType}</span>
+                      <Badge variant={e.status === "delivered" ? "default" : "secondary"}>
+                        {t("scheduling.detail.outboxBadge", {
+                          status: formatStatusLabel(e.status, locale, "scheduling.outboxStatus"),
+                        })}
                       </Badge>
                     </div>
                   ))}
                   {s.notifications.map((n) => (
                     <div key={n.id} className="flex items-center justify-between rounded-md border p-2">
-                      <span className="text-xs">{n.code}</span>
-                      <Badge variant={n.status === "sent" ? "default" : "outline"} className="capitalize">
-                        Notification: {n.status}
+                      <span className="text-xs" dir="ltr">{n.code}</span>
+                      <Badge variant={n.status === "sent" ? "default" : "outline"}>
+                        {t("scheduling.detail.notificationBadge", {
+                          status: formatStatusLabel(n.status, locale, "scheduling.notificationStatus"),
+                        })}
                       </Badge>
                     </div>
                   ))}
                   {s.outboxEvents.length === 0 && s.notifications.length === 0 && (
-                    <p className="text-muted-foreground">No events queued.</p>
+                    <p className="text-muted-foreground">{t("scheduling.detail.noEventsQueued")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -294,26 +360,26 @@ function SessionDetailPage() {
 
         <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Cancel Session</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{t("scheduling.detail.cancelDialog.title")}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label>Booking Impact Policy</Label>
+                <Label>{t("scheduling.detail.cancelDialog.impactPolicy")}</Label>
                 <Select value={impactPolicy} onValueChange={(v) => setImpactPolicy(v as typeof impactPolicy)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PRESERVE_AND_NOTIFY">Preserve &amp; Notify</SelectItem>
-                    <SelectItem value="REQUIRE_CONFIRMATION">Require Confirmation</SelectItem>
-                    <SelectItem value="CANCEL_AND_NOTIFY">Cancel &amp; Notify (Booking Module)</SelectItem>
+                    <SelectItem value="PRESERVE_AND_NOTIFY">{t("scheduling.impactPolicy.PRESERVE_AND_NOTIFY")}</SelectItem>
+                    <SelectItem value="REQUIRE_CONFIRMATION">{t("scheduling.impactPolicy.REQUIRE_CONFIRMATION")}</SelectItem>
+                    <SelectItem value="CANCEL_AND_NOTIFY">{t("scheduling.impactPolicy.CANCEL_AND_NOTIFY_BOOKING")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Cancellation Reason (required)</Label>
+                <Label>{t("scheduling.detail.cancelDialog.reasonLabel")}</Label>
                 <Textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} required />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setCancelOpen(false)}>Back</Button>
+              <Button variant="outline" onClick={() => setCancelOpen(false)}>{t("common.back")}</Button>
               <Button
                 variant="destructive"
                 disabled={cancelM.isPending || cancelReason.trim().length < 2}
@@ -323,7 +389,7 @@ function SessionDetailPage() {
                   })
                 }
               >
-                Confirm Cancellation
+                {t("scheduling.detail.cancelDialog.confirm")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -331,25 +397,25 @@ function SessionDetailPage() {
 
         <Dialog open={reschedOpen} onOpenChange={setReschedOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Reschedule Session</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{t("scheduling.detail.reschedDialog.title")}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>New Date</Label>
+                  <Label>{t("scheduling.detail.reschedDialog.newDate")}</Label>
                   <Input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label>New Start Time</Label>
+                  <Label>{t("scheduling.detail.reschedDialog.newStartTime")}</Label>
                   <Input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
                 </div>
               </div>
               <div className="space-y-1">
-                <Label>Reason (required)</Label>
+                <Label>{t("scheduling.detail.reschedDialog.reasonLabel")}</Label>
                 <Textarea value={reschedReason} onChange={(e) => setReschedReason(e.target.value)} required />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setReschedOpen(false)}>Back</Button>
+              <Button variant="outline" onClick={() => setReschedOpen(false)}>{t("common.back")}</Button>
               <Button
                 disabled={reschedM.isPending || reschedReason.trim().length < 2}
                 onClick={() =>
@@ -363,7 +429,7 @@ function SessionDetailPage() {
                   })
                 }
               >
-                Confirm Reschedule
+                {t("scheduling.detail.reschedDialog.confirm")}
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -31,7 +31,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { cashRegistersQueryOptions, cashShiftsListQueryOptions } from "@/features/finance/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { financeKeys } from "@/lib/query-keys";
 import { openCashShiftFn } from "@/server/functions/cash";
 
@@ -56,40 +58,10 @@ interface ShiftRow {
   openedAt: string;
 }
 
-const columns: ColumnDef<ShiftRow>[] = [
-  {
-    accessorKey: "shiftNumber",
-    header: "Shift #",
-    cell: ({ row }) => (
-      <Link to="/cash/shifts/$shiftId" params={{ shiftId: row.original.id }} className="font-mono text-xs font-medium text-primary hover:underline">
-        {row.original.shiftNumber}
-      </Link>
-    ),
-  },
-  { accessorKey: "branchName", header: "Branch" },
-  { id: "register", header: "Register", cell: ({ row }) => `${row.original.registerName} (${row.original.registerCode})` },
-  { accessorKey: "responsibleEmployeeName", header: "Employee" },
-  { id: "opening", header: "Opening", cell: ({ row }) => <MoneyDisplay amount={row.original.openingBalance} currencyCode={row.original.currencyCode} className="text-xs" /> },
-  {
-    id: "diff",
-    header: "Difference",
-    cell: ({ row }) =>
-      row.original.differenceAmount !== null ? (
-        <MoneyDisplay
-          amount={row.original.differenceAmount}
-          currencyCode={row.original.currencyCode}
-          signed
-          className={`text-xs ${Number(row.original.differenceAmount) !== 0 ? "text-amber-600 font-semibold" : ""}`}
-        />
-      ) : (
-        "—"
-      ),
-  },
-  { accessorKey: "status", header: "Status", cell: ({ row }) => <FinanceStatusBadge status={row.original.status} /> },
-  { accessorKey: "openedAt", header: "Opened", cell: ({ row }) => new Date(row.original.openedAt).toLocaleString() },
-];
-
 function CashShiftsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("finance.cash.shifts.title", "Cash Shifts");
+
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
@@ -101,13 +73,92 @@ function CashShiftsPage() {
   const shiftsQuery = useQuery(cashShiftsListQueryOptions({ page: 1, pageSize: 50 }));
   const registersQuery = useQuery(cashRegistersQueryOptions());
 
-  const availableRegisters = (registersQuery.data ?? []).filter((r) => r.status === "active" && !r.activeShift);
+  const availableRegisters = (registersQuery.data ?? []).filter(
+    (r) => r.status === "active" && !r.activeShift,
+  );
   const effectiveRegId = registerId || availableRegisters[0]?.id || "";
   const selectedReg = availableRegisters.find((r) => r.id === effectiveRegId);
 
+  const columns = React.useMemo<ColumnDef<ShiftRow>[]>(
+    () => [
+      {
+        accessorKey: "shiftNumber",
+        header: t("finance.cash.shifts.col.shiftNumber", "Shift #"),
+        cell: ({ row }) => (
+          <Link
+            to="/cash/shifts/$shiftId"
+            params={{ shiftId: row.original.id }}
+            dir="ltr"
+            className="font-mono text-xs font-medium text-primary hover:underline inline-block"
+          >
+            {row.original.shiftNumber}
+          </Link>
+        ),
+      },
+      { accessorKey: "branchName", header: t("finance.cash.shifts.col.branch", "Branch") },
+      {
+        id: "register",
+        header: t("finance.cash.shifts.col.register", "Register"),
+        cell: ({ row }) => (
+          <span>
+            {row.original.registerName} (<span dir="ltr">{row.original.registerCode}</span>)
+          </span>
+        ),
+      },
+      {
+        accessorKey: "responsibleEmployeeName",
+        header: t("finance.cash.shifts.col.employee", "Employee"),
+      },
+      {
+        id: "opening",
+        header: t("finance.cash.shifts.col.opening", "Opening"),
+        cell: ({ row }) => (
+          <MoneyDisplay
+            amount={row.original.openingBalance}
+            currencyCode={row.original.currencyCode}
+            className="text-xs"
+          />
+        ),
+      },
+      {
+        id: "diff",
+        header: t("finance.cash.shifts.col.difference", "Difference"),
+        cell: ({ row }) =>
+          row.original.differenceAmount !== null ? (
+            <MoneyDisplay
+              amount={row.original.differenceAmount}
+              currencyCode={row.original.currencyCode}
+              signed
+              className={`text-xs ${Number(row.original.differenceAmount) !== 0 ? "text-amber-600 font-semibold" : ""}`}
+            />
+          ) : (
+            "—"
+          ),
+      },
+      {
+        accessorKey: "status",
+        header: t("finance.cash.shifts.col.status", "Status"),
+        cell: ({ row }) => <FinanceStatusBadge status={row.original.status} />,
+      },
+      {
+        accessorKey: "openedAt",
+        header: t("finance.cash.shifts.col.opened", "Opened"),
+        cell: ({ row }) => formatLocaleDateTime(row.original.openedAt, locale),
+      },
+    ],
+    [t, locale],
+  );
+
   const openMutation = useMutation({
     mutationFn: () => {
-      if (!selectedReg) throw new Error("Select an active register without an open shift.");
+      if (!selectedReg) {
+        throw new Error(
+          t(
+            "finance.cash.shifts.selectRegisterError",
+            "Select an active register without an open shift.",
+          ),
+        );
+      }
       return openCashShiftFn({
         data: {
           branchId: selectedReg.branchId,
@@ -119,7 +170,13 @@ function CashShiftsPage() {
       });
     },
     onSuccess: async (res) => {
-      toast.success(`Cash shift ${res.shiftNumber} opened.`);
+      toast.success(
+        t(
+          "finance.cash.shifts.openedToast",
+          { shiftNumber: res.shiftNumber },
+          `Cash shift ${res.shiftNumber} opened.`,
+        ),
+      );
       setOpen(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: financeKeys.cashShifts.all() }),
@@ -127,7 +184,7 @@ function CashShiftsPage() {
       ]);
       await navigate({ to: "/cash/shifts/$shiftId", params: { shiftId: res.shiftId } });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (shiftsQuery.isError) return <ErrorState error={shiftsQuery.error} onRetry={() => void shiftsQuery.refetch()} />;
@@ -136,54 +193,104 @@ function CashShiftsPage() {
     <ProtectedRoute permission="cash_shifts.view" screenCode="SCR-CSH-02">
       <div className="space-y-6">
         <PageHeader
-          title="Cash Shifts"
-          description="Open and close register shifts, track expected cash balances, and submit closing reconciliations."
+          title={t("finance.cash.shifts.title", "Cash Shifts")}
+          description={t(
+            "finance.cash.shifts.description",
+            "Open and close register shifts, track expected cash balances, and submit closing reconciliations.",
+          )}
           actions={
             <div className="flex gap-2">
-              <Button asChild size="sm" variant="outline"><Link to="/cash/registers">Registers</Link></Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/cash/registers">
+                  {t("finance.cash.shifts.registersBtn", "Registers")}
+                </Link>
+              </Button>
               <PermissionGuard permission="cash_shifts.open">
                 <Button size="sm" onClick={() => setOpen(true)}>
                   <Play className="size-4" aria-hidden="true" />
-                  Open Shift
+                  {t("finance.cash.shifts.openBtn", "Open Shift")}
                 </Button>
               </PermissionGuard>
             </div>
           }
         />
 
-        <DataTable columns={columns} data={shiftsQuery.data?.items ?? []} isLoading={shiftsQuery.isPending} emptyMessage="No cash shifts recorded yet." />
+        <DataTable
+          columns={columns}
+          data={shiftsQuery.data?.items ?? []}
+          isLoading={shiftsQuery.isPending}
+          emptyMessage={t("finance.cash.shifts.empty", "No cash shifts recorded yet.")}
+        />
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Open Cash Register Shift</DialogTitle>
-              <DialogDescription>Opening cash balance is mandatory and only one open shift is allowed per register.</DialogDescription>
+              <DialogTitle>
+                {t("finance.cash.shifts.dialogTitle", "Open Cash Register Shift")}
+              </DialogTitle>
+              <DialogDescription>
+                {t(
+                  "finance.cash.shifts.dialogDescription",
+                  "Opening cash balance is mandatory and only one open shift is allowed per register.",
+                )}
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label>Cash Register *</Label>
+                <Label>{t("finance.cash.shifts.registerLabel", "Cash Register *")}</Label>
                 <Select value={effectiveRegId} onValueChange={setRegisterId}>
-                  <SelectTrigger><SelectValue placeholder="Choose available register…" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={t(
+                        "finance.cash.shifts.registerPlaceholder",
+                        "Choose available register…",
+                      )}
+                    />
+                  </SelectTrigger>
                   <SelectContent>
                     {availableRegisters.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>{r.name} ({r.registerCode}) — {r.branchName}</SelectItem>
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.name} (<span dir="ltr">{r.registerCode}</span>) — {r.branchName}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="open-bal">Opening Cash Balance *</Label>
-                <Input id="open-bal" type="number" min={0} step="0.01" value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} />
+                <Label htmlFor="open-bal">
+                  {t("finance.cash.shifts.openingBalanceLabel", "Opening Cash Balance *")}
+                </Label>
+                <Input
+                  id="open-bal"
+                  dir="ltr"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={openingBalance}
+                  onChange={(e) => setOpeningBalance(e.target.value)}
+                />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="open-notes">Notes (optional)</Label>
-                <Textarea id="open-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+                <Label htmlFor="open-notes">
+                  {t("finance.cash.shifts.notesLabel", "Notes (optional)")}
+                </Label>
+                <Textarea
+                  id="open-notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={2}
+                />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button disabled={openMutation.isPending || !selectedReg || Number(openingBalance) < 0} onClick={() => openMutation.mutate()}>
-                Open Shift
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                {t("finance.common.cancel", "Cancel")}
+              </Button>
+              <Button
+                disabled={openMutation.isPending || !selectedReg || Number(openingBalance) < 0}
+                onClick={() => openMutation.mutate()}
+              >
+                {t("finance.cash.shifts.openBtn", "Open Shift")}
               </Button>
             </DialogFooter>
           </DialogContent>

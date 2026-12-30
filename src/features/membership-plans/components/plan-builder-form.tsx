@@ -16,6 +16,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
 
 export interface CurrencyOption {
   id: string;
@@ -150,18 +152,14 @@ export interface PlanBuilderFormValues {
   }>;
 }
 
-const ALL_CHANNELS: Array<{
-  code: "front_desk" | "online" | "mobile_app" | "corporate_portal" | "partner_api";
-  label: string;
-}> = [
-  { code: "front_desk", label: "Front Desk" },
-  { code: "online", label: "Online Portal" },
-  { code: "mobile_app", label: "Mobile App" },
-  { code: "corporate_portal", label: "Corporate Portal" },
-  { code: "partner_api", label: "Partner API" },
-];
+const ALL_CHANNEL_CODES: Array<
+  "front_desk" | "online" | "mobile_app" | "corporate_portal" | "partner_api"
+> = ["front_desk", "online", "mobile_app", "corporate_portal", "partner_api"];
 
-export function makeDefaultPlanValues(currencies: CurrencyOption[]): PlanBuilderFormValues {
+export function makeDefaultPlanValues(
+  currencies: CurrencyOption[],
+  defaultChangeSummary = "Initial draft",
+): PlanBuilderFormValues {
   const egp = currencies.find((c) => c.code === "EGP") ?? currencies[0];
   return {
     planCode: "",
@@ -174,7 +172,7 @@ export function makeDefaultPlanValues(currencies: CurrencyOption[]): PlanBuilder
     allowCustomDuration: false,
     branchAvailabilityMode: "all_branches",
     customerEligibilityMode: "all",
-    changeSummary: "Initial draft",
+    changeSummary: defaultChangeSummary,
     prices: egp
       ? [
           {
@@ -262,6 +260,7 @@ export function PlanBuilderForm({
   onSubmit,
   onCancel,
 }: PlanBuilderFormProps) {
+  const { t, locale } = useI18n();
   const [values, setValues] = React.useState<PlanBuilderFormValues>(initialValues);
 
   React.useEffect(() => {
@@ -353,42 +352,43 @@ export function PlanBuilderForm({
     <form onSubmit={handleSubmit} className="space-y-6">
       <Tabs defaultValue="basics" className="w-full">
         <TabsList className="flex h-auto flex-wrap justify-start gap-1">
-          <TabsTrigger value="basics">Basics</TabsTrigger>
-          <TabsTrigger value="pricing">Pricing</TabsTrigger>
+          <TabsTrigger value="basics">{t("plans.builder.tabBasics")}</TabsTrigger>
+          <TabsTrigger value="pricing">{t("plans.builder.tabPricing")}</TabsTrigger>
           <TabsTrigger value="entitlements">
-            Entitlements ({values.entitlements.length})
+            {t("plans.builder.tabEntitlements", {
+              count: formatLocaleNumber(values.entitlements.length, locale),
+            })}
           </TabsTrigger>
-          <TabsTrigger value="freeze">Freeze</TabsTrigger>
-          <TabsTrigger value="guest">Guest Passes</TabsTrigger>
-          <TabsTrigger value="classes">Classes</TabsTrigger>
-          <TabsTrigger value="branches">Branches</TabsTrigger>
-          <TabsTrigger value="eligibility">Eligibility</TabsTrigger>
-          <TabsTrigger value="restrictions">Restrictions &amp; Channels</TabsTrigger>
+          <TabsTrigger value="freeze">{t("plans.builder.tabFreeze")}</TabsTrigger>
+          <TabsTrigger value="guest">{t("plans.builder.tabGuest")}</TabsTrigger>
+          <TabsTrigger value="classes">{t("plans.builder.tabClasses")}</TabsTrigger>
+          <TabsTrigger value="branches">{t("plans.builder.tabBranches")}</TabsTrigger>
+          <TabsTrigger value="eligibility">{t("plans.builder.tabEligibility")}</TabsTrigger>
+          <TabsTrigger value="restrictions">{t("plans.builder.tabRestrictions")}</TabsTrigger>
         </TabsList>
 
         {/* 1. Basics */}
         <TabsContent value="basics">
           <Card>
             <CardHeader>
-              <CardTitle>Plan Identity &amp; Duration</CardTitle>
-              <CardDescription>
-                Stable plan metadata and version-specific duration/lifecycle settings.
-              </CardDescription>
+              <CardTitle>{t("plans.builder.basics.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.basics.description")}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="planCode">Plan Code</Label>
+                <Label htmlFor="planCode">{t("plans.builder.basics.planCode")}</Label>
                 <Input
                   id="planCode"
+                  dir="ltr"
                   required
                   disabled={disabled || mode === "edit"}
-                  placeholder="GOLD-1M"
+                  placeholder={t("plans.builder.basics.planCodePlaceholder")}
                   value={values.planCode}
                   onChange={(e) => update("planCode", e.target.value.toUpperCase())}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="planType">Plan Type</Label>
+                <Label htmlFor="planType">{t("plans.builder.basics.planType")}</Label>
                 <Select
                   disabled={disabled}
                   value={values.planType}
@@ -398,18 +398,25 @@ export function PlanBuilderForm({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {["standard", "trial", "student", "corporate", "family", "pt_package", "class_pack", "day_pass"].map(
-                      (t) => (
-                        <SelectItem key={t} value={t} className="capitalize">
-                          {t.replace(/_/g, " ")}
-                        </SelectItem>
-                      ),
-                    )}
+                    {[
+                      "standard",
+                      "trial",
+                      "student",
+                      "corporate",
+                      "family",
+                      "pt_package",
+                      "class_pack",
+                      "day_pass",
+                    ].map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {formatStatusLabel(type, locale, "plans.type")}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="planName">Plan Name</Label>
+                <Label htmlFor="planName">{t("plans.builder.basics.planName")}</Label>
                 <Input
                   id="planName"
                   required
@@ -419,7 +426,7 @@ export function PlanBuilderForm({
                 />
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="planDesc">Description</Label>
+                <Label htmlFor="planDesc">{t("plans.builder.basics.descriptionLabel")}</Label>
                 <Textarea
                   id="planDesc"
                   rows={3}
@@ -429,55 +436,72 @@ export function PlanBuilderForm({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="durationValue">Duration Value</Label>
+                <Label htmlFor="durationValue">{t("plans.builder.basics.durationValue")}</Label>
                 <Input
                   id="durationValue"
+                  dir="ltr"
                   type="number"
                   min={1}
                   required
                   disabled={disabled}
                   value={values.durationValue}
-                  onChange={(e) => update("durationValue", Math.max(1, Number(e.target.value) || 1))}
+                  onChange={(e) =>
+                    update("durationValue", Math.max(1, Number(e.target.value) || 1))
+                  }
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="durationUnit">Duration Unit</Label>
+                <Label htmlFor="durationUnit">{t("plans.builder.basics.durationUnit")}</Label>
                 <Select
                   disabled={disabled}
                   value={values.durationUnit}
-                  onValueChange={(v) => update("durationUnit", v as PlanBuilderFormValues["durationUnit"])}
+                  onValueChange={(v) =>
+                    update("durationUnit", v as PlanBuilderFormValues["durationUnit"])
+                  }
                 >
                   <SelectTrigger id="durationUnit">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="days">Days</SelectItem>
-                    <SelectItem value="weeks">Weeks</SelectItem>
-                    <SelectItem value="months">Months</SelectItem>
-                    <SelectItem value="years">Years</SelectItem>
+                    <SelectItem value="days">{t("plans.durationUnit.days")}</SelectItem>
+                    <SelectItem value="weeks">{t("plans.durationUnit.weeks")}</SelectItem>
+                    <SelectItem value="months">{t("plans.durationUnit.months")}</SelectItem>
+                    <SelectItem value="years">{t("plans.durationUnit.years")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="startDatePolicy">Start Date Policy</Label>
+                <Label htmlFor="startDatePolicy">{t("plans.builder.basics.startDatePolicy")}</Label>
                 <Select
                   disabled={disabled}
                   value={values.startDatePolicy}
-                  onValueChange={(v) => update("startDatePolicy", v as PlanBuilderFormValues["startDatePolicy"])}
+                  onValueChange={(v) =>
+                    update("startDatePolicy", v as PlanBuilderFormValues["startDatePolicy"])
+                  }
                 >
                   <SelectTrigger id="startDatePolicy">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="selected_date">Selected Date</SelectItem>
-                    <SelectItem value="purchase_date">Purchase Date</SelectItem>
-                    <SelectItem value="after_previous">After Previous Subscription</SelectItem>
-                    <SelectItem value="next_billing_cycle">Next Billing Cycle</SelectItem>
+                    <SelectItem value="selected_date">
+                      {t("plans.startDatePolicy.selected_date")}
+                    </SelectItem>
+                    <SelectItem value="purchase_date">
+                      {t("plans.startDatePolicy.purchase_date")}
+                    </SelectItem>
+                    <SelectItem value="after_previous">
+                      {t("plans.startDatePolicy.after_previous")}
+                    </SelectItem>
+                    <SelectItem value="next_billing_cycle">
+                      {t("plans.startDatePolicy.next_billing_cycle")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="flex items-center justify-between rounded-md border p-3">
-                <Label htmlFor="allowCustomDuration">Allow Custom Duration</Label>
+                <Label htmlFor="allowCustomDuration">
+                  {t("plans.builder.basics.allowCustomDuration")}
+                </Label>
                 <Switch
                   id="allowCustomDuration"
                   disabled={disabled}
@@ -486,11 +510,11 @@ export function PlanBuilderForm({
                 />
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="changeSummary">Version Change Summary</Label>
+                <Label htmlFor="changeSummary">{t("plans.builder.basics.changeSummary")}</Label>
                 <Input
                   id="changeSummary"
                   disabled={disabled}
-                  placeholder="Describe what changed in this version"
+                  placeholder={t("plans.builder.basics.changeSummaryPlaceholder")}
                   value={values.changeSummary}
                   onChange={(e) => update("changeSummary", e.target.value)}
                 />
@@ -502,12 +526,10 @@ export function PlanBuilderForm({
         {/* 2. Pricing */}
         <TabsContent value="pricing">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle>Version-Specific Pricing</CardTitle>
-                <CardDescription>
-                  Multi-currency prices with non-overlapping active windows (enforced by database exclusion constraint).
-                </CardDescription>
+                <CardTitle>{t("plans.builder.pricing.title")}</CardTitle>
+                <CardDescription>{t("plans.builder.pricing.description")}</CardDescription>
               </div>
               {!readOnly && currencies.length > 0 && currencies[0] && (
                 <Button
@@ -533,7 +555,7 @@ export function PlanBuilderForm({
                   }}
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  Add Price
+                  {t("plans.builder.pricing.addPrice")}
                 </Button>
               )}
             </CardHeader>
@@ -541,7 +563,7 @@ export function PlanBuilderForm({
               {values.prices.map((price, idx) => (
                 <div key={idx} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <Label>Currency</Label>
+                    <Label>{t("plans.builder.pricing.currency")}</Label>
                     <Select
                       disabled={disabled}
                       value={price.currencyId}
@@ -557,15 +579,19 @@ export function PlanBuilderForm({
                       <SelectContent>
                         {currencies.map((c) => (
                           <SelectItem key={c.id} value={c.id}>
-                            {c.code} — {c.name}
+                            <span dir="ltr" className="inline-block">
+                              {c.code}
+                            </span>{" "}
+                            — {c.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label>Amount</Label>
+                    <Label>{t("plans.builder.pricing.amount")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       step="0.01"
@@ -579,8 +605,9 @@ export function PlanBuilderForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Min Allowed Price</Label>
+                    <Label>{t("plans.builder.pricing.minAllowedPrice")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       step="0.01"
@@ -594,8 +621,9 @@ export function PlanBuilderForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Default Discount</Label>
+                    <Label>{t("plans.builder.pricing.defaultDiscount")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       step="0.01"
@@ -603,14 +631,18 @@ export function PlanBuilderForm({
                       value={price.defaultDiscountAmount}
                       onChange={(e) => {
                         const next = [...values.prices];
-                        next[idx] = { ...price, defaultDiscountAmount: Number(e.target.value) || 0 };
+                        next[idx] = {
+                          ...price,
+                          defaultDiscountAmount: Number(e.target.value) || 0,
+                        };
                         update("prices", next);
                       }}
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Tax Rate (%)</Label>
+                    <Label>{t("plans.builder.pricing.taxRate")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       max={100}
@@ -635,16 +667,18 @@ export function PlanBuilderForm({
                           update("prices", next);
                         }}
                       />
-                      <span className="text-xs">Tax incl.</span>
+                      <span className="text-xs">{t("plans.builder.pricing.taxInclusive")}</span>
                     </div>
                     {!readOnly && values.prices.length > 1 && (
                       <Button
                         type="button"
                         size="icon"
                         variant="ghost"
+                        aria-label={t("plans.builder.pricing.removePrice")}
+                        title={t("plans.builder.pricing.removePrice")}
                         onClick={() => update("prices", values.prices.filter((_, i) => i !== idx))}
                       >
-                        <Trash2 className="size-4 text-destructive" />
+                        <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                       </Button>
                     )}
                   </div>
@@ -658,10 +692,8 @@ export function PlanBuilderForm({
         <TabsContent value="entitlements">
           <Card>
             <CardHeader>
-              <CardTitle>Dynamic Entitlements</CardTitle>
-              <CardDescription>
-                Enable benefits from the organization catalog and set quantity, reset period, and freeze behavior.
-              </CardDescription>
+              <CardTitle>{t("plans.builder.entitlements.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.entitlements.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {benefitTypes.map((bt) => {
@@ -678,7 +710,9 @@ export function PlanBuilderForm({
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-sm">{bt.name}</span>
-                            <Badge variant="outline" className="text-xs">{bt.category}</Badge>
+                            <Badge variant="outline" className="text-xs">
+                              {bt.category}
+                            </Badge>
                           </div>
                           {bt.description && (
                             <p className="text-xs text-muted-foreground">{bt.description}</p>
@@ -689,7 +723,9 @@ export function PlanBuilderForm({
                     {entry && (
                       <div className="grid gap-3 border-t pt-3 sm:grid-cols-4">
                         <div className="space-y-1">
-                          <Label className="text-xs">Limit Type</Label>
+                          <Label className="text-xs">
+                            {t("plans.builder.entitlements.limitType")}
+                          </Label>
                           <Select
                             disabled={disabled}
                             value={entry.limitType}
@@ -710,18 +746,29 @@ export function PlanBuilderForm({
                               );
                             }}
                           >
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="boolean">Boolean</SelectItem>
-                              <SelectItem value="unlimited">Unlimited</SelectItem>
-                              <SelectItem value="limited">Limited</SelectItem>
+                              <SelectItem value="boolean">
+                                {t("plans.limitType.boolean")}
+                              </SelectItem>
+                              <SelectItem value="unlimited">
+                                {t("plans.limitType.unlimited")}
+                              </SelectItem>
+                              <SelectItem value="limited">
+                                {t("plans.limitType.limited")}
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                         {entry.limitType === "limited" && (
                           <div className="space-y-1">
-                            <Label className="text-xs">Quantity</Label>
+                            <Label className="text-xs">
+                              {t("plans.builder.entitlements.quantity")}
+                            </Label>
                             <Input
+                              dir="ltr"
                               type="number"
                               min={0}
                               disabled={disabled}
@@ -740,7 +787,9 @@ export function PlanBuilderForm({
                           </div>
                         )}
                         <div className="space-y-1">
-                          <Label className="text-xs">Reset Policy</Label>
+                          <Label className="text-xs">
+                            {t("plans.builder.entitlements.resetPolicy")}
+                          </Label>
                           <Select
                             disabled={disabled}
                             value={entry.resetPolicy}
@@ -751,25 +800,36 @@ export function PlanBuilderForm({
                                   x.benefitTypeId === bt.id
                                     ? {
                                         ...x,
-                                        resetPolicy: v as PlanBuilderFormValues["entitlements"][number]["resetPolicy"],
+                                        resetPolicy:
+                                          v as PlanBuilderFormValues["entitlements"][number]["resetPolicy"],
                                       }
                                     : x,
                                 ),
                               )
                             }
                           >
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="never">Never</SelectItem>
-                              <SelectItem value="daily">Daily</SelectItem>
-                              <SelectItem value="weekly">Weekly</SelectItem>
-                              <SelectItem value="monthly">Monthly</SelectItem>
-                              <SelectItem value="subscription_period">Subscription Period</SelectItem>
+                              <SelectItem value="never">{t("plans.resetPolicy.never")}</SelectItem>
+                              <SelectItem value="daily">{t("plans.resetPolicy.daily")}</SelectItem>
+                              <SelectItem value="weekly">
+                                {t("plans.resetPolicy.weekly")}
+                              </SelectItem>
+                              <SelectItem value="monthly">
+                                {t("plans.resetPolicy.monthly")}
+                              </SelectItem>
+                              <SelectItem value="subscription_period">
+                                {t("plans.resetPolicy.subscription_period")}
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Freeze Behavior</Label>
+                          <Label className="text-xs">
+                            {t("plans.builder.entitlements.freezeBehavior")}
+                          </Label>
                           <Select
                             disabled={disabled}
                             value={entry.freezeBehavior}
@@ -780,18 +840,27 @@ export function PlanBuilderForm({
                                   x.benefitTypeId === bt.id
                                     ? {
                                         ...x,
-                                        freezeBehavior: v as PlanBuilderFormValues["entitlements"][number]["freezeBehavior"],
+                                        freezeBehavior:
+                                          v as PlanBuilderFormValues["entitlements"][number]["freezeBehavior"],
                                       }
                                     : x,
                                 ),
                               )
                             }
                           >
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="pause_validity">Pause Validity</SelectItem>
-                              <SelectItem value="preserve_balance">Preserve Balance</SelectItem>
-                              <SelectItem value="continue_validity">Continue Validity</SelectItem>
+                              <SelectItem value="pause_validity">
+                                {t("plans.freezeBehavior.pause_validity")}
+                              </SelectItem>
+                              <SelectItem value="preserve_balance">
+                                {t("plans.freezeBehavior.preserve_balance")}
+                              </SelectItem>
+                              <SelectItem value="continue_validity">
+                                {t("plans.freezeBehavior.continue_validity")}
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -808,59 +877,74 @@ export function PlanBuilderForm({
         <TabsContent value="freeze">
           <Card>
             <CardHeader>
-              <CardTitle>Freeze Policy</CardTitle>
-              <CardDescription>Control whether and how members can freeze subscriptions on this version.</CardDescription>
+              <CardTitle>{t("plans.builder.freeze.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.freeze.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between rounded-md border p-3">
-                <Label>Allow Freezing</Label>
+                <Label>{t("plans.builder.freeze.allowFreezing")}</Label>
                 <Switch
                   disabled={disabled}
                   checked={values.freezePolicy.isEnabled}
-                  onCheckedChange={(c) => update("freezePolicy", { ...values.freezePolicy, isEnabled: c })}
+                  onCheckedChange={(c) =>
+                    update("freezePolicy", { ...values.freezePolicy, isEnabled: c })
+                  }
                 />
               </div>
               {values.freezePolicy.isEnabled && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label>Max Freeze Count</Label>
+                    <Label>{t("plans.builder.freeze.maxFreezeCount")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={1}
                       disabled={disabled}
                       value={values.freezePolicy.maxFreezeCount}
                       onChange={(e) =>
-                        update("freezePolicy", { ...values.freezePolicy, maxFreezeCount: Number(e.target.value) || 0 })
+                        update("freezePolicy", {
+                          ...values.freezePolicy,
+                          maxFreezeCount: Number(e.target.value) || 0,
+                        })
                       }
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Total Max Freeze Days</Label>
+                    <Label>{t("plans.builder.freeze.totalMaxFreezeDays")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={1}
                       disabled={disabled}
                       value={values.freezePolicy.maxFreezeDays}
                       onChange={(e) =>
-                        update("freezePolicy", { ...values.freezePolicy, maxFreezeDays: Number(e.target.value) || 0 })
+                        update("freezePolicy", {
+                          ...values.freezePolicy,
+                          maxFreezeDays: Number(e.target.value) || 0,
+                        })
                       }
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Min Freeze Days</Label>
+                    <Label>{t("plans.builder.freeze.minFreezeDays")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={1}
                       disabled={disabled}
                       value={values.freezePolicy.minFreezeDays}
                       onChange={(e) =>
-                        update("freezePolicy", { ...values.freezePolicy, minFreezeDays: Number(e.target.value) || 0 })
+                        update("freezePolicy", {
+                          ...values.freezePolicy,
+                          minFreezeDays: Number(e.target.value) || 0,
+                        })
                       }
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Max Single Freeze Days</Label>
+                    <Label>{t("plans.builder.freeze.maxSingleFreezeDays")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={1}
                       disabled={disabled}
@@ -874,20 +958,24 @@ export function PlanBuilderForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Freeze Fee Amount</Label>
+                    <Label>{t("plans.builder.freeze.freezeFeeAmount")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       step="0.01"
                       disabled={disabled}
                       value={values.freezePolicy.freezeFeeAmount}
                       onChange={(e) =>
-                        update("freezePolicy", { ...values.freezePolicy, freezeFeeAmount: Number(e.target.value) || 0 })
+                        update("freezePolicy", {
+                          ...values.freezePolicy,
+                          freezeFeeAmount: Number(e.target.value) || 0,
+                        })
                       }
                     />
                   </div>
                   <div className="flex items-center justify-between rounded-md border p-3">
-                    <Label>Requires Approval</Label>
+                    <Label>{t("plans.builder.freeze.requiresApproval")}</Label>
                     <Switch
                       disabled={disabled}
                       checked={values.freezePolicy.requiresApproval}
@@ -906,22 +994,24 @@ export function PlanBuilderForm({
         <TabsContent value="guest">
           <Card>
             <CardHeader>
-              <CardTitle>Guest Pass Policy</CardTitle>
-              <CardDescription>Configure guest pass allowances and restrictions.</CardDescription>
+              <CardTitle>{t("plans.builder.guest.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.guest.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between rounded-md border p-3">
-                <Label>Enable Guest Passes</Label>
+                <Label>{t("plans.builder.guest.enable")}</Label>
                 <Switch
                   disabled={disabled}
                   checked={values.guestPassPolicy.isEnabled}
-                  onCheckedChange={(c) => update("guestPassPolicy", { ...values.guestPassPolicy, isEnabled: c })}
+                  onCheckedChange={(c) =>
+                    update("guestPassPolicy", { ...values.guestPassPolicy, isEnabled: c })
+                  }
                 />
               </div>
               {values.guestPassPolicy.isEnabled && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="flex items-center justify-between rounded-md border p-3">
-                    <Label>Unlimited Guest Passes</Label>
+                    <Label>{t("plans.builder.guest.unlimited")}</Label>
                     <Switch
                       disabled={disabled}
                       checked={values.guestPassPolicy.isUnlimited}
@@ -936,8 +1026,9 @@ export function PlanBuilderForm({
                   </div>
                   {!values.guestPassPolicy.isUnlimited && (
                     <div className="space-y-1">
-                      <Label>Quantity</Label>
+                      <Label>{t("plans.builder.guest.quantity")}</Label>
                       <Input
+                        dir="ltr"
                         type="number"
                         min={1}
                         disabled={disabled}
@@ -952,34 +1043,42 @@ export function PlanBuilderForm({
                     </div>
                   )}
                   <div className="space-y-1">
-                    <Label>Reset Policy</Label>
+                    <Label>{t("plans.builder.guest.resetPolicy")}</Label>
                     <Select
                       disabled={disabled}
                       value={values.guestPassPolicy.resetPolicy}
                       onValueChange={(v) =>
                         update("guestPassPolicy", {
                           ...values.guestPassPolicy,
-                          resetPolicy: v as PlanBuilderFormValues["guestPassPolicy"]["resetPolicy"],
+                          resetPolicy:
+                            v as PlanBuilderFormValues["guestPassPolicy"]["resetPolicy"],
                         })
                       }
                     >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="subscription_period">Subscription Period</SelectItem>
-                        <SelectItem value="monthly">Monthly</SelectItem>
-                        <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="daily">Daily</SelectItem>
-                        <SelectItem value="never">Never</SelectItem>
+                        <SelectItem value="subscription_period">
+                          {t("plans.resetPolicy.subscription_period")}
+                        </SelectItem>
+                        <SelectItem value="monthly">{t("plans.resetPolicy.monthly")}</SelectItem>
+                        <SelectItem value="weekly">{t("plans.resetPolicy.weekly")}</SelectItem>
+                        <SelectItem value="daily">{t("plans.resetPolicy.daily")}</SelectItem>
+                        <SelectItem value="never">{t("plans.resetPolicy.never")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="flex items-center justify-between rounded-md border p-3">
-                    <Label>Same Branch Only</Label>
+                    <Label>{t("plans.builder.guest.sameBranchOnly")}</Label>
                     <Switch
                       disabled={disabled}
                       checked={values.guestPassPolicy.sameBranchOnly}
                       onCheckedChange={(c) =>
-                        update("guestPassPolicy", { ...values.guestPassPolicy, sameBranchOnly: c })
+                        update("guestPassPolicy", {
+                          ...values.guestPassPolicy,
+                          sameBranchOnly: c,
+                        })
                       }
                     />
                   </div>
@@ -993,48 +1092,56 @@ export function PlanBuilderForm({
         <TabsContent value="classes">
           <Card>
             <CardHeader>
-              <CardTitle>Group Classes Policy</CardTitle>
-              <CardDescription>
-                Choose when class entitlements deduct: booking confirmation, attendance check-in, or both (deduplicated).
-              </CardDescription>
+              <CardTitle>{t("plans.builder.classes.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.classes.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between rounded-md border p-3">
-                <Label>Enable Group Classes</Label>
+                <Label>{t("plans.builder.classes.enable")}</Label>
                 <Switch
                   disabled={disabled}
                   checked={values.classPolicy.isEnabled}
-                  onCheckedChange={(c) => update("classPolicy", { ...values.classPolicy, isEnabled: c })}
+                  onCheckedChange={(c) =>
+                    update("classPolicy", { ...values.classPolicy, isEnabled: c })
+                  }
                 />
               </div>
               {values.classPolicy.isEnabled && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label>Consumption Mode</Label>
+                    <Label>{t("plans.builder.classes.consumptionMode")}</Label>
                     <Select
                       disabled={disabled}
                       value={values.classPolicy.consumptionMode}
                       onValueChange={(v) =>
                         update("classPolicy", {
                           ...values.classPolicy,
-                          consumptionMode: v as PlanBuilderFormValues["classPolicy"]["consumptionMode"],
+                          consumptionMode:
+                            v as PlanBuilderFormValues["classPolicy"]["consumptionMode"],
                         })
                       }
                     >
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="booking_based">Booking Based</SelectItem>
-                        <SelectItem value="attendance_based">Attendance Based</SelectItem>
-                        <SelectItem value="both">Both (Idempotent)</SelectItem>
+                        <SelectItem value="booking_based">
+                          {t("plans.classMode.booking_based")}
+                        </SelectItem>
+                        <SelectItem value="attendance_based">
+                          {t("plans.classMode.attendance_based")}
+                        </SelectItem>
+                        <SelectItem value="both">{t("plans.classMode.both")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label>Max Bookings / Day</Label>
+                    <Label>{t("plans.builder.classes.maxBookingsPerDay")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={1}
-                      placeholder="Unlimited"
+                      placeholder={t("plans.builder.classes.unlimitedPlaceholder")}
                       disabled={disabled}
                       value={values.classPolicy.maxBookingsPerDay ?? ""}
                       onChange={(e) =>
@@ -1046,8 +1153,9 @@ export function PlanBuilderForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Advance Booking Days</Label>
+                    <Label>{t("plans.builder.classes.advanceBookingDays")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       disabled={disabled}
@@ -1061,8 +1169,9 @@ export function PlanBuilderForm({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Cancellation Deadline (min)</Label>
+                    <Label>{t("plans.builder.classes.cancellationDeadline")}</Label>
                     <Input
+                      dir="ltr"
                       type="number"
                       min={0}
                       disabled={disabled}
@@ -1070,25 +1179,31 @@ export function PlanBuilderForm({
                       onChange={(e) =>
                         update("classPolicy", {
                           ...values.classPolicy,
-                          cancellationDeadlineMinutes: e.target.value ? Number(e.target.value) : null,
+                          cancellationDeadlineMinutes: e.target.value
+                            ? Number(e.target.value)
+                            : null,
                         })
                       }
                     />
                   </div>
                   <div className="flex items-center justify-between rounded-md border p-3">
-                    <Label>No-show Consumes Credit</Label>
+                    <Label>{t("plans.builder.classes.noShowConsumes")}</Label>
                     <Switch
                       disabled={disabled}
                       checked={values.classPolicy.noShowConsumes}
-                      onCheckedChange={(c) => update("classPolicy", { ...values.classPolicy, noShowConsumes: c })}
+                      onCheckedChange={(c) =>
+                        update("classPolicy", { ...values.classPolicy, noShowConsumes: c })
+                      }
                     />
                   </div>
                   <div className="flex items-center justify-between rounded-md border p-3">
-                    <Label>Late Cancel Consumes Credit</Label>
+                    <Label>{t("plans.builder.classes.lateCancelConsumes")}</Label>
                     <Switch
                       disabled={disabled}
                       checked={values.classPolicy.lateCancelConsumes}
-                      onCheckedChange={(c) => update("classPolicy", { ...values.classPolicy, lateCancelConsumes: c })}
+                      onCheckedChange={(c) =>
+                        update("classPolicy", { ...values.classPolicy, lateCancelConsumes: c })
+                      }
                     />
                   </div>
                 </div>
@@ -1101,26 +1216,35 @@ export function PlanBuilderForm({
         <TabsContent value="branches">
           <Card>
             <CardHeader>
-              <CardTitle>Branch Access Policy</CardTitle>
-              <CardDescription>
-                Evaluated together with organization cross-branch settings.
-              </CardDescription>
+              <CardTitle>{t("plans.builder.branches.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.branches.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2 max-w-sm">
-                <Label>Branch Availability Mode</Label>
+                <Label>{t("plans.builder.branches.mode")}</Label>
                 <Select
                   disabled={disabled}
                   value={values.branchAvailabilityMode}
                   onValueChange={(v) =>
-                    update("branchAvailabilityMode", v as PlanBuilderFormValues["branchAvailabilityMode"])
+                    update(
+                      "branchAvailabilityMode",
+                      v as PlanBuilderFormValues["branchAvailabilityMode"],
+                    )
                   }
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all_branches">All Gym Branches</SelectItem>
-                    <SelectItem value="selected_branches">Selected Branches Only</SelectItem>
-                    <SelectItem value="home_branch_only">Home Branch Only</SelectItem>
+                    <SelectItem value="all_branches">
+                      {t("plans.branchMode.allGymBranches")}
+                    </SelectItem>
+                    <SelectItem value="selected_branches">
+                      {t("plans.branchMode.selectedBranchesOnly")}
+                    </SelectItem>
+                    <SelectItem value="home_branch_only">
+                      {t("plans.branchMode.home_branch_only")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1128,10 +1252,18 @@ export function PlanBuilderForm({
                 {branches.map((br) => {
                   const rule = values.branches.find((b) => b.branchId === br.id);
                   return (
-                    <div key={br.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                    <div
+                      key={br.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                    >
                       <div>
                         <div className="font-medium text-sm">{br.name}</div>
-                        <div className="text-xs text-muted-foreground font-mono">{br.branchCode}</div>
+                        <div
+                          dir="ltr"
+                          className="inline-block text-xs text-muted-foreground font-mono"
+                        >
+                          {br.branchCode}
+                        </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <Select
@@ -1139,14 +1271,21 @@ export function PlanBuilderForm({
                           value={rule ? rule.accessRule : "default"}
                           onValueChange={(v) => {
                             if (v === "default") removeBranchRule(br.id);
-                            else setBranchRule(br.id, { accessRule: v as "allow" | "exclude", canSell: v === "allow", canAccess: v === "allow" });
+                            else
+                              setBranchRule(br.id, {
+                                accessRule: v as "allow" | "exclude",
+                                canSell: v === "allow",
+                                canAccess: v === "allow",
+                              });
                           }}
                         >
-                          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="w-36">
+                            <SelectValue />
+                          </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="default">Default</SelectItem>
-                            <SelectItem value="allow">Allow</SelectItem>
-                            <SelectItem value="exclude">Exclude</SelectItem>
+                            <SelectItem value="default">{t("plans.branchRule.default")}</SelectItem>
+                            <SelectItem value="allow">{t("plans.branchRule.allow")}</SelectItem>
+                            <SelectItem value="exclude">{t("plans.branchRule.exclude")}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1162,25 +1301,28 @@ export function PlanBuilderForm({
         <TabsContent value="eligibility">
           <Card>
             <CardHeader>
-              <CardTitle>Customer Eligibility</CardTitle>
-              <CardDescription>
-                All customer types are eligible by default; restrict to selected types when needed.
-              </CardDescription>
+              <CardTitle>{t("plans.builder.eligibility.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.eligibility.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2 max-w-sm">
-                <Label>Eligibility Mode</Label>
+                <Label>{t("plans.builder.eligibility.mode")}</Label>
                 <Select
                   disabled={disabled}
                   value={values.customerEligibilityMode}
                   onValueChange={(v) =>
-                    update("customerEligibilityMode", v as PlanBuilderFormValues["customerEligibilityMode"])
+                    update(
+                      "customerEligibilityMode",
+                      v as PlanBuilderFormValues["customerEligibilityMode"],
+                    )
                   }
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Customer Types</SelectItem>
-                    <SelectItem value="selected">Selected Customer Types Only</SelectItem>
+                    <SelectItem value="all">{t("plans.eligibility.all")}</SelectItem>
+                    <SelectItem value="selected">{t("plans.eligibility.selected")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1189,7 +1331,10 @@ export function PlanBuilderForm({
                   {customerTypes.map((ct) => {
                     const checked = values.customerTypeIds.includes(ct.id);
                     return (
-                      <label key={ct.id} className="flex items-start gap-3 rounded-md border p-3 cursor-pointer">
+                      <label
+                        key={ct.id}
+                        className="flex items-start gap-3 rounded-md border p-3 cursor-pointer"
+                      >
                         <Checkbox
                           disabled={disabled}
                           checked={checked}
@@ -1221,18 +1366,19 @@ export function PlanBuilderForm({
         <TabsContent value="restrictions">
           <Card>
             <CardHeader>
-              <CardTitle>Restrictions &amp; Sales Channels</CardTitle>
-              <CardDescription>Age limits, sales caps, renewal rules, and channel availability.</CardDescription>
+              <CardTitle>{t("plans.builder.restrictions.title")}</CardTitle>
+              <CardDescription>{t("plans.builder.restrictions.description")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <Label>Min Age</Label>
+                  <Label>{t("plans.builder.restrictions.minAge")}</Label>
                   <Input
+                    dir="ltr"
                     type="number"
                     min={0}
                     max={120}
-                    placeholder="None"
+                    placeholder={t("plans.builder.restrictions.nonePlaceholder")}
                     disabled={disabled}
                     value={values.restrictions.minAge ?? ""}
                     onChange={(e) =>
@@ -1244,12 +1390,13 @@ export function PlanBuilderForm({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Max Age</Label>
+                  <Label>{t("plans.builder.restrictions.maxAge")}</Label>
                   <Input
+                    dir="ltr"
                     type="number"
                     min={0}
                     max={120}
-                    placeholder="None"
+                    placeholder={t("plans.builder.restrictions.nonePlaceholder")}
                     disabled={disabled}
                     value={values.restrictions.maxAge ?? ""}
                     onChange={(e) =>
@@ -1261,7 +1408,7 @@ export function PlanBuilderForm({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Gender Restriction</Label>
+                  <Label>{t("plans.builder.restrictions.genderRestriction")}</Label>
                   <Select
                     disabled={disabled}
                     value={values.restrictions.genderRestriction}
@@ -1272,16 +1419,18 @@ export function PlanBuilderForm({
                       })
                     }
                   >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="any">Any</SelectItem>
-                      <SelectItem value="male">Male Only</SelectItem>
-                      <SelectItem value="female">Female Only</SelectItem>
+                      <SelectItem value="any">{t("plans.gender.any")}</SelectItem>
+                      <SelectItem value="male">{t("plans.gender.male")}</SelectItem>
+                      <SelectItem value="female">{t("plans.gender.female")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="flex items-center justify-between rounded-md border p-3">
-                  <Label>New Members Only</Label>
+                  <Label>{t("plans.builder.restrictions.newMembersOnly")}</Label>
                   <Switch
                     disabled={disabled}
                     checked={values.restrictions.newMembersOnly}
@@ -1291,7 +1440,7 @@ export function PlanBuilderForm({
                   />
                 </div>
                 <div className="flex items-center justify-between rounded-md border p-3">
-                  <Label>Allow Renewal</Label>
+                  <Label>{t("plans.builder.restrictions.allowRenewal")}</Label>
                   <Switch
                     disabled={disabled}
                     checked={values.restrictions.allowRenewal}
@@ -1301,7 +1450,7 @@ export function PlanBuilderForm({
                   />
                 </div>
                 <div className="flex items-center justify-between rounded-md border p-3">
-                  <Label>Allow Upgrade</Label>
+                  <Label>{t("plans.builder.restrictions.allowUpgrade")}</Label>
                   <Switch
                     disabled={disabled}
                     checked={values.restrictions.allowUpgrade}
@@ -1313,15 +1462,20 @@ export function PlanBuilderForm({
               </div>
 
               <div className="space-y-2 border-t pt-4">
-                <Label className="text-sm font-semibold">Sales Channels</Label>
+                <Label className="text-sm font-semibold">
+                  {t("plans.builder.restrictions.salesChannels")}
+                </Label>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {ALL_CHANNELS.map((ch) => (
-                    <div key={ch.code} className="flex items-center justify-between rounded-md border p-3">
-                      <span className="text-sm">{ch.label}</span>
+                  {ALL_CHANNEL_CODES.map((code) => (
+                    <div
+                      key={code}
+                      className="flex items-center justify-between rounded-md border p-3"
+                    >
+                      <span className="text-sm">{t(`plans.channel.${code}`)}</span>
                       <Switch
                         disabled={disabled}
-                        checked={isChannelEnabled(ch.code)}
-                        onCheckedChange={(c) => toggleChannel(ch.code, c)}
+                        checked={isChannelEnabled(code)}
+                        onCheckedChange={(c) => toggleChannel(code, c)}
                       />
                     </div>
                   ))}
@@ -1336,11 +1490,15 @@ export function PlanBuilderForm({
         <div className="flex items-center justify-end gap-2">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           )}
           <Button type="submit" disabled={isPending}>
-            {isPending ? "Saving..." : mode === "create" ? "Create Draft Plan (v1)" : "Save Draft Changes"}
+            {isPending
+              ? t("plans.builder.saving")
+              : mode === "create"
+                ? t("plans.builder.submitCreate")
+                : t("plans.builder.submitEdit")}
           </Button>
         </div>
       )}

@@ -8,6 +8,9 @@ import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
 import { trainerKeys } from "@/lib/query-keys";
 import { listTrainersDetailedFn } from "@/server/functions/trainers-admin";
 
@@ -17,6 +20,9 @@ export const Route = createFileRoute("/_app/trainers/")({
 });
 
 function TrainersPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("trainers.pageTitle");
+
   const query = useQuery({
     queryKey: trainerKeys.list(),
     queryFn: () => listTrainersDetailedFn({ data: {} }),
@@ -28,14 +34,14 @@ function TrainersPage() {
     <ProtectedRoute permission="trainers.view" screenCode="SCR-TRN-01">
       <div className="space-y-6">
         <PageHeader
-          title="Trainers"
-          description="Manage trainer profiles, branch assignments, availability, and qualifications."
+          title={t("trainers.title")}
+          description={t("trainers.subtitle")}
           actions={
             <PermissionGuard permission="trainers.create">
               <Button asChild size="sm">
                 <Link to="/trainers/new">
                   <Plus className="size-4" aria-hidden="true" />
-                  New trainer
+                  {t("trainers.action.new")}
                 </Link>
               </Button>
             </PermissionGuard>
@@ -44,11 +50,11 @@ function TrainersPage() {
         <DataTable
           data={query.data ?? []}
           isLoading={query.isPending}
-          emptyMessage="No trainers found."
+          emptyMessage={t("trainers.empty")}
           columns={[
             {
               accessorKey: "name",
-              header: "Trainer",
+              header: t("trainers.table.trainer"),
               cell: ({ row }) => (
                 <Link
                   to="/trainers/$trainerId"
@@ -59,10 +65,14 @@ function TrainersPage() {
                 </Link>
               ),
             },
-            { accessorKey: "specialization", header: "Specialization", cell: ({ row }) => row.original.specialization ?? "—" },
+            {
+              accessorKey: "specialization",
+              header: t("trainers.table.specialization"),
+              cell: ({ row }) => row.original.specialization ?? "—",
+            },
             {
               id: "branches",
-              header: "Branches",
+              header: t("trainers.table.branches"),
               cell: ({ row }) =>
                 row.original.branches.length > 0
                   ? row.original.branches.map((b) => b.branchName).join(", ")
@@ -70,15 +80,19 @@ function TrainersPage() {
             },
             {
               id: "quals",
-              header: "Qualifications",
-              cell: ({ row }) => row.original.qualifications.length,
+              header: t("trainers.table.qualifications"),
+              cell: ({ row }) => (
+                <span dir="ltr">
+                  {formatLocaleNumber(row.original.qualifications.length, locale)}
+                </span>
+              ),
             },
             {
               accessorKey: "status",
-              header: "Status",
+              header: t("trainers.table.status"),
               cell: ({ row }) => (
-                <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">
-                  {row.original.status}
+                <Badge variant={row.original.status === "active" ? "default" : "secondary"}>
+                  {formatStatusLabel(row.original.status, locale, "trainers.status")}
                 </Badge>
               ),
             },

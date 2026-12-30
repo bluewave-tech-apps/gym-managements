@@ -10,7 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { membersDashboardQueryOptions } from "@/features/members/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber } from "@/lib/i18n-utils";
 
 export const Route = createFileRoute("/_app/members/dashboard")({
   head: () => ({ meta: [{ title: `Members Dashboard · ${APP_NAME}` }] }),
@@ -18,25 +20,26 @@ export const Route = createFileRoute("/_app/members/dashboard")({
 });
 
 function MembersDashboardPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("members.dashboard");
   const q = useQuery(membersDashboardQueryOptions);
 
   return (
     <ProtectedRoute permission="members.view" screenCode="SCR-MEM-05">
       <div className="space-y-6">
         <PageHeader
-          title={t("members.dashboard", "Members Dashboard")}
-          description="Overview of member profiles, lifecycle statuses, expiring documents, and branch distribution."
+          title={t("members.dashboard")}
+          description={t("members.dashboard.description")}
           actions={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" asChild>
-                <Link to="/members">View All Members</Link>
+                <Link to="/members">{t("members.dashboard.viewAll")}</Link>
               </Button>
               <PermissionGuard permission="members.create">
                 <Button size="sm" asChild>
                   <Link to="/members/new">
                     <Plus className="size-4" />
-                    {t("members.register", "Register Member")}
+                    {t("members.register")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -51,58 +54,92 @@ function MembersDashboardPage() {
             ))}
           </div>
         ) : q.error || !q.data ? (
-          <ErrorState error={q.error ?? new Error("Failed to load summary")} onRetry={() => void q.refetch()} />
+          <ErrorState
+            error={q.error ?? new Error(t("members.dashboard.loadError"))}
+            onRetry={() => void q.refetch()}
+          />
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium">Total Members</CardTitle>
+                  <CardTitle className="text-sm font-medium">
+                    {t("members.dashboard.totalMembers")}
+                  </CardTitle>
                   <Users className="size-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{q.data.total}</div>
-                  <p className="text-xs text-muted-foreground">{q.data.archived} archived</p>
+                  <div className="text-2xl font-bold">{formatLocaleNumber(q.data.total, locale)}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("members.dashboard.archivedCount", {
+                      count: formatLocaleNumber(q.data.archived, locale),
+                    })}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium">Active Profiles</CardTitle>
+                  <CardTitle className="text-sm font-medium">
+                    {t("members.dashboard.activeProfiles")}
+                  </CardTitle>
                   <UserCheck className="size-4 text-emerald-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{q.data.active}</div>
-                  <p className="text-xs text-muted-foreground">{q.data.pending} pending · {q.data.inactive} inactive</p>
+                  <div className="text-2xl font-bold">{formatLocaleNumber(q.data.active, locale)}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("members.dashboard.pendingInactive", {
+                      pending: formatLocaleNumber(q.data.pending, locale),
+                      inactive: formatLocaleNumber(q.data.inactive, locale),
+                    })}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium">New This Month</CardTitle>
+                  <CardTitle className="text-sm font-medium">
+                    {t("members.dashboard.newThisMonth")}
+                  </CardTitle>
                   <UserPlus className="size-4 text-primary" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{q.data.newThisMonth}</div>
-                  <p className="text-xs text-muted-foreground">Independent of subscriptions</p>
+                  <div className="text-2xl font-bold">
+                    {formatLocaleNumber(q.data.newThisMonth, locale)}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("members.dashboard.independentHint")}
+                  </p>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium">Restricted / Alerts</CardTitle>
+                  <CardTitle className="text-sm font-medium">
+                    {t("members.dashboard.restrictedAlerts")}
+                  </CardTitle>
                   <FileWarning className="size-4 text-amber-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{q.data.suspended + q.data.blocked}</div>
-                  <p className="text-xs text-muted-foreground">{q.data.expiringDocuments} documents expiring (30d)</p>
+                  <div className="text-2xl font-bold">
+                    {formatLocaleNumber(q.data.suspended + q.data.blocked, locale)}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("members.dashboard.expiringDocs", {
+                      count: formatLocaleNumber(q.data.expiringDocuments, locale),
+                    })}
+                  </p>
                 </CardContent>
               </Card>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>
-                <CardHeader><CardTitle className="text-base">Members by Registration Branch</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("members.dashboard.byBranch")}</CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-3">
                   {q.data.byBranch.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No members yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("members.dashboard.noMembers")}
+                    </p>
                   ) : (
                     q.data.byBranch.map((b) => {
                       const pct = q.data.total > 0 ? Math.round((b.count / q.data.total) * 100) : 0;
@@ -110,7 +147,9 @@ function MembersDashboardPage() {
                         <div key={b.branchId ?? "none"} className="space-y-1">
                           <div className="flex justify-between text-sm">
                             <span>{b.branchName}</span>
-                            <span className="font-mono text-xs">{b.count} ({pct}%)</span>
+                            <span className="font-mono text-xs" dir="ltr">
+                              {formatLocaleNumber(b.count, locale)} ({pct}%)
+                            </span>
                           </div>
                           <Progress value={pct} />
                         </div>
@@ -121,24 +160,35 @@ function MembersDashboardPage() {
               </Card>
 
               <Card>
-                <CardHeader><CardTitle className="text-base">Status Breakdown</CardTitle></CardHeader>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    {t("members.dashboard.statusBreakdown")}
+                  </CardTitle>
+                </CardHeader>
                 <CardContent className="space-y-2 text-sm">
-                  {[
-                    ["Active", q.data.active],
-                    ["Pending", q.data.pending],
-                    ["Inactive", q.data.inactive],
-                    ["Suspended", q.data.suspended],
-                    ["Blocked", q.data.blocked],
-                    ["Archived", q.data.archived],
-                  ].map(([label, count]) => (
-                    <div key={String(label)} className="flex items-center justify-between border-b py-1.5 last:border-0">
+                  {(
+                    [
+                      ["active", q.data.active],
+                      ["pending", q.data.pending],
+                      ["inactive", q.data.inactive],
+                      ["suspended", q.data.suspended],
+                      ["blocked", q.data.blocked],
+                      ["archived", q.data.archived],
+                    ] as const
+                  ).map(([statusKey, count]) => (
+                    <div
+                      key={statusKey}
+                      className="flex items-center justify-between border-b py-1.5 last:border-0"
+                    >
                       <span className="flex items-center gap-2">
-                        {label === "Blocked" || label === "Suspended" ? (
+                        {statusKey === "blocked" || statusKey === "suspended" ? (
                           <UserX className="size-3.5 text-destructive" />
                         ) : null}
-                        {label}
+                        {t(`members.status.${statusKey}`)}
                       </span>
-                      <span className="font-mono font-medium">{count}</span>
+                      <span className="font-mono font-medium" dir="ltr">
+                        {formatLocaleNumber(count, locale)}
+                      </span>
                     </div>
                   ))}
                 </CardContent>

@@ -41,11 +41,18 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CameraQrScanner } from "@/features/access/components/camera-qr-scanner";
+import { getLocalizedDenialMessage } from "@/features/attendance/denial-reasons";
 import { membersListQueryOptions } from "@/features/members/queries";
 import { useAttendanceRealtime } from "@/hooks/use-attendance-realtime";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
-import { getErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  formatLocaleTime,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { queueOfflineAttendanceEvent } from "@/lib/offline/operations";
 import { membershipKeys } from "@/lib/query-keys";
 import { useSyncState } from "@/stores/sync-store";
@@ -79,6 +86,7 @@ interface AttemptRow {
 }
 
 function AccessScannerPage() {
+  useDocumentTitle("access.title");
   const auth = useAuthorization();
   const { locale, t } = useI18n();
   const queryClient = useQueryClient();
@@ -132,6 +140,21 @@ function AccessScannerPage() {
     ]);
   };
 
+  const resolveDenialText = React.useCallback(
+    (
+      code: string | null | undefined,
+      messageEn: string | null | undefined,
+      messageAr: string | null | undefined,
+      fallback: string,
+    ) => {
+      if (locale === "ar") {
+        return messageAr ?? getLocalizedDenialMessage(code, "ar", messageEn) ?? fallback;
+      }
+      return getLocalizedDenialMessage(code, "en", messageEn) ?? messageEn ?? fallback;
+    },
+    [locale],
+  );
+
   const validateMutation = useMutation({
     mutationFn: validateMembershipAccessFn,
     onMutate: () => setNetworkError(null),
@@ -140,28 +163,39 @@ function AccessScannerPage() {
       await refreshLogs();
       if (res.result === "allowed") {
         if (res.actionPerformed === "check_out") {
-          toast.success("Member checked out successfully");
+          toast.success(t("access.scanner.toastCheckedOut"));
         } else {
           toast.success(
-            res.attendanceRecordId ? "Access Allowed — Checked In" : "Access Allowed",
+            res.attendanceRecordId
+              ? t("access.scanner.toastAllowedCheckedIn")
+              : t("access.scanner.toastAllowed"),
           );
         }
-      } else if (res.decision === "ALREADY_CHECKED_IN" || res.denialReasonCode === "DUPLICATE_CHECKIN") {
+      } else if (
+        res.decision === "ALREADY_CHECKED_IN" ||
+        res.denialReasonCode === "DUPLICATE_CHECKIN"
+      ) {
         toast.warning(
-          locale === "ar"
-            ? (res.denialReasonMessageAr ?? res.denialReasonMessage ?? "Already checked in")
-            : (res.denialReasonMessage ?? "Already checked in"),
+          resolveDenialText(
+            res.denialReasonCode,
+            res.denialReasonMessage,
+            res.denialReasonMessageAr,
+            t("access.scanner.toastAlreadyCheckedIn"),
+          ),
         );
       } else {
         toast.error(
-          locale === "ar"
-            ? (res.denialReasonMessageAr ?? res.denialReasonMessage ?? "Access Denied")
-            : (res.denialReasonMessage ?? "Access Denied"),
+          resolveDenialText(
+            res.denialReasonCode,
+            res.denialReasonMessage,
+            res.denialReasonMessageAr,
+            t("access.scanner.toastDenied"),
+          ),
         );
       }
     },
     onError: (err) => {
-      const msg = getErrorMessage(err);
+      const msg = getLocalizedErrorMessage(err, locale);
       setNetworkError(msg);
       toast.error(msg);
     },
@@ -170,21 +204,21 @@ function AccessScannerPage() {
   const checkInMutation = useMutation({
     mutationFn: checkInFn,
     onSuccess: async () => {
-      toast.success("Member checked in");
+      toast.success(t("access.scanner.toastMemberCheckedIn"));
       await refreshLogs();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const overrideMutation = useMutation({
     mutationFn: overrideAccessAndCheckInFn,
     onSuccess: async () => {
-      toast.warning("Emergency override logged & member checked in");
+      toast.warning(t("access.scanner.toastOverrideLogged"));
       setOverrideOpen(false);
       setOverrideReason("");
       await refreshLogs();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const submitQr = React.useCallback(
@@ -203,7 +237,7 @@ function AccessScannerPage() {
           scanMode,
         }).then(() => {
           setQrInput("");
-          toast.warning("Saved locally (Provisional — NOT server verified). Will validate when online.");
+          toast.warning(t("access.scanner.toastOfflineProvisional"));
         });
         return;
       }
@@ -232,43 +266,55 @@ function AccessScannerPage() {
       syncState.connectivity,
       syncState.activeUserId,
       auth.organizationId,
+      t,
     ],
   );
 
   const attemptColumns: ColumnDef<AttemptRow>[] = [
     {
       accessorKey: "evaluatedAt",
-      header: "Time",
-      cell: ({ row }) => new Date(row.original.evaluatedAt).toLocaleTimeString(),
+      header: t("access.scanner.time"),
+      cell: ({ row }) => formatLocaleTime(row.original.evaluatedAt, locale),
     },
     {
       accessorKey: "memberName",
-      header: "Member",
+      header: t("common.member"),
       cell: ({ row }) =>
-        row.original.memberName
-          ? `${row.original.memberName} (${row.original.memberNumber})`
-          : "Unknown / Forged QR",
+        row.original.memberName ? (
+          <span>
+            {row.original.memberName}{" "}
+            <span dir="ltr" className="font-mono text-xs text-muted-foreground">
+              ({row.original.memberNumber})
+            </span>
+          </span>
+        ) : (
+          t("access.scanner.unknownQr")
+        ),
     },
-    { accessorKey: "branchName", header: "Branch" },
+    { accessorKey: "branchName", header: t("common.branch") },
     {
       accessorKey: "entryMethod",
-      header: "Method",
+      header: t("access.logs.method"),
       cell: ({ row }) => (
-        <Badge variant="outline" className="capitalize">
-          {row.original.entryMethod.replace("_", " ")}
+        <Badge variant="outline">
+          {t(
+            `access.enum.entryMethod.${row.original.entryMethod}`,
+            row.original.entryMethod.replace(/_/g, " "),
+          )}
         </Badge>
       ),
     },
     {
       accessorKey: "deviceName",
-      header: "Device",
+      header: t("access.logs.device"),
       cell: ({ row }) => row.original.deviceName ?? "—",
     },
     {
       accessorKey: "accessResult",
-      header: "Decision",
+      header: t("access.logs.decision"),
       cell: ({ row }) => {
         const d = row.original.decision;
+        const key = (d ?? row.original.accessResult).toLowerCase();
         const variant =
           row.original.accessResult === "allowed"
             ? "default"
@@ -276,8 +322,8 @@ function AccessScannerPage() {
               ? "secondary"
               : "destructive";
         return (
-          <Badge variant={variant} className="capitalize">
-            {(d ?? row.original.accessResult).replace(/_/g, " ").toLowerCase()}
+          <Badge variant={variant}>
+            {t(`access.enum.decision.${key}`, key.replace(/_/g, " "))}
           </Badge>
         );
       },
@@ -285,14 +331,28 @@ function AccessScannerPage() {
     {
       accessorKey: "denialReasonMessage",
       header: t("common.reason"),
-      cell: ({ row }) =>
-        (locale === "ar"
-          ? row.original.denialReasonMessageAr ?? row.original.denialReasonMessage
-          : row.original.denialReasonMessage) ?? "—",
+      cell: ({ row }) => {
+        if (!row.original.denialReasonCode && !row.original.denialReasonMessage && !row.original.denialReasonMessageAr) {
+          return "—";
+        }
+        return resolveDenialText(
+          row.original.denialReasonCode,
+          row.original.denialReasonMessage,
+          row.original.denialReasonMessageAr,
+          "—",
+        );
+      },
     },
   ];
 
   const decision = validateMutation.data;
+  const decisionReasonText = decision
+    ? locale === "ar"
+      ? (decision.denialReasonMessageAr ??
+        getLocalizedDenialMessage(decision.denialReasonCode, "ar", decision.denialReasonMessage))
+      : (getLocalizedDenialMessage(decision.denialReasonCode, "en", decision.denialReasonMessage) ??
+        decision.denialReasonMessage)
+    : null;
 
   return (
     <ProtectedRoute permission="membership_access.validate" screenCode="SCR-ACC-01">
@@ -328,48 +388,75 @@ function AccessScannerPage() {
         <Card>
           <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1">
-              <Label className="text-xs">Branch</Label>
-              <Select value={effectiveBranchId} onValueChange={(v) => { setBranchId(v); setAccessPointId("none"); setDeviceId("none"); }}>
-                <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+              <Label className="text-xs">{t("common.branch")}</Label>
+              <Select
+                value={effectiveBranchId}
+                onValueChange={(v) => {
+                  setBranchId(v);
+                  setAccessPointId("none");
+                  setDeviceId("none");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t("access.scanner.selectBranch")} />
+                </SelectTrigger>
                 <SelectContent>
                   {auth.accessibleBranches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Access Point</Label>
+              <Label className="text-xs">{t("access.scanner.accessPoint")}</Label>
               <Select value={accessPointId} onValueChange={setAccessPointId}>
-                <SelectTrigger><SelectValue placeholder="Optional gate" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder={t("access.scanner.optionalGate")} />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Any / Front Desk</SelectItem>
+                  <SelectItem value="none">{t("access.scanner.anyFrontDesk")}</SelectItem>
                   {(pointsQuery.data ?? []).map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.direction})</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} ({t(`access.enum.directionShort.${p.direction}`, p.direction)})
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Scanner Device</Label>
+              <Label className="text-xs">{t("access.scanner.device")}</Label>
               <Select value={deviceId} onValueChange={setDeviceId}>
-                <SelectTrigger><SelectValue placeholder="Optional device" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder={t("access.scanner.optionalDevice")} />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Browser Session</SelectItem>
+                  <SelectItem value="none">{t("access.scanner.browserSession")}</SelectItem>
                   {(devicesQuery.data ?? []).map((d) => (
-                    <SelectItem key={d.id} value={d.id}>{d.name} ({d.deviceCode})</SelectItem>
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.name}{" "}
+                      <span dir="ltr" className="font-mono">
+                        ({d.deviceCode})
+                      </span>
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Scan Mode</Label>
-              <Select value={scanMode} onValueChange={(v) => setScanMode(v as "auto" | "check_in" | "check_out")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label className="text-xs">{t("access.scanner.scanMode")}</Label>
+              <Select
+                value={scanMode}
+                onValueChange={(v) => setScanMode(v as "auto" | "check_in" | "check_out")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="auto">Auto (In / Out)</SelectItem>
-                  <SelectItem value="check_in">Check-In Only</SelectItem>
-                  <SelectItem value="check_out">Check-Out Only</SelectItem>
+                  <SelectItem value="auto">{t("access.scanner.modeAuto")}</SelectItem>
+                  <SelectItem value="check_in">{t("access.scanner.modeCheckIn")}</SelectItem>
+                  <SelectItem value="check_out">{t("access.scanner.modeCheckOut")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -380,7 +467,9 @@ function AccessScannerPage() {
                 disabled={!canCheckIn}
                 onCheckedChange={setAutoCheckIn}
               />
-              <Label htmlFor="acc-auto-ci" className="text-xs">Auto check-in</Label>
+              <Label htmlFor="acc-auto-ci" className="text-xs">
+                {t("access.scanner.autoCheckIn")}
+              </Label>
             </div>
           </CardContent>
         </Card>
@@ -399,11 +488,9 @@ function AccessScannerPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <QrCode className="size-4" aria-hidden="true" />
-                Scan QR Credential (Camera or USB)
+                {t("access.scanner.qrCardTitle")}
               </CardTitle>
-              <CardDescription>
-                Supports dynamic HMAC tokens (`gmd_v1.…`) and static cards (`gml_…`). Zero PII decoded on client.
-              </CardDescription>
+              <CardDescription>{t("access.scanner.qrCardDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <CameraQrScanner
@@ -419,12 +506,18 @@ function AccessScannerPage() {
               >
                 <Input
                   autoFocus
-                  placeholder="Scan with USB wedge or paste QR token…"
+                  dir="ltr"
+                  placeholder={t("access.scanner.qrPlaceholder")}
                   value={qrInput}
                   onChange={(e) => setQrInput(e.target.value)}
                 />
-                <Button type="submit" disabled={validateMutation.isPending || !effectiveBranchId || !qrInput.trim()}>
-                  {validateMutation.isPending ? "Checking…" : "Validate"}
+                <Button
+                  type="submit"
+                  disabled={validateMutation.isPending || !effectiveBranchId || !qrInput.trim()}
+                >
+                  {validateMutation.isPending
+                    ? t("access.scanner.checking")
+                    : t("access.scanner.validate")}
                 </Button>
               </form>
             </CardContent>
@@ -434,13 +527,13 @@ function AccessScannerPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Search className="size-4" aria-hidden="true" />
-                Manual Member Search
+                {t("access.scanner.manualCardTitle")}
               </CardTitle>
-              <CardDescription>Runs the exact same authoritative Access Eligibility Engine.</CardDescription>
+              <CardDescription>{t("access.scanner.manualCardDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Input
-                placeholder="Type name, phone, member code, or national ID…"
+                placeholder={t("access.scanner.manualPlaceholder")}
                 value={memberSearch}
                 onChange={(e) => setMemberSearch(e.target.value)}
               />
@@ -453,7 +546,9 @@ function AccessScannerPage() {
                     >
                       <div>
                         <span className="font-medium">{m.fullName}</span>{" "}
-                        <span className="font-mono text-xs text-muted-foreground">({m.memberNumber})</span>
+                        <span dir="ltr" className="font-mono text-xs text-muted-foreground">
+                          ({m.memberNumber})
+                        </span>
                       </div>
                       <div className="flex gap-1.5">
                         <Button
@@ -475,12 +570,13 @@ function AccessScannerPage() {
                             })
                           }
                         >
-                          Validate
+                          {t("access.scanner.validate")}
                         </Button>
                         <PermissionGuard permission="membership_access.override">
                           <Button
                             size="sm"
                             variant="outline"
+                            aria-label={t("access.scanner.overrideAria")}
                             onClick={() => {
                               setOverrideMemberId(m.id);
                               setOverrideOpen(true);
@@ -504,7 +600,8 @@ function AccessScannerPage() {
             className={
               decision.result === "allowed"
                 ? "border-emerald-500/60 bg-emerald-500/5"
-                : decision.decision === "ALREADY_CHECKED_IN" || decision.denialReasonCode === "DUPLICATE_CHECKIN"
+                : decision.decision === "ALREADY_CHECKED_IN" ||
+                    decision.denialReasonCode === "DUPLICATE_CHECKIN"
                   ? "border-amber-500/60 bg-amber-500/5"
                   : "border-destructive/60 bg-destructive/5"
             }
@@ -522,7 +619,8 @@ function AccessScannerPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {decision.result === "allowed" ? (
                       <CheckCircle2 className="size-6 text-emerald-600" aria-hidden="true" />
-                    ) : decision.decision === "ALREADY_CHECKED_IN" || decision.denialReasonCode === "DUPLICATE_CHECKIN" ? (
+                    ) : decision.decision === "ALREADY_CHECKED_IN" ||
+                      decision.denialReasonCode === "DUPLICATE_CHECKIN" ? (
                       <AlertTriangle className="size-6 text-amber-600" aria-hidden="true" />
                     ) : (
                       <XCircle className="size-6 text-destructive" aria-hidden="true" />
@@ -530,46 +628,69 @@ function AccessScannerPage() {
                     <h3 className="text-lg font-bold">
                       {decision.result === "allowed"
                         ? decision.actionPerformed === "check_out"
-                          ? "Checked Out"
-                          : "Access Allowed"
+                          ? t("access.scanner.resultCheckedOut")
+                          : t("access.scanner.resultAllowed")
                         : decision.decision === "ALREADY_CHECKED_IN"
-                          ? "Already Checked In"
-                          : "Access Denied"}
+                          ? t("access.scanner.resultAlreadyCheckedIn")
+                          : t("access.scanner.resultDenied")}
                     </h3>
                     {decision.denialReasonCode ? (
-                      <Badge variant="outline" className="font-mono text-xs">{decision.denialReasonCode}</Badge>
+                      <Badge dir="ltr" variant="outline" className="font-mono text-xs">
+                        {decision.denialReasonCode}
+                      </Badge>
                     ) : null}
                   </div>
 
-                  {decision.denialReasonMessage ? (
-                    <div className="text-sm font-medium">
-                      <p>{decision.denialReasonMessage}</p>
-                      {decision.denialReasonMessageAr ? (
-                        <p dir="rtl" className="text-muted-foreground">{decision.denialReasonMessageAr}</p>
-                      ) : null}
-                    </div>
+                  {decisionReasonText ? (
+                    <p className="text-sm font-medium">{decisionReasonText}</p>
                   ) : null}
 
                   {decision.member ? (
                     <p className="text-sm">
-                      <strong>{decision.member.fullName}</strong> ({decision.member.memberNumber}) · Status:{" "}
-                      <span className="capitalize">{decision.member.status}</span>
-                      {decision.member.homeBranchName ? ` · Home: ${decision.member.homeBranchName}` : ""}
+                      <strong>{decision.member.fullName}</strong>{" "}
+                      <span dir="ltr" className="font-mono text-xs">
+                        ({decision.member.memberNumber})
+                      </span>{" "}
+                      · {t("access.scanner.statusLabel")}:{" "}
+                      <span>
+                        {t(
+                          `access.enum.memberStatus.${decision.member.status}`,
+                          decision.member.status,
+                        )}
+                      </span>
+                      {decision.member.homeBranchName
+                        ? ` · ${t("access.scanner.homeBranch")}: ${decision.member.homeBranchName}`
+                        : ""}
                     </p>
                   ) : (
-                    <p className="text-sm text-muted-foreground">No member matched (security event logged).</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("access.scanner.noMemberMatched")}
+                    </p>
                   )}
 
                   {decision.subscription ? (
                     <p className="text-xs text-muted-foreground">
-                      Plan: <strong>{decision.subscription.planName}</strong> · Status:{" "}
-                      <span className="capitalize">{decision.subscription.status}</span> · Valid:{" "}
-                      {decision.subscription.startDate} → {decision.subscription.endDate}
+                      {t("access.scanner.planLabel")}:{" "}
+                      <strong>{decision.subscription.planName}</strong> ·{" "}
+                      {t("access.scanner.statusLabel")}:{" "}
+                      <span>
+                        {t(
+                          `access.enum.subscriptionStatus.${decision.subscription.status}`,
+                          decision.subscription.status,
+                        )}
+                      </span>{" "}
+                      · {t("access.scanner.validLabel")}:{" "}
+                      <span dir="ltr" className="inline-block">
+                        {formatLocaleDate(decision.subscription.startDate, locale)} →{" "}
+                        {formatLocaleDate(decision.subscription.endDate, locale)}
+                      </span>
                     </p>
                   ) : null}
 
                   <p className="text-xs text-muted-foreground">
-                    Branch: {decision.branch.name} · Server time: {new Date(decision.evaluatedAt).toLocaleString()}
+                    {t("common.branch")}: {decision.branch.name} ·{" "}
+                    {t("access.scanner.serverTime")}:{" "}
+                    {formatLocaleDateTime(decision.evaluatedAt, locale)}
                   </p>
                 </div>
               </div>
@@ -582,7 +703,7 @@ function AccessScannerPage() {
                     disabled={checkInMutation.isPending}
                     onClick={() => checkInMutation.mutate({ data: { attemptId: decision.attemptId } })}
                   >
-                    Check In Now
+                    {t("access.scanner.checkInNow")}
                   </Button>
                 </PermissionGuard>
               ) : null}
@@ -591,34 +712,34 @@ function AccessScannerPage() {
         ) : null}
 
         <div className="space-y-3">
-          <h2 className="text-base font-semibold">Recent Scan Attempts</h2>
+          <h2 className="text-base font-semibold">{t("access.scanner.recentAttempts")}</h2>
           <DataTable
             columns={attemptColumns}
             data={attemptsQuery.data?.items ?? []}
             isLoading={attemptsQuery.isPending}
-            emptyMessage="No access attempts recorded yet."
+            emptyMessage={t("access.scanner.emptyAttempts")}
           />
         </div>
 
         <Dialog open={overrideOpen} onOpenChange={setOverrideOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Emergency Access Override</DialogTitle>
-              <DialogDescription>
-                Generates a high-severity security event and permanent audit log entry.
-              </DialogDescription>
+              <DialogTitle>{t("access.scanner.overrideTitle")}</DialogTitle>
+              <DialogDescription>{t("access.scanner.overrideDescription")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
-              <Label htmlFor="ov-reason">Mandatory Override Reason *</Label>
+              <Label htmlFor="ov-reason">{t("access.scanner.overrideReasonLabel")}</Label>
               <Textarea
                 id="ov-reason"
                 value={overrideReason}
                 onChange={(e) => setOverrideReason(e.target.value)}
-                placeholder="Explain why emergency access is granted (min 5 characters)"
+                placeholder={t("access.scanner.overrideReasonPlaceholder")}
               />
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOverrideOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setOverrideOpen(false)}>
+                {t("common.cancel")}
+              </Button>
               <Button
                 variant="destructive"
                 disabled={overrideMutation.isPending || overrideReason.trim().length < 5}
@@ -632,7 +753,7 @@ function AccessScannerPage() {
                   })
                 }
               >
-                Grant Override & Check In
+                {t("access.scanner.overrideConfirm")}
               </Button>
             </DialogFooter>
           </DialogContent>

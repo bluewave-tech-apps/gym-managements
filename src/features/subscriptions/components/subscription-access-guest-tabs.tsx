@@ -30,7 +30,13 @@ import {
   guestPassesQueryOptions,
   subscriptionBranchAccessQueryOptions,
 } from "@/features/subscriptions/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { addDays } from "@/server/memberships/dates";
 import {
@@ -40,6 +46,8 @@ import {
 import { issueGuestPassFn, revokeGuestPassFn } from "@/server/functions/guest-passes";
 
 export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId: string }) {
+  const { t, locale, dir } = useI18n();
+  const arrow = dir === "rtl" ? "←" : "→";
   const queryClient = useQueryClient();
   const query = useQuery(subscriptionBranchAccessQueryOptions(subscriptionId));
   const [overrideTarget, setOverrideTarget] = React.useState<{
@@ -55,23 +63,27 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
   const overrideMutation = useMutation({
     mutationFn: overrideSubscriptionBranchAccessFn,
     onSuccess: async () => {
-      toast.success("Branch access override saved");
+      toast.success(t("subscriptions.toast.overrideSaved"));
       setOverrideTarget(null);
       setReason("");
       await queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.branchAccess(subscriptionId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const recalcMutation = useMutation({
     mutationFn: recalculateSubscriptionBranchAccessFn,
     onSuccess: async (res) => {
-      toast.success(`Recalculated access across ${res.updatedBranches} branch(es)`);
+      toast.success(
+        t("subscriptions.toast.accessRecalculated", {
+          count: formatLocaleNumber(res.updatedBranches, locale),
+        }),
+      );
       setRecalcOpen(false);
       setRecalcReason("");
       await queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.branchAccess(subscriptionId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-40 w-full" />;
@@ -81,44 +93,54 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <div>
-          <CardTitle className="text-base">Materialized Branch Access</CardTitle>
-          <CardDescription>Effective allowed and denied branches enforced at QR attendance entry.</CardDescription>
+          <CardTitle className="text-base">{t("subscriptions.access.title")}</CardTitle>
+          <CardDescription>{t("subscriptions.access.description")}</CardDescription>
         </div>
         <PermissionGuard permission="subscription_branch_access.recalculate">
           <Button size="sm" variant="outline" onClick={() => setRecalcOpen(true)}>
             <RefreshCw className="size-3.5" aria-hidden="true" />
-            Recalculate
+            {t("subscriptions.access.recalculate")}
           </Button>
         </PermissionGuard>
       </CardHeader>
       <CardContent>
         {query.data.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No materialized branch access records yet.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("subscriptions.access.empty")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-start text-xs text-muted-foreground">
-                  <th className="py-2 pe-3">Branch</th>
-                  <th className="py-2 pe-3">Access</th>
-                  <th className="py-2 pe-3">Source</th>
-                  <th className="py-2 pe-3">Valid Window</th>
-                  <th className="py-2">Action</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.branch")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.access")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.source")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.validWindow")}</th>
+                  <th className="py-2 text-start">{t("subscriptions.col.action")}</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.map((row) => (
                   <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-2 pe-3 font-medium">{row.branchName} ({row.branchCode})</td>
+                    <td className="py-2 pe-3 font-medium">
+                      {row.branchName}{" "}
+                      <span dir="ltr" className="inline-block font-mono text-xs text-muted-foreground">
+                        ({row.branchCode})
+                      </span>
+                    </td>
                     <td className="py-2 pe-3">
-                      <Badge variant={row.accessType === "allowed" ? "default" : "destructive"} className="capitalize">
-                        {row.accessType}
+                      <Badge variant={row.accessType === "allowed" ? "default" : "destructive"}>
+                        {formatStatusLabel(row.accessType, locale, "subscriptions.status")}
                       </Badge>
                     </td>
                     <td className="py-2 pe-3">
-                      <Badge variant="outline" className="capitalize">{row.sourceType.replace(/_/g, " ")}</Badge>
+                      <Badge variant="outline">
+                        {formatStatusLabel(row.sourceType, locale, "subscriptions.source")}
+                      </Badge>
                     </td>
-                    <td className="py-2 pe-3 text-xs">{row.validFrom} → {row.validUntilExclusive}</td>
+                    <td className="py-2 pe-3 whitespace-nowrap text-xs">
+                      {formatLocaleDate(row.validFrom, locale)} {arrow}{" "}
+                      {formatLocaleDate(row.validUntilExclusive, locale)}
+                    </td>
                     <td className="py-2">
                       <PermissionGuard permission="subscription_branch_access.override">
                         <Button
@@ -133,7 +155,7 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
                           }
                         >
                           <ShieldAlert className="size-3.5" aria-hidden="true" />
-                          Override
+                          {t("subscriptions.access.override")}
                         </Button>
                       </PermissionGuard>
                     </td>
@@ -147,10 +169,14 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
 
       <Dialog open={Boolean(overrideTarget)} onOpenChange={(o) => !o && setOverrideTarget(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Override Branch Access — {overrideTarget?.branchName}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>
+              {t("subscriptions.access.overrideTitle", { branch: overrideTarget?.branchName ?? "" })}
+            </DialogTitle>
+          </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Access Decision</Label>
+              <Label>{t("subscriptions.access.accessDecision")}</Label>
               <Select
                 value={overrideTarget?.accessType ?? "allowed"}
                 onValueChange={(v) =>
@@ -159,18 +185,18 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="allowed">Allowed</SelectItem>
-                  <SelectItem value="denied">Denied</SelectItem>
+                  <SelectItem value="allowed">{t("subscriptions.status.allowed")}</SelectItem>
+                  <SelectItem value="denied">{t("subscriptions.status.denied")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Reason</Label>
+              <Label>{t("subscriptions.col.reason")}</Label>
               <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOverrideTarget(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setOverrideTarget(null)}>{t("common.cancel")}</Button>
             <Button
               disabled={!overrideTarget || reason.trim().length < 3 || overrideMutation.isPending}
               onClick={() => {
@@ -185,7 +211,7 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
                 });
               }}
             >
-              Save Override
+              {t("subscriptions.access.saveOverride")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -193,7 +219,7 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
 
       <Dialog open={recalcOpen} onOpenChange={setRecalcOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Recalculate Branch Access</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("subscriptions.access.recalcTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -201,15 +227,15 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
                 checked={resetOverrides}
                 onChange={(e) => setResetOverrides(e.target.checked)}
               />
-              Also reset manual branch overrides
+              {t("subscriptions.access.resetOverrides")}
             </label>
             <div className="space-y-1.5">
-              <Label>Reason</Label>
+              <Label>{t("subscriptions.col.reason")}</Label>
               <Textarea value={recalcReason} onChange={(e) => setRecalcReason(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRecalcOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setRecalcOpen(false)}>{t("common.cancel")}</Button>
             <Button
               disabled={recalcReason.trim().length < 3 || recalcMutation.isPending}
               onClick={() =>
@@ -218,7 +244,7 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
                 })
               }
             >
-              Recalculate Now
+              {t("subscriptions.access.recalcNow")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -234,6 +260,8 @@ export function SubscriptionGuestPassesTab({
   subscriptionId: string;
   subscriptionStatus: string;
 }) {
+  const { t, locale, dir } = useI18n();
+  const arrow = dir === "rtl" ? "←" : "→";
   const queryClient = useQueryClient();
   const query = useQuery(guestPassesQueryOptions({ subscriptionId }));
   const [issueOpen, setIssueOpen] = React.useState(false);
@@ -250,25 +278,25 @@ export function SubscriptionGuestPassesTab({
       setIssueOpen(false);
       setGuestName("");
       setGuestPhone("");
-      toast.success("Guest pass issued — copy or share the code now (shown once)");
+      toast.success(t("subscriptions.toast.guestPassIssued"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.guestPasses(subscriptionId) }),
         queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.entitlements(subscriptionId) }),
       ]);
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const revokeMutation = useMutation({
     mutationFn: revokeGuestPassFn,
     onSuccess: async () => {
-      toast.success("Guest pass revoked and reservation released");
+      toast.success(t("subscriptions.toast.guestPassRevoked"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.guestPasses(subscriptionId) }),
         queryClient.invalidateQueries({ queryKey: membershipKeys.subscriptions.entitlements(subscriptionId) }),
       ]);
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-40 w-full" />;
@@ -278,31 +306,31 @@ export function SubscriptionGuestPassesTab({
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <div>
-          <CardTitle className="text-base">Guest Passes</CardTitle>
-          <CardDescription>One-time hashed guest passes backed by the guest passes entitlement.</CardDescription>
+          <CardTitle className="text-base">{t("subscriptions.guestPasses.title")}</CardTitle>
+          <CardDescription>{t("subscriptions.guestPasses.tabDesc")}</CardDescription>
         </div>
         {subscriptionStatus === "active" ? (
           <PermissionGuard permission="guest_passes.create">
             <Button size="sm" onClick={() => setIssueOpen(true)}>
               <TicketPlus className="size-3.5" aria-hidden="true" />
-              Issue Guest Pass
+              {t("subscriptions.guestPasses.issue")}
             </Button>
           </PermissionGuard>
         ) : null}
       </CardHeader>
       <CardContent>
         {query.data.items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No guest passes issued yet.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t("subscriptions.guestPasses.tabEmpty")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-start text-xs text-muted-foreground">
-                  <th className="py-2 pe-3">Guest</th>
-                  <th className="py-2 pe-3">Prefix</th>
-                  <th className="py-2 pe-3">Validity</th>
-                  <th className="py-2 pe-3">Status</th>
-                  <th className="py-2">Action</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.guest")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.guestPasses.col.prefix")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.guestPasses.col.validity")}</th>
+                  <th className="py-2 pe-3 text-start">{t("subscriptions.col.status")}</th>
+                  <th className="py-2 text-start">{t("subscriptions.col.action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -310,12 +338,23 @@ export function SubscriptionGuestPassesTab({
                   <tr key={p.id} className="border-b last:border-0">
                     <td className="py-2 pe-3">
                       <div className="font-medium">{p.guestName}</div>
-                      {p.guestPhone ? <div className="text-xs text-muted-foreground">{p.guestPhone}</div> : null}
+                      {p.guestPhone ? (
+                        <div dir="ltr" className="inline-block text-xs text-muted-foreground">
+                          {p.guestPhone}
+                        </div>
+                      ) : null}
                     </td>
-                    <td className="py-2 pe-3 font-mono text-xs">{p.passCodePrefix}…</td>
-                    <td className="py-2 pe-3 text-xs">{p.validFrom} → {p.validUntilExclusive}</td>
                     <td className="py-2 pe-3">
-                      <Badge variant={p.status === "issued" ? "default" : "outline"} className="capitalize">{p.status}</Badge>
+                      <span dir="ltr" className="inline-block font-mono text-xs">{p.passCodePrefix}…</span>
+                    </td>
+                    <td className="py-2 pe-3 whitespace-nowrap text-xs">
+                      {formatLocaleDate(p.validFrom, locale)} {arrow}{" "}
+                      {formatLocaleDate(p.validUntilExclusive, locale)}
+                    </td>
+                    <td className="py-2 pe-3">
+                      <Badge variant={p.status === "issued" ? "default" : "outline"}>
+                        {formatStatusLabel(p.status, locale, "subscriptions.status")}
+                      </Badge>
                     </td>
                     <td className="py-2">
                       {p.status === "issued" ? (
@@ -324,9 +363,16 @@ export function SubscriptionGuestPassesTab({
                             size="sm"
                             variant="ghost"
                             disabled={revokeMutation.isPending}
-                            onClick={() => revokeMutation.mutate({ data: { guestPassId: p.id, reason: "Revoked by staff" } })}
+                            onClick={() =>
+                              revokeMutation.mutate({
+                                data: {
+                                  guestPassId: p.id,
+                                  reason: t("subscriptions.guestPasses.revokedByStaff"),
+                                },
+                              })
+                            }
                           >
-                            Revoke
+                            {t("common.revoke")}
                           </Button>
                         </PermissionGuard>
                       ) : null}
@@ -341,29 +387,29 @@ export function SubscriptionGuestPassesTab({
 
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Issue Guest Pass</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("subscriptions.guestPasses.issueTitle")}</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Guest Name</Label>
+              <Label>{t("subscriptions.guestPasses.guestName")}</Label>
               <Input value={guestName} onChange={(e) => setGuestName(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>Guest Phone (optional)</Label>
-              <Input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
+              <Label>{t("subscriptions.guestPasses.guestPhoneOptional")}</Label>
+              <Input dir="ltr" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Valid From</Label>
+                <Label>{t("subscriptions.guestPasses.validFrom")}</Label>
                 <Input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Valid Until (Exclusive)</Label>
+                <Label>{t("subscriptions.guestPasses.validUntil")}</Label>
                 <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIssueOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setIssueOpen(false)}>{t("common.cancel")}</Button>
             <Button
               disabled={guestName.trim().length < 2 || issueMutation.isPending}
               onClick={() =>
@@ -379,7 +425,7 @@ export function SubscriptionGuestPassesTab({
                 })
               }
             >
-              Issue Pass
+              {t("subscriptions.guestPasses.issuePass")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -387,16 +433,16 @@ export function SubscriptionGuestPassesTab({
 
       <Dialog open={Boolean(issuedSecret)} onOpenChange={(o) => !o && setIssuedSecret(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Guest Pass Code (Shown Once)</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("subscriptions.guestPasses.codeShownOnceTitle")}</DialogTitle></DialogHeader>
           <div className="flex flex-col items-center gap-4 py-2">
             {issuedSecret ? <QRCodeSVG value={issuedSecret} size={180} /> : null}
-            <code className="break-all rounded-md border bg-muted px-3 py-2 text-xs">{issuedSecret}</code>
+            <code dir="ltr" className="break-all rounded-md border bg-muted px-3 py-2 text-xs">{issuedSecret}</code>
             <p className="text-center text-xs text-muted-foreground">
-              Save or share this code now. Only a SHA-256 hash is stored in the database.
+              {t("subscriptions.guestPasses.codeShownOnceDesc")}
             </p>
           </div>
           <DialogFooter>
-            <Button onClick={() => setIssuedSecret(null)}>Done</Button>
+            <Button onClick={() => setIssuedSecret(null)}>{t("subscriptions.guestPasses.done")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -21,12 +21,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { paymentDetailsQueryOptions } from "@/features/payments/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
-import { formatLocaleDateTime } from "@/lib/i18n/index";
+import {
+  formatLocaleCurrency,
+  formatLocaleDate,
+  formatLocaleDateTime,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { financeKeys, membershipKeys } from "@/lib/query-keys";
 import { cancelPendingPaymentFn, verifyPaymentFn } from "@/server/functions/payments";
 import { createRefundRequestFn } from "@/server/functions/refunds";
@@ -38,6 +42,7 @@ export const Route = createFileRoute("/_app/payments/$paymentId")({
 
 function PaymentDetailPage() {
   const { t, locale } = useI18n();
+  useDocumentTitle("payments.detail.title");
   const { paymentId } = Route.useParams();
   const queryClient = useQueryClient();
 
@@ -78,14 +83,16 @@ function PaymentDetailPage() {
     onSuccess: async (res) => {
       toast.success(
         res.paymentStatus === "completed"
-          ? "Payment verified — Invoice, Receipt & subscription activation completed."
-          : `Payment marked as ${res.paymentStatus}.`,
+          ? t("payments.detail.verifiedToast")
+          : t("payments.detail.statusUpdatedToast", {
+              status: t(`payments.status.${res.paymentStatus}`, res.paymentStatus),
+            }),
       );
       setReviewDialog(null);
       setReviewReason("");
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const refundMutation = useMutation({
@@ -102,8 +109,8 @@ function PaymentDetailPage() {
     onSuccess: async (res) => {
       toast.success(
         res.status === "approval_requested"
-          ? `Refund request ${res.requestNumber} submitted for approval.`
-          : `Refund request ${res.requestNumber} approved and ready to process.`,
+          ? t("payments.detail.refundRequestedToast", { requestNumber: res.requestNumber })
+          : t("payments.detail.refundApprovedToast", { requestNumber: res.requestNumber }),
       );
       setRefundOpen(false);
       setRefundReason("");
@@ -111,7 +118,7 @@ function PaymentDetailPage() {
       setRefundKey(crypto.randomUUID());
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
@@ -132,7 +139,8 @@ function PaymentDetailPage() {
                 <Button asChild size="sm" variant="outline">
                   <Link to="/invoices/$invoiceId" params={{ invoiceId: p.invoice.id }}>
                     <FileText className="size-4" aria-hidden="true" />
-                    {t("nav.segment.invoices")} {p.invoice.invoiceNumber}
+                    {t("nav.segment.invoices")}{" "}
+                    <span dir="ltr" className="font-mono">{p.invoice.invoiceNumber}</span>
                   </Link>
                 </Button>
               ) : null}
@@ -140,7 +148,8 @@ function PaymentDetailPage() {
                 <Button asChild size="sm" variant="outline">
                   <Link to="/receipts/$receiptId" params={{ receiptId: p.receipt.id }}>
                     <ReceiptText className="size-4" aria-hidden="true" />
-                    {t("nav.segment.receipts")} {p.receipt.receiptNumber}
+                    {t("nav.segment.receipts")}{" "}
+                    <span dir="ltr" className="font-mono">{p.receipt.receiptNumber}</span>
                   </Link>
                 </Button>
               ) : null}
@@ -157,50 +166,106 @@ function PaymentDetailPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <CardTitle>Payment Summary</CardTitle>
+              <CardTitle>{t("payments.detail.summaryTitle")}</CardTitle>
               <FinanceStatusBadge status={p.status} />
             </div>
-            <CardDescription>
-              Completed payments are permanently immutable. Invoices and receipts are issued as separate documents after confirmation.
-            </CardDescription>
+            <CardDescription>{t("payments.detail.summaryDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 text-sm">
-            <div><span className="text-muted-foreground">Member:</span> {p.member.fullName} ({p.member.memberNumber})</div>
-            <div><span className="text-muted-foreground">Subscription:</span> {p.subscription.subscriptionNumber} ({p.subscription.planName})</div>
-            <div><span className="text-muted-foreground">Method:</span> {p.method.name}</div>
-            <div><span className="text-muted-foreground">Reference:</span> <span className="font-mono">{p.transactionReference ?? "—"}</span></div>
-            <div><span className="text-muted-foreground">Amount:</span> <MoneyDisplay amount={p.amount} currencyCode={p.currencyCode} className="font-semibold" /></div>
-            <div><span className="text-muted-foreground">Refunded:</span> <MoneyDisplay amount={p.refundedTotal} currencyCode={p.currencyCode} /> (Remaining: <MoneyDisplay amount={p.refundableRemaining} currencyCode={p.currencyCode} />)</div>
-            <div><span className="text-muted-foreground">Recorded by:</span> {p.receivedByName}</div>
-            <div><span className="text-muted-foreground">Confirmed by:</span> {p.verifiedByName ?? "—"}</div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.member")}:</span>{" "}
+              {p.member.fullName} (<span className="font-mono" dir="ltr">{p.member.memberNumber}</span>)
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.subscription")}:</span>{" "}
+              <span className="font-mono" dir="ltr">{p.subscription.subscriptionNumber}</span> (
+              {p.subscription.planName})
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.method")}:</span>{" "}
+              {t(`payments.method.${p.method.code}`, p.method.name)}
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.reference")}:</span>{" "}
+              <span className="font-mono" dir="ltr">{p.transactionReference ?? "—"}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.amount")}:</span>{" "}
+              <span className="font-mono tabular-nums whitespace-nowrap font-semibold" dir="ltr">
+                {formatLocaleCurrency(p.amount, p.currencyCode, locale)}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.refunded")}:</span>{" "}
+              <span className="font-mono tabular-nums whitespace-nowrap" dir="ltr">
+                {formatLocaleCurrency(p.refundedTotal, p.currencyCode, locale)}
+              </span>{" "}
+              ({t("payments.detail.remaining")}:{" "}
+              <span className="font-mono tabular-nums whitespace-nowrap" dir="ltr">
+                {formatLocaleCurrency(p.refundableRemaining, p.currencyCode, locale)}
+              </span>
+              )
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.recordedBy")}:</span>{" "}
+              {p.receivedByName}
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("payments.detail.confirmedBy")}:</span>{" "}
+              {p.verifiedByName ?? "—"}
+            </div>
             {p.cashShift ? (
               <div>
-                <span className="text-muted-foreground">Cash Shift:</span>{" "}
-                <Link to="/cash/shifts/$shiftId" params={{ shiftId: p.cashShift.id }} className="font-mono text-primary hover:underline">
+                <span className="text-muted-foreground">{t("payments.detail.cashShift")}:</span>{" "}
+                <Link
+                  to="/cash/shifts/$shiftId"
+                  params={{ shiftId: p.cashShift.id }}
+                  className="font-mono text-primary hover:underline"
+                  dir="ltr"
+                >
                   {p.cashShift.shiftNumber} ({p.cashShift.registerCode})
                 </Link>
               </div>
             ) : null}
             {p.transferBankName ? (
-              <div><span className="text-muted-foreground">Bank:</span> {p.transferBankName}{p.transferAccountLast4 ? ` (•••• ${p.transferAccountLast4})` : ""}</div>
+              <div>
+                <span className="text-muted-foreground">{t("payments.detail.bank")}:</span>{" "}
+                {p.transferBankName}
+                {p.transferAccountLast4 ? (
+                  <span dir="ltr" className="font-mono">{` (•••• ${p.transferAccountLast4})`}</span>
+                ) : null}
+              </div>
             ) : null}
             {p.transferDate ? (
-              <div><span className="text-muted-foreground">Transfer Date:</span> {p.transferDate}</div>
+              <div>
+                <span className="text-muted-foreground">{t("payments.detail.transferDate")}:</span>{" "}
+                {formatLocaleDate(p.transferDate, locale)}
+              </div>
             ) : null}
             {p.proofSignedUrl ? (
               <div className="sm:col-span-2 flex items-center gap-2 rounded-md border p-3 bg-muted/30">
-                <span className="text-muted-foreground">Transfer Proof:</span>
-                <a href={p.proofSignedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-medium">
-                  {p.proofFileName ?? "View Proof"}
+                <span className="text-muted-foreground">{t("payments.detail.transferProof")}:</span>
+                <a
+                  href={p.proofSignedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+                >
+                  {p.proofFileName ?? t("payments.detail.viewProof")}
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                 </a>
               </div>
             ) : null}
             {p.rejectionReason ? (
-              <div className="sm:col-span-2 text-destructive">Rejection reason: {p.rejectionReason} ({p.rejectedByName ?? ""})</div>
+              <div className="sm:col-span-2 text-destructive">
+                {t("payments.detail.rejectionReason")}: {p.rejectionReason}
+                {p.rejectedByName ? ` (${p.rejectedByName})` : ""}
+              </div>
             ) : null}
             {p.failureReason && p.failureReason !== p.rejectionReason ? (
-              <div className="sm:col-span-2 text-destructive">Failure reason: {p.failureReason}</div>
+              <div className="sm:col-span-2 text-destructive">
+                {t("payments.detail.failureReason")}: {p.failureReason}
+              </div>
             ) : null}
           </CardContent>
         </Card>
@@ -211,17 +276,19 @@ function PaymentDetailPage() {
               <PermissionGuard permission="payments.verify_bank_transfer">
                 <Button onClick={() => setReviewDialog("confirm")}>
                   <CheckCircle2 className="size-4" aria-hidden="true" />
-                  Confirm Transfer & Issue Docs
+                  {t("payments.detail.confirmTransfer")}
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="payments.reject_bank_transfer">
                 <Button variant="destructive" onClick={() => setReviewDialog("reject")}>
                   <XCircle className="size-4" aria-hidden="true" />
-                  Reject Transfer
+                  {t("payments.detail.rejectTransfer")}
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="payments.cancel">
-                <Button variant="outline" onClick={() => setReviewDialog("cancel")}>Cancel Pending</Button>
+                <Button variant="outline" onClick={() => setReviewDialog("cancel")}>
+                  {t("payments.detail.cancelPending")}
+                </Button>
               </PermissionGuard>
             </>
           ) : null}
@@ -235,7 +302,7 @@ function PaymentDetailPage() {
                   setRefundOpen(true);
                 }}
               >
-                Request Refund
+                {t("payments.detail.requestRefund")}
               </Button>
             </PermissionGuard>
           ) : null}
@@ -243,16 +310,25 @@ function PaymentDetailPage() {
 
         {p.refundRequests.length > 0 ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Refund Requests</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">{t("payments.detail.refundRequestsTitle")}</CardTitle>
+            </CardHeader>
             <CardContent className="space-y-2">
               {p.refundRequests.map((rr) => (
-                <div key={rr.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                <div
+                  key={rr.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+                >
                   <div>
-                    <span className="font-mono text-xs font-medium">{rr.requestNumber}</span>
+                    <span className="font-mono text-xs font-medium" dir="ltr">
+                      {rr.requestNumber}
+                    </span>
                     <p className="text-xs text-muted-foreground">{rr.reason}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <MoneyDisplay amount={rr.requestedAmount} currencyCode={p.currencyCode} className="text-xs" />
+                    <span className="font-mono tabular-nums whitespace-nowrap text-xs" dir="ltr">
+                      {formatLocaleCurrency(rr.requestedAmount, p.currencyCode, locale)}
+                    </span>
                     <FinanceStatusBadge status={rr.status} />
                   </div>
                 </div>
@@ -263,16 +339,25 @@ function PaymentDetailPage() {
 
         {p.refunds.length > 0 ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Executed Refunds (Append-Only)</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">{t("payments.detail.executedRefundsTitle")}</CardTitle>
+            </CardHeader>
             <CardContent className="space-y-2">
               {p.refunds.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                <div
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
+                >
                   <div>
-                    <span className="font-mono text-xs font-medium">{r.refundNumber}</span>
+                    <span className="font-mono text-xs font-medium" dir="ltr">
+                      {r.refundNumber}
+                    </span>
                     <p className="text-xs text-muted-foreground">{r.reason}</p>
                   </div>
                   <div className="text-end">
-                    <MoneyDisplay amount={`-${r.amount}`} currencyCode={r.currencyCode} className="text-xs block" />
+                    <span className="font-mono tabular-nums whitespace-nowrap text-xs block" dir="ltr">
+                      -{formatLocaleCurrency(r.amount, r.currencyCode, locale)}
+                    </span>
                     <span className="text-xs text-muted-foreground">{r.processedByName}</span>
                   </div>
                 </div>
@@ -286,29 +371,42 @@ function PaymentDetailPage() {
             <DialogHeader>
               <DialogTitle>
                 {reviewDialog === "confirm"
-                  ? "Confirm Bank Transfer"
+                  ? t("payments.dialog.confirmTitle")
                   : reviewDialog === "reject"
-                    ? "Reject Bank Transfer"
-                    : "Cancel Pending Payment"}
+                    ? t("payments.dialog.rejectTitle")
+                    : t("payments.dialog.cancelTitle")}
               </DialogTitle>
               <DialogDescription>
                 {reviewDialog === "confirm"
-                  ? "Confirmation atomically activates the subscription and generates separate Invoice & Receipt documents. Separation of duties is enforced."
-                  : "A reason is mandatory and will be recorded in the immutable audit log."}
+                  ? t("payments.dialog.confirmDesc")
+                  : t("payments.dialog.reasonDesc")}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
-              <Label htmlFor="rev-notes">{reviewDialog === "confirm" ? "Reviewer Notes (optional)" : "Reason *"}</Label>
-              <Textarea id="rev-notes" value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} />
+              <Label htmlFor="rev-notes">
+                {reviewDialog === "confirm"
+                  ? t("payments.dialog.reviewerNotes")
+                  : t("payments.dialog.reasonRequired")}
+              </Label>
+              <Textarea
+                id="rev-notes"
+                value={reviewReason}
+                onChange={(e) => setReviewReason(e.target.value)}
+              />
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setReviewDialog(null)}>Back</Button>
+              <Button variant="outline" onClick={() => setReviewDialog(null)}>
+                {t("common.back")}
+              </Button>
               <Button
                 variant={reviewDialog === "confirm" ? "default" : "destructive"}
-                disabled={reviewMutation.isPending || (reviewDialog !== "confirm" && reviewReason.trim().length < 3)}
+                disabled={
+                  reviewMutation.isPending ||
+                  (reviewDialog !== "confirm" && reviewReason.trim().length < 3)
+                }
                 onClick={() => reviewMutation.mutate()}
               >
-                Confirm Action
+                {t("payments.dialog.confirmAction")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -317,33 +415,61 @@ function PaymentDetailPage() {
         <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Request Refund for {p.paymentNumber}</DialogTitle>
+              <DialogTitle>
+                {t("payments.refundDialog.title", { paymentNumber: p.paymentNumber })}
+              </DialogTitle>
               <DialogDescription>
-                Remaining refundable: {p.refundableRemaining} {p.currencyCode}. Subject to financial policy & maker-checker approval.
+                {t("payments.refundDialog.desc", {
+                  amount: formatLocaleCurrency(p.refundableRemaining, p.currencyCode, locale),
+                })}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label htmlFor="ref-amt">Amount *</Label>
-                <Input id="ref-amt" type="number" min={0.01} max={Number(p.refundableRemaining)} step="0.01" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} />
+                <Label htmlFor="ref-amt">{t("payments.refundDialog.amount")}</Label>
+                <Input
+                  id="ref-amt"
+                  dir="ltr"
+                  type="number"
+                  min={0.01}
+                  max={Number(p.refundableRemaining)}
+                  step="0.01"
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ref-num">Reference Number (optional)</Label>
-                <Input id="ref-num" value={refundRef} onChange={(e) => setRefundRef(e.target.value)} />
+                <Label htmlFor="ref-num">{t("payments.refundDialog.referenceOptional")}</Label>
+                <Input
+                  id="ref-num"
+                  dir="ltr"
+                  value={refundRef}
+                  onChange={(e) => setRefundRef(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ref-reason">Reason *</Label>
-                <Textarea id="ref-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
+                <Label htmlFor="ref-reason">{t("payments.dialog.reasonRequired")}</Label>
+                <Textarea
+                  id="ref-reason"
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setRefundOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setRefundOpen(false)}>
+                {t("common.cancel")}
+              </Button>
               <Button
                 variant="destructive"
-                disabled={refundMutation.isPending || refundReason.trim().length < 3 || Number(refundAmount) <= 0}
+                disabled={
+                  refundMutation.isPending ||
+                  refundReason.trim().length < 3 ||
+                  Number(refundAmount) <= 0
+                }
                 onClick={() => refundMutation.mutate()}
               >
-                Submit Refund Request
+                {t("payments.refundDialog.submit")}
               </Button>
             </DialogFooter>
           </DialogContent>

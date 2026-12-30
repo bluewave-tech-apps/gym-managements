@@ -35,7 +35,7 @@ export function MemberQrCardDialog({
   const handleCopy = async () => {
     await navigator.clipboard.writeText(rawToken);
     setCopied(true);
-    toast.success("QR token copied");
+    toast.success(t("members.qr.tokenCopied"));
     setTimeout(() => setCopied(false), 1800);
   };
 
@@ -45,11 +45,9 @@ export function MemberQrCardDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <QrCode className="size-5" aria-hidden="true" />
-            {t("members.qr.card", "QR Member Card")}
+            {t("members.qr.card")}
           </DialogTitle>
-          <DialogDescription>
-            Save or print this credential now. For security, the raw token is never stored and cannot be displayed again.
-          </DialogDescription>
+          <DialogDescription>{t("members.qr.saveNotice")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col items-center gap-4 rounded-xl border bg-card p-6 text-center print:border-2">
@@ -58,7 +56,9 @@ export function MemberQrCardDialog({
           </div>
           <div className="space-y-1">
             <p className="text-lg font-semibold">{memberName}</p>
-            <p className="font-mono text-sm text-muted-foreground">{memberNumber}</p>
+            <p className="font-mono text-sm text-muted-foreground" dir="ltr">
+              {memberNumber}
+            </p>
             {branchName ? (
               <p className="text-xs text-muted-foreground">{branchName}</p>
             ) : null}
@@ -66,10 +66,17 @@ export function MemberQrCardDialog({
         </div>
 
         <Alert variant="warning" className="print:hidden">
-          <AlertTitle>One-time display</AlertTitle>
+          <AlertTitle>{t("members.qr.oneTimeDisplay")}</AlertTitle>
           <AlertDescription className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-xs">{rawToken}</span>
-            <Button variant="outline" size="icon-sm" onClick={handleCopy} aria-label="Copy token">
+            <span className="truncate font-mono text-xs" dir="ltr">
+              {rawToken}
+            </span>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={handleCopy}
+              aria-label={t("members.qr.copyToken")}
+            >
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             </Button>
           </AlertDescription>
@@ -77,11 +84,11 @@ export function MemberQrCardDialog({
 
         <DialogFooter className="print:hidden">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel", "Close")}
+            {t("common.close")}
           </Button>
           <Button onClick={() => window.print()}>
             <Printer className="size-4" aria-hidden="true" />
-            {t("members.qr.print", "Print Card")}
+            {t("members.qr.print")}
           </Button>
         </DialogFooter>
       </DialogContent>

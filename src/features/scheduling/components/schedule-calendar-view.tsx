@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, getIntlLocale, type AppLocale } from "@/lib/i18n/index";
 import { cn } from "@/lib/utils";
 
 export interface CalendarSessionItem {
@@ -35,9 +37,9 @@ function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function formatTime(iso: string, tz: string): string {
+function formatTime(iso: string, tz: string, locale: AppLocale): string {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(getIntlLocale(locale), {
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
@@ -63,6 +65,9 @@ export function ScheduleCalendarView({
   onAnchorDateChange: (d: Date) => void;
   isLoading?: boolean;
 }) {
+  const { t, locale } = useI18n();
+  const intlLocale = getIntlLocale(locale);
+
   const days = React.useMemo(() => {
     const base = startOfDayUtc(anchorDate);
     if (mode === "day") return [base];
@@ -101,10 +106,15 @@ export function ScheduleCalendarView({
 
   const titleLabel =
     mode === "day"
-      ? toIsoDate(anchorDate)
+      ? new Intl.DateTimeFormat(intlLocale, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          timeZone: "UTC",
+        }).format(anchorDate)
       : mode === "week"
         ? `${toIsoDate(days[0]!)} — ${toIsoDate(days[6]!)}`
-        : anchorDate.toLocaleDateString(undefined, {
+        : anchorDate.toLocaleDateString(intlLocale, {
             month: "long",
             year: "numeric",
             timeZone: "UTC",
@@ -114,16 +124,28 @@ export function ScheduleCalendarView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => step(-1)} aria-label="Previous period">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => step(-1)}
+            aria-label={t("scheduling.calendar.previousPeriod")}
+          >
             <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
           <Button variant="outline" size="sm" onClick={() => onAnchorDateChange(new Date())}>
-            Today
+            {t("scheduling.calendar.today")}
           </Button>
-          <Button variant="outline" size="icon" onClick={() => step(1)} aria-label="Next period">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => step(1)}
+            aria-label={t("scheduling.calendar.nextPeriod")}
+          >
             <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
-          <span className="ms-2 text-sm font-semibold">{titleLabel}</span>
+          <span className="ms-2 text-sm font-semibold" dir={mode === "week" ? "ltr" : undefined}>
+            {titleLabel}
+          </span>
         </div>
         <div className="flex items-center gap-1 rounded-md border p-1">
           {(["day", "week", "month"] as const).map((m) => (
@@ -131,10 +153,10 @@ export function ScheduleCalendarView({
               key={m}
               size="sm"
               variant={mode === m ? "default" : "ghost"}
-              className="h-7 capitalize"
+              className="h-7"
               onClick={() => onModeChange(m)}
             >
-              {m}
+              {t(`scheduling.calendar.mode.${m}`)}
             </Button>
           ))}
         </div>
@@ -142,7 +164,7 @@ export function ScheduleCalendarView({
 
       {isLoading ? (
         <div className="flex h-64 items-center justify-center rounded-lg border text-sm text-muted-foreground">
-          Loading schedule…
+          {t("scheduling.calendar.loading")}
         </div>
       ) : (
         <div
@@ -165,9 +187,13 @@ export function ScheduleCalendarView({
               >
                 <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground">
                   <span>
-                    {d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" })}
+                    {d.toLocaleDateString(intlLocale, { weekday: "short", day: "numeric", timeZone: "UTC" })}
                   </span>
-                  {items.length > 0 && <Badge variant="secondary" className="h-4 px-1 text-[10px]">{items.length}</Badge>}
+                  {items.length > 0 && (
+                    <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+                      {formatLocaleNumber(items.length, locale)}
+                    </Badge>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   {items.map((s) => (
@@ -185,17 +211,28 @@ export function ScheduleCalendarView({
                       <div className="flex items-center justify-between gap-1 font-medium">
                         <span className="truncate">{s.className}</span>
                         <span className="flex shrink-0 items-center gap-0.5">
-                          {s.scheduleId && <Repeat className="size-3 text-muted-foreground" aria-label="Recurring" />}
+                          {s.scheduleId && (
+                            <Repeat
+                              className="size-3 text-muted-foreground"
+                              aria-label={t("scheduling.calendar.recurring")}
+                            />
+                          )}
                           {s.openConflictCount > 0 && (
-                            <AlertTriangle className="size-3 text-amber-500" aria-label="Has conflict" />
+                            <AlertTriangle
+                              className="size-3 text-amber-500"
+                              aria-label={t("scheduling.calendar.hasConflict")}
+                            />
                           )}
                         </span>
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {formatTime(s.startsAt, s.timezone)}–{formatTime(s.endsAt, s.timezone)}
+                      <div className="text-[11px] text-muted-foreground" dir="ltr">
+                        {formatTime(s.startsAt, s.timezone, locale)}–{formatTime(s.endsAt, s.timezone, locale)}
                       </div>
                       <div className="truncate text-[10px] text-muted-foreground">
-                        {s.facilityName ?? "No room"} · {s.bookedCount}/{s.capacity}
+                        {s.facilityName ?? t("scheduling.calendar.noRoom")} ·{" "}
+                        <span dir="ltr">
+                          {formatLocaleNumber(s.bookedCount, locale)}/{formatLocaleNumber(s.capacity, locale)}
+                        </span>
                       </div>
                     </Link>
                   ))}

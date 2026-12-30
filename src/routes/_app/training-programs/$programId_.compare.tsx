@@ -15,6 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
 import { programKeys } from "@/lib/query-keys";
 import {
   compareProgramVersionsFn,
@@ -27,6 +30,9 @@ export const Route = createFileRoute("/_app/training-programs/$programId_/compar
 });
 
 function CompareVersionsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.compare.pageTitle");
+
   const { programId } = Route.useParams();
   const versionsQ = useQuery({
     queryKey: programKeys.versions(programId),
@@ -52,12 +58,12 @@ function CompareVersionsPage() {
     >
       <div className="space-y-6">
         <PageHeader
-          title="Version Comparison"
-          description="Compare goals, duration, weeks, sessions, and exercises between two program versions."
+          title={t("training.compare.title")}
+          description={t("training.compare.description")}
           actions={
             <Button asChild variant="outline" size="sm">
               <Link to="/training-programs/$programId" params={{ programId }}>
-                <ArrowLeft className="size-4 rtl:rotate-180" /> Back
+                <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t("training.compare.back")}
               </Link>
             </Button>
           }
@@ -66,24 +72,32 @@ function CompareVersionsPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Select value={effA} onValueChange={setAId}>
             <SelectTrigger>
-              <SelectValue placeholder="Version A" />
+              <SelectValue placeholder={t("training.compare.versionAPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               {versions.map((v) => (
                 <SelectItem key={v.id} value={v.id}>
-                  V{v.versionNumber} — {v.title} ({v.status})
+                  {t("training.compare.versionOption", {
+                    number: formatLocaleNumber(v.versionNumber, locale),
+                    title: v.title,
+                    status: formatStatusLabel(v.status, locale, "training.status"),
+                  })}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={effB} onValueChange={setBId}>
             <SelectTrigger>
-              <SelectValue placeholder="Version B" />
+              <SelectValue placeholder={t("training.compare.versionBPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               {versions.map((v) => (
                 <SelectItem key={v.id} value={v.id}>
-                  V{v.versionNumber} — {v.title} ({v.status})
+                  {t("training.compare.versionOption", {
+                    number: formatLocaleNumber(v.versionNumber, locale),
+                    title: v.title,
+                    status: formatStatusLabel(v.status, locale, "training.status"),
+                  })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -97,32 +111,39 @@ function CompareVersionsPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between text-base">
                     <span>
-                      V{v.versionNumber} — {v.title}
+                      {t("training.compare.cardTitle", {
+                        number: formatLocaleNumber(v.versionNumber, locale),
+                        title: v.title,
+                      })}
                     </span>
-                    <Badge variant="outline" className="capitalize">
-                      {v.status}
+                    <Badge variant="outline">
+                      {formatStatusLabel(v.status, locale, "training.status")}
                     </Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Duration</span>
-                    <span>{v.durationWeeks} weeks</span>
+                    <span className="text-muted-foreground">{t("training.compare.duration")}</span>
+                    <span>
+                      {t("training.compare.durationWeeks", {
+                        count: formatLocaleNumber(v.durationWeeks, locale),
+                      })}
+                    </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Built Weeks</span>
-                    <span>{v.weekCount}</span>
+                    <span className="text-muted-foreground">{t("training.compare.builtWeeks")}</span>
+                    <span>{formatLocaleNumber(v.weekCount, locale)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sessions</span>
-                    <span>{v.sessionCount}</span>
+                    <span className="text-muted-foreground">{t("training.compare.sessions")}</span>
+                    <span>{formatLocaleNumber(v.sessionCount, locale)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Prescribed Exercises</span>
-                    <span>{v.exerciseCount}</span>
+                    <span className="text-muted-foreground">{t("training.compare.prescribedExercises")}</span>
+                    <span>{formatLocaleNumber(v.exerciseCount, locale)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Goals</span>
+                    <span className="text-muted-foreground">{t("training.compare.goals")}</span>
                     <span>{v.goals.join(", ") || "—"}</span>
                   </div>
                 </CardContent>

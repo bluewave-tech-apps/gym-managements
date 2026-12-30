@@ -11,8 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SessionStatusBadge } from "@/features/scheduling/components/status-badges";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n/index";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   generateSeriesSessionsFn,
@@ -26,7 +32,8 @@ export const Route = createFileRoute("/_app/scheduling/series/$seriesId")({
 });
 
 function ManageSeriesPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.series.detail");
   const { seriesId } = Route.useParams();
   const qc = useQueryClient();
 
@@ -39,19 +46,29 @@ function ManageSeriesPage() {
     mutationFn: (retryOfLogId?: string | null) =>
       generateSeriesSessionsFn({ data: { seriesId, retryOfLogId: retryOfLogId ?? null } }),
     onSuccess: async (res) => {
-      toast.success(`Generated ${res.generatedCount}, skipped ${res.skippedCount}, conflicts ${res.conflictCount}`);
+      toast.success(
+        t("scheduling.series.toastGenerated", {
+          generated: formatLocaleNumber(res.generatedCount, locale),
+          skipped: formatLocaleNumber(res.skippedCount, locale),
+          conflicts: formatLocaleNumber(res.conflictCount, locale),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const statusM = useMutation({
     mutationFn: transitionScheduleSeriesStatusFn,
     onSuccess: async (res) => {
-      toast.success(`Series status: ${res.status}`);
+      toast.success(
+        t("scheduling.series.toastStatus", {
+          status: formatStatusLabel(res.status, locale, "scheduling.seriesStatus"),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -70,7 +87,7 @@ function ManageSeriesPage() {
                   <PermissionGuard anyOf={["class_scheduling.generate_sessions", "class_scheduling.create"]}>
                     <Button size="sm" disabled={genM.isPending} onClick={() => genM.mutate(null)}>
                       <RefreshCw className="size-4" aria-hidden="true" />
-                      Generate Future Sessions
+                      {t("scheduling.series.generateFuture")}
                     </Button>
                   </PermissionGuard>
                 )}
@@ -79,10 +96,10 @@ function ManageSeriesPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => statusM.mutate({ data: { seriesId: s.id, action: "pause", reason: "Paused by administrator" } })}
+                      onClick={() => statusM.mutate({ data: { seriesId: s.id, action: "pause", reason: t("scheduling.series.pauseReason") } })}
                     >
                       <Pause className="size-4" aria-hidden="true" />
-                      Pause
+                      {t("scheduling.action.pause")}
                     </Button>
                   </PermissionGuard>
                 )}
@@ -91,10 +108,10 @@ function ManageSeriesPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => statusM.mutate({ data: { seriesId: s.id, action: "resume", reason: "Resumed by administrator" } })}
+                      onClick={() => statusM.mutate({ data: { seriesId: s.id, action: "resume", reason: t("scheduling.series.resumeReason") } })}
                     >
                       <Play className="size-4" aria-hidden="true" />
-                      Resume
+                      {t("scheduling.action.resume")}
                     </Button>
                   </PermissionGuard>
                 )}
@@ -105,12 +122,12 @@ function ManageSeriesPage() {
                       variant="destructive"
                       onClick={() =>
                         statusM.mutate({
-                          data: { seriesId: s.id, action: "cancel", cancelFutureSessions: true, reason: "Series cancelled" },
+                          data: { seriesId: s.id, action: "cancel", cancelFutureSessions: true, reason: t("scheduling.series.cancelReason") },
                         })
                       }
                     >
                       <XCircle className="size-4" aria-hidden="true" />
-                      Cancel Future
+                      {t("scheduling.series.cancelFuture")}
                     </Button>
                   </PermissionGuard>
                 )}
@@ -123,74 +140,121 @@ function ManageSeriesPage() {
           <>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
               <Card>
-                <CardHeader><CardTitle className="text-xs text-muted-foreground">Status</CardTitle></CardHeader>
-                <CardContent><Badge className="capitalize">{s.status}</Badge></CardContent>
+                <CardHeader><CardTitle className="text-xs text-muted-foreground">{t("scheduling.series.card.status")}</CardTitle></CardHeader>
+                <CardContent>
+                  <Badge>{formatStatusLabel(s.status, locale, "scheduling.seriesStatus")}</Badge>
+                </CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-xs text-muted-foreground">Recurrence</CardTitle></CardHeader>
-                <CardContent className="text-sm font-medium capitalize">{s.recurrenceType} · every {s.recurrenceInterval}</CardContent>
+                <CardHeader><CardTitle className="text-xs text-muted-foreground">{t("scheduling.series.card.recurrence")}</CardTitle></CardHeader>
+                <CardContent className="text-sm font-medium">
+                  {t("scheduling.series.card.recurrenceValue", {
+                    type: formatStatusLabel(
+                      s.recurrenceType === "one_time" ? "one_time_short" : s.recurrenceType,
+                      locale,
+                      "scheduling.recurrenceType",
+                    ),
+                    interval: formatLocaleNumber(s.recurrenceInterval, locale),
+                  })}
+                </CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-xs text-muted-foreground">Local Time</CardTitle></CardHeader>
-                <CardContent className="text-sm font-medium">{s.localStartTime}–{s.localEndTime}</CardContent>
+                <CardHeader><CardTitle className="text-xs text-muted-foreground">{t("scheduling.series.card.localTime")}</CardTitle></CardHeader>
+                <CardContent className="text-sm font-medium" dir="ltr">{s.localStartTime}–{s.localEndTime}</CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle className="text-xs text-muted-foreground">Generated Until</CardTitle></CardHeader>
-                <CardContent className="text-sm font-medium">{s.lastGeneratedUntil ?? "Not generated"}</CardContent>
+                <CardHeader><CardTitle className="text-xs text-muted-foreground">{t("scheduling.series.card.generatedUntil")}</CardTitle></CardHeader>
+                <CardContent className="text-sm font-medium">
+                  {s.lastGeneratedUntil ? formatLocaleDate(s.lastGeneratedUntil, locale) : t("scheduling.series.notGenerated")}
+                </CardContent>
               </Card>
             </div>
 
             {s.rruleString && (
-              <div className="rounded-md border bg-muted/40 p-3 font-mono text-xs">{s.rruleString}</div>
+              <div className="rounded-md border bg-muted/40 p-3 font-mono text-xs" dir="ltr">{s.rruleString}</div>
             )}
 
             <Card>
-              <CardHeader><CardTitle className="text-base">Generated Sessions ({s.sessions.length})</CardTitle></CardHeader>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  {t("scheduling.series.sessionsTitle", {
+                    count: formatLocaleNumber(s.sessions.length, locale),
+                  })}
+                </CardTitle>
+              </CardHeader>
               <CardContent>
                 <DataTable
                   data={s.sessions}
                   isLoading={q.isPending}
-                  emptyMessage="No sessions generated yet."
+                  emptyMessage={t("scheduling.series.sessionsEmpty")}
                   columns={[
                     {
                       accessorKey: "occurrenceDate",
-                      header: "Date",
+                      header: t("scheduling.col.date"),
                       cell: ({ row }) => (
                         <Link to="/scheduling/$sessionId" params={{ sessionId: row.original.id }} className="font-medium hover:underline">
-                          {row.original.occurrenceDate}
+                          {formatLocaleDate(row.original.occurrenceDate, locale)}
                         </Link>
                       ),
                     },
-                    { id: "cap", header: "Booked / Cap", cell: ({ row }) => `${row.original.bookedCount} / ${row.original.capacity}` },
-                    { accessorKey: "status", header: "Status", cell: ({ row }) => <SessionStatusBadge status={row.original.status} /> },
-                    { accessorKey: "isException", header: "Override", cell: ({ row }) => (row.original.isException ? "Yes" : "—") },
+                    {
+                      id: "cap",
+                      header: t("scheduling.col.bookedCap"),
+                      cell: ({ row }) => (
+                        <span dir="ltr">
+                          {formatLocaleNumber(row.original.bookedCount, locale)} / {formatLocaleNumber(row.original.capacity, locale)}
+                        </span>
+                      ),
+                    },
+                    { accessorKey: "status", header: t("scheduling.col.status"), cell: ({ row }) => <SessionStatusBadge status={row.original.status} /> },
+                    { accessorKey: "isException", header: t("scheduling.series.col.override"), cell: ({ row }) => (row.original.isException ? t("common.yes") : "—") },
                   ]}
                 />
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader><CardTitle className="text-base">Generation Logs</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-base">{t("scheduling.series.logsTitle")}</CardTitle></CardHeader>
               <CardContent>
                 <DataTable
                   data={s.generationLogs}
                   isLoading={q.isPending}
-                  emptyMessage="No generation runs yet."
+                  emptyMessage={t("scheduling.series.logsEmpty")}
                   columns={[
-                    { accessorKey: "triggerSource", header: "Trigger", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.triggerSource}</Badge> },
-                    { id: "win", header: "Window", cell: ({ row }) => `${row.original.windowStart} → ${row.original.windowEnd}` },
-                    { accessorKey: "generatedCount", header: "Gen" },
-                    { accessorKey: "skippedCount", header: "Skip" },
-                    { accessorKey: "conflictCount", header: "Conf" },
-                    { accessorKey: "failedCount", header: "Fail" },
-                    { accessorKey: "status", header: "Status", cell: ({ row }) => <Badge variant={row.original.status === "completed" ? "default" : "destructive"} className="capitalize">{row.original.status.replace("_", " ")}</Badge> },
+                    {
+                      accessorKey: "triggerSource",
+                      header: t("scheduling.series.col.trigger"),
+                      cell: ({ row }) => (
+                        <Badge variant="outline">
+                          {formatStatusLabel(row.original.triggerSource, locale, "scheduling.triggerSource")}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      id: "win",
+                      header: t("scheduling.series.col.window"),
+                      cell: ({ row }) => <span dir="ltr">{row.original.windowStart} → {row.original.windowEnd}</span>,
+                    },
+                    { accessorKey: "generatedCount", header: t("scheduling.series.col.gen"), cell: ({ row }) => formatLocaleNumber(row.original.generatedCount, locale) },
+                    { accessorKey: "skippedCount", header: t("scheduling.series.col.skip"), cell: ({ row }) => formatLocaleNumber(row.original.skippedCount, locale) },
+                    { accessorKey: "conflictCount", header: t("scheduling.series.col.conf"), cell: ({ row }) => formatLocaleNumber(row.original.conflictCount, locale) },
+                    { accessorKey: "failedCount", header: t("scheduling.series.col.fail"), cell: ({ row }) => formatLocaleNumber(row.original.failedCount, locale) },
+                    {
+                      accessorKey: "status",
+                      header: t("scheduling.col.status"),
+                      cell: ({ row }) => (
+                        <Badge variant={row.original.status === "completed" ? "default" : "destructive"}>
+                          {formatStatusLabel(row.original.status, locale, "scheduling.generationStatus")}
+                        </Badge>
+                      ),
+                    },
                     {
                       id: "retry",
                       header: "",
                       cell: ({ row }) =>
                         row.original.status !== "completed" ? (
                           <Button size="sm" variant="outline" onClick={() => genM.mutate(row.original.id)}>
-                            Retry
+                            {t("scheduling.action.retry")}
                           </Button>
                         ) : null,
                     },

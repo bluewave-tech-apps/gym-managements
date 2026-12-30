@@ -19,8 +19,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { exportMembersFn } from "@/server/functions/member-admin";
+
+const CSV_HEADER_KEY_MAP: Record<string, string> = {
+  "Member Code": "members.col.code",
+  "Full Name": "members.col.name",
+  Status: "members.col.status",
+  "Primary Phone": "members.col.phone",
+  Email: "members.col.email",
+  "National ID": "members.col.nationalId",
+  "Registration Branch": "members.col.branch",
+  "Registration Date": "members.col.registrationDate",
+};
+
+function localizeCsvHeaderRow(content: string, translateFn: (key: string, fb?: string) => string): string {
+  const eolIdx = content.search(/\r?\n/);
+  const headerLine = eolIdx === -1 ? content : content.slice(0, eolIdx);
+  const rest = eolIdx === -1 ? "" : content.slice(eolIdx);
+  const localizedHeader = headerLine
+    .split(",")
+    .map((cell) => {
+      const cleaned = cell.trim().replace(/^"|"$/g, "");
+      const key = CSV_HEADER_KEY_MAP[cleaned];
+      if (!key) return cell;
+      const label = translateFn(key, cleaned);
+      return label.includes(",") || label.includes('"')
+        ? `"${label.replace(/"/g, '""')}"`
+        : label;
+    })
+    .join(",");
+  return `${localizedHeader}${rest}`;
+}
 
 export function MemberExportDialog({
   open,
@@ -35,6 +66,7 @@ export function MemberExportDialog({
   status?: "pending" | "active" | "inactive" | "blocked" | "suspended" | "archived";
   canViewSensitive: boolean;
 }) {
+  const { t, locale } = useI18n();
   const [format, setFormat] = React.useState<"csv" | "xlsx">("csv");
   const [includeSensitive, setIncludeSensitive] = React.useState(false);
   const [pending, setPending] = React.useState(false);
@@ -51,7 +83,9 @@ export function MemberExportDialog({
         },
       });
       if (res.format === "csv") {
-        const blob = new Blob(["\uFEFF", res.content], { type: "text/csv;charset=utf-8;" });
+        const csvContent =
+          locale === "ar" ? localizeCsvHeaderRow(res.content, t) : res.content;
+        const blob = new Blob(["\uFEFF", csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -71,10 +105,10 @@ export function MemberExportDialog({
         a.click();
         URL.revokeObjectURL(url);
       }
-      toast.success(`Exported ${res.fileName}`);
+      toast.success(t("members.export.success", { fileName: res.fileName }));
       onOpenChange(false);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      toast.error(getLocalizedErrorMessage(err, locale));
     } finally {
       setPending(false);
     }
@@ -84,22 +118,20 @@ export function MemberExportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Export Members</DialogTitle>
-          <DialogDescription>
-            Exports obey your current organization and branch scope. Every export is recorded in the security log.
-          </DialogDescription>
+          <DialogTitle>{t("members.export.title")}</DialogTitle>
+          <DialogDescription>{t("members.export.description")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="export-format">File format</Label>
+            <Label htmlFor="export-format">{t("members.export.formatLabel")}</Label>
             <Select value={format} onValueChange={(v) => setFormat(v as "csv" | "xlsx")}>
               <SelectTrigger id="export-format">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="csv">CSV (.csv)</SelectItem>
-                <SelectItem value="xlsx">Excel Workbook (.xlsx)</SelectItem>
+                <SelectItem value="csv">{t("members.export.formatCsv")}</SelectItem>
+                <SelectItem value="xlsx">{t("members.export.formatXlsx")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -112,9 +144,9 @@ export function MemberExportDialog({
                 onCheckedChange={(v) => setIncludeSensitive(v === true)}
               />
               <div className="space-y-0.5">
-                <Label htmlFor="export-sensitive">Include unmasked sensitive fields</Label>
+                <Label htmlFor="export-sensitive">{t("members.export.includeSensitive")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  Unmasked phone, email, and national ID (requires members.view_sensitive).
+                  {t("members.export.includeSensitiveHint")}
                 </p>
               </div>
             </div>
@@ -123,11 +155,11 @@ export function MemberExportDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleExport} disabled={pending}>
             <Download className="size-4" aria-hidden="true" />
-            {pending ? "Preparing…" : "Download"}
+            {pending ? t("members.export.preparing") : t("members.export.download")}
           </Button>
         </DialogFooter>
       </DialogContent>

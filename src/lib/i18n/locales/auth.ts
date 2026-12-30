@@ -76,15 +76,33 @@ const en = {
   "auth.invite.submit": "Accept invitation",
   "auth.invite.submitting": "Accepting…",
   "auth.invite.invalid": "This invitation link is invalid or expired.",
+  "auth.invite.signedInConfirm":
+    "You are signed in. Confirm below to link this invitation to your account.",
+  "auth.invite.completeFields": "Please complete all required fields.",
 
   "auth.registerReq.pageTitle": "Request staff access",
   "auth.registerReq.title": "Request to join",
   "auth.registerReq.description": "Submit your details for administrator review.",
+  "auth.registerReq.infoNotice":
+    "Submitting a request does not grant access or roles until an authorized manager reviews and approves it.",
+  "auth.registerReq.orgSlug": "Organization slug",
+  "auth.registerReq.jobTitle": "Job title",
+  "auth.registerReq.jobTitlePlaceholder": "Front Desk Receptionist",
+  "auth.registerReq.branchCode": "Branch code (optional)",
+  "auth.registerReq.branchCodePlaceholder": "MAIN",
+  "auth.registerReq.notes": "Notes (optional)",
+  "auth.registerReq.notesPlaceholder": "Brief note for the hiring manager",
+  "auth.registerReq.reviewFields": "Please review your request fields.",
   "auth.registerReq.submit": "Submit request",
   "auth.registerReq.submitting": "Submitting…",
   "auth.registerReq.checkStatus": "Check existing request status",
   "auth.registerReq.statusTitle": "Registration request status",
   "auth.registerReq.statusDescription": "Review the status of your staff access request.",
+
+  "auth.callback.title": "Completing sign in",
+  "auth.callback.description": "Verifying your authentication link…",
+  "auth.callback.missingToken": "No authentication token was found in this callback link.",
+  "auth.callback.goToLogin": "Go to sign in",
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -163,15 +181,33 @@ const ar: Record<keyof typeof en, string> = {
   "auth.invite.submit": "قبول الدعوة",
   "auth.invite.submitting": "جارٍ القبول…",
   "auth.invite.invalid": "رابط الدعوة غير صالح أو منتهي الصلاحية.",
+  "auth.invite.signedInConfirm":
+    "أنت مسجّل الدخول حاليًا. أكّد أدناه لربط هذه الدعوة بحسابك.",
+  "auth.invite.completeFields": "يرجى استكمال جميع الحقول المطلوبة.",
 
   "auth.registerReq.pageTitle": "طلب صلاحية موظف",
   "auth.registerReq.title": "طلب الانضمام",
   "auth.registerReq.description": "أرسل بياناتك لمراجعة مسؤول النظام.",
+  "auth.registerReq.infoNotice":
+    "إرسال الطلب لا يمنحك صلاحيات أو أدوارًا حتى يقوم مدير مخوّل بمراجعته والموافقة عليه.",
+  "auth.registerReq.orgSlug": "معرّف المؤسسة",
+  "auth.registerReq.jobTitle": "المسمى الوظيفي",
+  "auth.registerReq.jobTitlePlaceholder": "موظف استقبال",
+  "auth.registerReq.branchCode": "رمز الفرع (اختياري)",
+  "auth.registerReq.branchCodePlaceholder": "MAIN",
+  "auth.registerReq.notes": "ملاحظات (اختياري)",
+  "auth.registerReq.notesPlaceholder": "ملاحظة مختصرة لمدير التوظيف",
+  "auth.registerReq.reviewFields": "يرجى مراجعة حقول الطلب.",
   "auth.registerReq.submit": "إرسال الطلب",
   "auth.registerReq.submitting": "جارٍ الإرسال…",
   "auth.registerReq.checkStatus": "التحقق من حالة طلب حالي",
   "auth.registerReq.statusTitle": "حالة طلب التسجيل",
   "auth.registerReq.statusDescription": "راجع حالة طلب الانضمام الخاص بك.",
+
+  "auth.callback.title": "إتمام تسجيل الدخول",
+  "auth.callback.description": "جارٍ التحقق من رابط المصادقة…",
+  "auth.callback.missingToken": "لم يتم العثور على رمز مصادقة في رابط الاستدعاء هذا.",
+  "auth.callback.goToLogin": "الانتقال لتسجيل الدخول",
 };
 
 export const authMessages: BilingualNamespace<typeof en> = { en, ar };

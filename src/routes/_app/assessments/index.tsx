@@ -16,6 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDate, formatStatusLabel } from "@/lib/i18n-utils";
 import { assessmentKeys } from "@/lib/query-keys";
 import { listAssessmentsFn } from "@/server/functions/training-assessments";
 
@@ -25,6 +28,9 @@ export const Route = createFileRoute("/_app/assessments/")({
 });
 
 function AssessmentsListPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("assessments.pageTitle");
+
   const [status, setStatus] = useState<"all" | "draft" | "submitted" | "approved" | "rejected">(
     "all",
   );
@@ -39,13 +45,13 @@ function AssessmentsListPage() {
     <ProtectedRoute permission="training_programs.assessments.view" screenCode="SCR-ASM-01">
       <div className="space-y-6">
         <PageHeader
-          title="Member Assessments"
-          description="Mandatory pre-assignment fitness assessments and approval workflow."
+          title={t("assessments.title")}
+          description={t("assessments.subtitle")}
           actions={
             <PermissionGuard permission="training_programs.assessments.create">
               <Button asChild size="sm">
                 <Link to="/assessments/new">
-                  <Plus className="size-4" /> New Assessment
+                  <Plus className="size-4" /> {t("assessments.action.new")}
                 </Link>
               </Button>
             </PermissionGuard>
@@ -58,11 +64,11 @@ function AssessmentsListPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="submitted">Submitted</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
+              <SelectItem value="all">{t("assessments.status.all")}</SelectItem>
+              <SelectItem value="draft">{t("assessments.status.draft")}</SelectItem>
+              <SelectItem value="submitted">{t("assessments.status.submitted")}</SelectItem>
+              <SelectItem value="approved">{t("assessments.status.approved")}</SelectItem>
+              <SelectItem value="rejected">{t("assessments.status.rejected")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -70,48 +76,56 @@ function AssessmentsListPage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No member assessments recorded yet."
+          emptyMessage={t("assessments.empty")}
           columns={[
             {
               accessorKey: "assessmentNumber",
-              header: "Assessment #",
+              header: t("assessments.table.number"),
               cell: ({ row }) => (
                 <Link
                   to="/assessments/$assessmentId"
                   params={{ assessmentId: row.original.id }}
+                  dir="ltr"
                   className="font-medium hover:underline"
                 >
                   {row.original.assessmentNumber}
                 </Link>
               ),
             },
-            { accessorKey: "memberName", header: "Member" },
-            { accessorKey: "branchName", header: "Branch" },
+            { accessorKey: "memberName", header: t("assessments.table.member") },
+            { accessorKey: "branchName", header: t("assessments.table.branch") },
             {
               accessorKey: "fitnessLevel",
-              header: "Level",
-              cell: ({ row }) => <span className="capitalize">{row.original.fitnessLevel.replace("_", " ")}</span>,
+              header: t("assessments.table.level"),
+              cell: ({ row }) => (
+                <span>
+                  {formatStatusLabel(row.original.fitnessLevel, locale, "assessments.level")}
+                </span>
+              ),
             },
             {
               accessorKey: "primaryGoal",
-              header: "Primary Goal",
+              header: t("assessments.table.primaryGoal"),
               cell: ({ row }) => row.original.primaryGoal ?? "—",
             },
-            { accessorKey: "assessmentDate", header: "Date" },
+            {
+              accessorKey: "assessmentDate",
+              header: t("assessments.table.date"),
+              cell: ({ row }) => (
+                <span dir="ltr">{formatLocaleDate(row.original.assessmentDate, locale)}</span>
+              ),
+            },
             {
               accessorKey: "status",
-              header: "Status",
+              header: t("assessments.table.status"),
               cell: ({ row }) => (
                 <div className="flex items-center gap-1.5">
-                  <Badge
-                    variant={row.original.status === "approved" ? "default" : "outline"}
-                    className="capitalize"
-                  >
-                    {row.original.status}
+                  <Badge variant={row.original.status === "approved" ? "default" : "outline"}>
+                    {formatStatusLabel(row.original.status, locale, "assessments.status")}
                   </Badge>
                   {row.original.isExpired ? (
                     <Badge variant="destructive" className="text-[10px]">
-                      Expired
+                      {t("assessments.badge.expired")}
                     </Badge>
                   ) : null}
                 </div>

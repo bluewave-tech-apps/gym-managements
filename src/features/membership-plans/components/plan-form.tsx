@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useI18n } from "@/lib/i18n";
 import type { AuthorizationBranch } from "@/server/functions/rbac";
 
 export interface BenefitTypeItem {
@@ -74,6 +75,7 @@ export function PlanForm({
   onSubmit,
   onCancel,
 }: PlanFormProps) {
+  const { t } = useI18n();
   const [planCode, setPlanCode] = React.useState(initialValues?.planCode ?? "");
   const [name, setName] = React.useState(initialValues?.name ?? "");
   const [description, setDescription] = React.useState(initialValues?.description ?? "");
@@ -133,7 +135,7 @@ export function PlanForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (minAllowedPrice > basePrice) {
-      toast.error("Minimum allowed price cannot exceed base price.");
+      toast.error(t("plans.form.errMinExceedsBase"));
       return;
     }
     const chosenBranches = Object.entries(selectedBranches)
@@ -141,7 +143,7 @@ export function PlanForm({
       .map(([branchId]) => ({ branchId, canSell: true, canAccess: true }));
 
     if (branchMode === "selected_branches" && chosenBranches.length === 0) {
-      toast.error("Select at least one branch.");
+      toast.error(t("plans.form.errSelectBranch"));
       return;
     }
 
@@ -172,34 +174,33 @@ export function PlanForm({
     <form onSubmit={handleSubmit} className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Plan Identity & Pricing</CardTitle>
-          <CardDescription>
-            Changes to a plan never retroactively modify existing subscriptions or benefit snapshots.
-          </CardDescription>
+          <CardTitle>{t("plans.form.identityTitle")}</CardTitle>
+          <CardDescription>{t("plans.form.identityDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="p-code">Plan Code *</Label>
+            <Label htmlFor="p-code">{t("plans.form.planCodeRequired")}</Label>
             <Input
               id="p-code"
-              placeholder="GOLD-1M"
+              dir="ltr"
+              placeholder={t("plans.builder.basics.planCodePlaceholder")}
               value={planCode}
               onChange={(e) => setPlanCode(e.target.value.toUpperCase())}
               required
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="p-name">Plan Name *</Label>
+            <Label htmlFor="p-name">{t("plans.form.planNameRequired")}</Label>
             <Input
               id="p-name"
-              placeholder="Gold Monthly"
+              placeholder={t("plans.form.planNamePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="p-desc">Description</Label>
+            <Label htmlFor="p-desc">{t("plans.form.description")}</Label>
             <Textarea
               id="p-desc"
               rows={2}
@@ -208,9 +209,10 @@ export function PlanForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="p-price">Base Price *</Label>
+            <Label htmlFor="p-price">{t("plans.form.basePriceRequired")}</Label>
             <Input
               id="p-price"
+              dir="ltr"
               type="number"
               min={0}
               step="0.01"
@@ -220,9 +222,10 @@ export function PlanForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="p-min">Minimum Allowed Price *</Label>
+            <Label htmlFor="p-min">{t("plans.form.minAllowedPriceRequired")}</Label>
             <Input
               id="p-min"
+              dir="ltr"
               type="number"
               min={0}
               step="0.01"
@@ -232,9 +235,10 @@ export function PlanForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="p-disc">Default Discount</Label>
+            <Label htmlFor="p-disc">{t("plans.form.defaultDiscount")}</Label>
             <Input
               id="p-disc"
+              dir="ltr"
               type="number"
               min={0}
               step="0.01"
@@ -244,18 +248,20 @@ export function PlanForm({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
-              <Label htmlFor="p-curr">Currency</Label>
+              <Label htmlFor="p-curr">{t("plans.form.currency")}</Label>
               <Input
                 id="p-curr"
+                dir="ltr"
                 maxLength={3}
                 value={currencyCode}
                 onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="p-tax">Tax (%)</Label>
+              <Label htmlFor="p-tax">{t("plans.form.taxPercent")}</Label>
               <Input
                 id="p-tax"
+                dir="ltr"
                 type="number"
                 min={0}
                 max={100}
@@ -270,13 +276,14 @@ export function PlanForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Duration & Branch Availability</CardTitle>
+          <CardTitle>{t("plans.form.durationTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="p-dur-val">Duration Value *</Label>
+            <Label htmlFor="p-dur-val">{t("plans.form.durationValueRequired")}</Label>
             <Input
               id="p-dur-val"
+              dir="ltr"
               type="number"
               min={1}
               value={durationValue}
@@ -285,51 +292,71 @@ export function PlanForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Duration Unit</Label>
+            <Label>{t("plans.form.durationUnit")}</Label>
             <Select
               value={durationUnit}
               onValueChange={(v) => setDurationUnit(v as PlanFormValues["durationUnit"])}
             >
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="days">Days</SelectItem>
-                <SelectItem value="weeks">Weeks</SelectItem>
-                <SelectItem value="months">Months</SelectItem>
-                <SelectItem value="years">Years</SelectItem>
+                <SelectItem value="days">{t("plans.durationUnit.days")}</SelectItem>
+                <SelectItem value="weeks">{t("plans.durationUnit.weeks")}</SelectItem>
+                <SelectItem value="months">{t("plans.durationUnit.months")}</SelectItem>
+                <SelectItem value="years">{t("plans.durationUnit.years")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Start Date Policy</Label>
+            <Label>{t("plans.form.startDatePolicy")}</Label>
             <Select
               value={startDatePolicy}
               onValueChange={(v) => setStartDatePolicy(v as PlanFormValues["startDatePolicy"])}
             >
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="selected_date">Selected Date</SelectItem>
-                <SelectItem value="purchase_date">Purchase Date</SelectItem>
-                <SelectItem value="after_previous">After Previous Subscription</SelectItem>
-                <SelectItem value="next_billing_cycle">Next Billing Cycle</SelectItem>
+                <SelectItem value="selected_date">
+                  {t("plans.startDatePolicy.selected_date")}
+                </SelectItem>
+                <SelectItem value="purchase_date">
+                  {t("plans.startDatePolicy.purchase_date")}
+                </SelectItem>
+                <SelectItem value="after_previous">
+                  {t("plans.startDatePolicy.after_previous")}
+                </SelectItem>
+                <SelectItem value="next_billing_cycle">
+                  {t("plans.startDatePolicy.next_billing_cycle")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Branch Availability</Label>
+            <Label>{t("plans.form.branchAvailability")}</Label>
             <Select
               value={branchMode}
               onValueChange={(v) => setBranchMode(v as PlanFormValues["branchAvailabilityMode"])}
             >
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all_branches">All Branches</SelectItem>
-                <SelectItem value="selected_branches">Selected Branches</SelectItem>
-                <SelectItem value="home_branch_only">Home Branch Only</SelectItem>
+                <SelectItem value="all_branches">
+                  {t("plans.branchMode.all_branches")}
+                </SelectItem>
+                <SelectItem value="selected_branches">
+                  {t("plans.branchMode.selected_branches")}
+                </SelectItem>
+                <SelectItem value="home_branch_only">
+                  {t("plans.branchMode.home_branch_only")}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="flex items-center justify-between gap-4 sm:col-span-2">
-            <Label htmlFor="p-custom-dur">Allow custom duration during subscription creation</Label>
+            <Label htmlFor="p-custom-dur">{t("plans.form.allowCustomDuration")}</Label>
             <Switch
               id="p-custom-dur"
               checked={allowCustomDuration}
@@ -339,7 +366,7 @@ export function PlanForm({
 
           {branchMode === "selected_branches" ? (
             <div className="space-y-2 sm:col-span-2">
-              <Label>Allowed Branches</Label>
+              <Label>{t("plans.form.allowedBranches")}</Label>
               <div className="grid gap-2 sm:grid-cols-2">
                 {branches.map((b) => (
                   <label
@@ -347,7 +374,10 @@ export function PlanForm({
                     className="flex items-center justify-between rounded-md border p-2.5 text-sm cursor-pointer"
                   >
                     <span>
-                      {b.name} <span className="text-xs text-muted-foreground">({b.branchCode})</span>
+                      {b.name}{" "}
+                      <span dir="ltr" className="inline-block text-xs text-muted-foreground">
+                        ({b.branchCode})
+                      </span>
                     </span>
                     <Switch
                       checked={Boolean(selectedBranches[b.id])}
@@ -365,10 +395,8 @@ export function PlanForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Dynamic Benefits & Entitlements</CardTitle>
-          <CardDescription>
-            Driven dynamically by the extensible benefit types catalog. Add custom benefit types without code changes.
-          </CardDescription>
+          <CardTitle>{t("plans.form.benefitsTitle")}</CardTitle>
+          <CardDescription>{t("plans.form.benefitsDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {benefitTypes.map((bt) => {
@@ -395,6 +423,7 @@ export function PlanForm({
                 {entry.isEnabled && (bt.valueType === "integer" || bt.valueType === "decimal") ? (
                   <div className="flex items-center gap-2">
                     <Input
+                      dir="ltr"
                       type="number"
                       className="w-28"
                       min={0}
@@ -402,7 +431,10 @@ export function PlanForm({
                       value={typeof currentVal === "number" ? currentVal : 0}
                       onChange={(e) =>
                         setBenefitConfig(bt.id, {
-                          value: bt.valueType === "integer" ? parseInt(e.target.value || "0", 10) : Number(e.target.value || 0),
+                          value:
+                            bt.valueType === "integer"
+                              ? parseInt(e.target.value || "0", 10)
+                              : Number(e.target.value || 0),
                         })
                       }
                     />
@@ -428,11 +460,15 @@ export function PlanForm({
       <div className="flex items-center justify-end gap-2">
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         ) : null}
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Saving…" : mode === "create" ? "Create Plan" : "Save Plan"}
+          {isPending
+            ? t("plans.builder.saving")
+            : mode === "create"
+              ? t("plans.form.submitCreate")
+              : t("plans.form.submitEdit")}
         </Button>
       </div>
     </form>

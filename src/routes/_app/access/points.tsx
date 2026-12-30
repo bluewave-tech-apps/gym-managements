@@ -26,9 +26,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
-import { getErrorMessage } from "@/lib/errors";
+import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   createAccessPointFn,
@@ -54,15 +55,20 @@ interface PointRow {
 }
 
 function AccessPointsPage() {
+  useDocumentTitle("access.points.title");
   const auth = useAuthorization();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [branchId, setBranchId] = React.useState(auth.accessibleBranches[0]?.id ?? "");
   const [code, setCode] = React.useState("");
   const [name, setName] = React.useState("");
-  const [pointType, setPointType] = React.useState<"main_gate" | "turnstile" | "studio_door" | "pool_gate" | "desk">("main_gate");
-  const [direction, setDirection] = React.useState<"entry" | "exit" | "bidirectional">("bidirectional");
+  const [pointType, setPointType] = React.useState<
+    "main_gate" | "turnstile" | "studio_door" | "pool_gate" | "desk"
+  >("main_gate");
+  const [direction, setDirection] = React.useState<"entry" | "exit" | "bidirectional">(
+    "bidirectional",
+  );
 
   const q = useQuery({
     queryKey: membershipKeys.access.points(),
@@ -72,37 +78,68 @@ function AccessPointsPage() {
   const createMutation = useMutation({
     mutationFn: createAccessPointFn,
     onSuccess: async () => {
-      toast.success("Access point registered");
+      toast.success(t("access.points.created"));
       setOpen(false);
       setCode("");
       setName("");
       await qc.invalidateQueries({ queryKey: membershipKeys.access.points() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const statusMutation = useMutation({
     mutationFn: updateAccessPointFn,
     onSuccess: async () => {
-      toast.success("Access point status updated");
+      toast.success(t("access.points.statusUpdated"));
       await qc.invalidateQueries({ queryKey: membershipKeys.access.points() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const columns: ColumnDef<PointRow>[] = [
     { accessorKey: "name", header: t("access.points.name") },
-    { accessorKey: "code", header: t("access.points.code"), cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span> },
+    {
+      accessorKey: "code",
+      header: t("access.points.code"),
+      cell: ({ row }) => (
+        <span dir="ltr" className="inline-block font-mono text-xs">
+          {row.original.code}
+        </span>
+      ),
+    },
     { accessorKey: "branchName", header: t("common.branch") },
-    { accessorKey: "pointType", header: t("access.points.type"), cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.pointType.replace("_", " ")}</Badge> },
-    { accessorKey: "direction", header: t("access.points.direction"), cell: ({ row }) => <Badge variant="secondary" className="capitalize">{row.original.direction}</Badge> },
-    { accessorKey: "deviceCount", header: t("access.devices.title") },
+    {
+      accessorKey: "pointType",
+      header: t("access.points.type"),
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {t(
+            `access.enum.pointType.${row.original.pointType}`,
+            row.original.pointType.replace(/_/g, " "),
+          )}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "direction",
+      header: t("access.points.direction"),
+      cell: ({ row }) => (
+        <Badge variant="secondary">
+          {t(`access.enum.directionShort.${row.original.direction}`, row.original.direction)}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "deviceCount",
+      header: t("access.devices.title"),
+      cell: ({ row }) => formatLocaleNumber(row.original.deviceCount, locale),
+    },
     {
       accessorKey: "status",
       header: t("common.status"),
       cell: ({ row }) => (
-        <Badge variant={row.original.status === "active" ? "default" : "destructive"} className="capitalize">
-          {row.original.status}
+        <Badge variant={row.original.status === "active" ? "default" : "destructive"}>
+          {t(`access.enum.pointStatus.${row.original.status}`, row.original.status)}
         </Badge>
       ),
     },
@@ -123,7 +160,9 @@ function AccessPointsPage() {
             })
           }
         >
-          {row.original.status === "active" ? "Deactivate" : "Activate"}
+          {row.original.status === "active"
+            ? t("access.points.deactivate")
+            : t("access.points.activate")}
         </Button>
       ),
     },
@@ -138,11 +177,14 @@ function AccessPointsPage() {
           actions={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" asChild>
-                <Link to="/access/devices"><ArrowLeft className="size-4 rtl:rotate-180" />Devices</Link>
+                <Link to="/access/devices">
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                  {t("access.points.devicesLink")}
+                </Link>
               </Button>
               <Button size="sm" onClick={() => setOpen(true)}>
                 <Plus className="size-4" aria-hidden="true" />
-                Add Access Point
+                {t("access.points.add")}
               </Button>
             </div>
           }
@@ -152,70 +194,116 @@ function AccessPointsPage() {
           columns={columns}
           data={q.data ?? []}
           isLoading={q.isPending}
-          emptyMessage="No access points configured yet."
+          emptyMessage={t("access.points.empty")}
         />
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Register Access Point</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>{t("access.points.dialogTitle")}</DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label>Branch</Label>
+                <Label>{t("common.branch")}</Label>
                 <Select value={branchId} onValueChange={setBranchId}>
-                  <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("access.devices.selectBranch")} />
+                  </SelectTrigger>
                   <SelectContent>
-                    {auth.accessibleBranches.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                    {auth.accessibleBranches.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label>Code</Label>
-                  <Input placeholder="MAIN_GATE_1" value={code} onChange={(e) => setCode(e.target.value)} />
+                  <Label>{t("access.points.code")}</Label>
+                  <Input
+                    dir="ltr"
+                    placeholder={t("access.points.codePlaceholder")}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
                 </div>
                 <div className="space-y-1">
-                  <Label>Name</Label>
-                  <Input placeholder="Main Reception Gate" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Label>{t("access.points.nameLabel")}</Label>
+                  <Input
+                    placeholder={t("access.points.namePlaceholder")}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label>Type</Label>
-                  <Select value={pointType} onValueChange={(v) => setPointType(v as typeof pointType)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Label>{t("access.points.type")}</Label>
+                  <Select
+                    value={pointType}
+                    onValueChange={(v) => setPointType(v as typeof pointType)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="main_gate">Main Gate</SelectItem>
-                      <SelectItem value="turnstile">Turnstile</SelectItem>
-                      <SelectItem value="desk">Front Desk</SelectItem>
-                      <SelectItem value="studio_door">Studio Door</SelectItem>
-                      <SelectItem value="pool_gate">Pool Gate</SelectItem>
+                      <SelectItem value="main_gate">
+                        {t("access.enum.pointType.main_gate")}
+                      </SelectItem>
+                      <SelectItem value="turnstile">
+                        {t("access.enum.pointType.turnstile")}
+                      </SelectItem>
+                      <SelectItem value="desk">{t("access.enum.pointType.desk")}</SelectItem>
+                      <SelectItem value="studio_door">
+                        {t("access.enum.pointType.studio_door")}
+                      </SelectItem>
+                      <SelectItem value="pool_gate">
+                        {t("access.enum.pointType.pool_gate")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Direction</Label>
-                  <Select value={direction} onValueChange={(v) => setDirection(v as typeof direction)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Label>{t("access.points.direction")}</Label>
+                  <Select
+                    value={direction}
+                    onValueChange={(v) => setDirection(v as typeof direction)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="bidirectional">Bidirectional (In/Out)</SelectItem>
-                      <SelectItem value="entry">Entry Only</SelectItem>
-                      <SelectItem value="exit">Exit Only</SelectItem>
+                      <SelectItem value="bidirectional">
+                        {t("access.enum.direction.bidirectional")}
+                      </SelectItem>
+                      <SelectItem value="entry">{t("access.enum.direction.entry")}</SelectItem>
+                      <SelectItem value="exit">{t("access.enum.direction.exit")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                {t("common.cancel")}
+              </Button>
               <Button
                 disabled={createMutation.isPending || !branchId || !code.trim() || !name.trim()}
                 onClick={() =>
                   createMutation.mutate({
-                    data: { branchId, code: code.trim(), name: name.trim(), pointType, direction, status: "active" },
+                    data: {
+                      branchId,
+                      code: code.trim(),
+                      name: name.trim(),
+                      pointType,
+                      direction,
+                      status: "active",
+                    },
                   })
                 }
               >
-                Create
+                {t("common.create")}
               </Button>
             </DialogFooter>
           </DialogContent>

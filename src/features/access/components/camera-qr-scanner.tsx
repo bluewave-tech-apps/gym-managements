@@ -2,6 +2,7 @@ import * as React from "react";
 import { Camera, CameraOff, Loader2, WifiOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 import { useSyncState } from "@/stores/sync-store";
 
 interface CameraQrScannerProps {
@@ -10,6 +11,12 @@ interface CameraQrScannerProps {
   /** Cooldown in milliseconds before the same QR value can fire again. */
   cooldownMs?: number;
 }
+
+type CameraErrorState =
+  | { kind: "unsupported" }
+  | { kind: "permission_denied" }
+  | { kind: "access_failed" }
+  | { kind: "custom"; message: string };
 
 /**
  * Cross-browser camera QR scanner built on `html5-qrcode`.
@@ -21,10 +28,11 @@ export function CameraQrScanner({
   disabled = false,
   cooldownMs = 3500,
 }: CameraQrScannerProps) {
+  const { t } = useI18n();
   const containerId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [active, setActive] = React.useState(false);
   const [starting, setStarting] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [errorState, setErrorState] = React.useState<CameraErrorState | null>(null);
   const connectivity = useSyncState((s) => s.connectivity);
   const scannerRef = React.useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const lastScanRef = React.useRef<{ value: string; at: number }>({ value: "", at: 0 });
@@ -54,12 +62,14 @@ export function CameraQrScanner({
 
   const startCamera = React.useCallback(async () => {
     if (active || starting || disabled) return;
-    setError(null);
+    setErrorState(null);
     setStarting(true);
 
     try {
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Camera access is not supported in this browser or requires HTTPS/localhost.");
+        setErrorState({ kind: "unsupported" });
+        await stopCamera();
+        return;
       }
 
       const mod = await import("html5-qrcode");
@@ -90,15 +100,15 @@ export function CameraQrScanner({
 
       setActive(true);
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Unable to access camera. Check browser permissions.";
-      setError(
-        /permission|denied|notallowed/i.test(msg)
-          ? "Camera permission was denied. Allow camera access in browser settings or use a USB scanner."
-          : msg,
-      );
+      if (err instanceof Error && err.message.trim()) {
+        setErrorState(
+          /permission|denied|notallowed/i.test(err.message)
+            ? { kind: "permission_denied" }
+            : { kind: "custom", message: err.message },
+        );
+      } else {
+        setErrorState({ kind: "access_failed" });
+      }
       await stopCamera();
     } finally {
       setStarting(false);
@@ -111,14 +121,25 @@ export function CameraQrScanner({
     };
   }, [stopCamera]);
 
+  const errorMessage = errorState
+    ? errorState.kind === "unsupported"
+      ? t("access.camera.unsupported")
+      : errorState.kind === "permission_denied"
+        ? t("access.camera.permissionDenied")
+        : errorState.kind === "access_failed"
+          ? t("access.camera.accessFailed")
+          : errorState.message
+    : null;
+
   return (
     <div className="space-y-3">
       {connectivity !== "online" ? (
         <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200">
           <WifiOff className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">
-            Offline mode: scans are saved locally as <strong>provisional</strong> and are NOT
-            guaranteed authorization for physical entry until verified by the server.
+            {t("access.camera.offlineWarningPrefix")}{" "}
+            <strong>{t("access.camera.offlineWarningStrong")}</strong>{" "}
+            {t("access.camera.offlineWarningSuffix")}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -137,7 +158,7 @@ export function CameraQrScanner({
             ) : (
               <Camera className="size-4" aria-hidden="true" />
             )}
-            {starting ? "Starting Camera…" : "Start Camera Scanner"}
+            {starting ? t("access.camera.starting") : t("access.camera.start")}
           </Button>
         ) : (
           <Button
@@ -147,24 +168,21 @@ export function CameraQrScanner({
             onClick={() => void stopCamera()}
           >
             <CameraOff className="size-4" aria-hidden="true" />
-            Stop Camera
+            {t("access.camera.stop")}
           </Button>
         )}
         {active ? (
           <span className="text-xs text-emerald-600 font-medium">
-            Camera active — hold QR steady inside the frame
+            {t("access.camera.activeHint")}
           </span>
         ) : null}
       </div>
 
-      {error ? (
+      {errorMessage ? (
         <Alert variant="destructive">
           <AlertDescription className="space-y-1 text-xs">
-            <p>{error}</p>
-            <p className="opacity-90">
-              Fallback: enter the member code or token manually below, or use a USB barcode/QR
-              scanner.
-            </p>
+            <p>{errorMessage}</p>
+            <p className="opacity-90">{t("access.camera.fallbackHint")}</p>
           </AlertDescription>
         </Alert>
       ) : null}

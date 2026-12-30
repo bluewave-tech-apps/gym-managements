@@ -14,7 +14,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleDateTime,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { facilityKeys } from "@/lib/query-keys";
 import {
   addFacilityAvailabilityFn,
@@ -29,6 +36,8 @@ export const Route = createFileRoute("/_app/facilities/$facilityId")({
 });
 
 function FacilityDetailPage() {
+  useDocumentTitle("facilities.detail.title");
+  const { locale, t } = useI18n();
   const { facilityId } = Route.useParams();
   const queryClient = useQueryClient();
   const [blockStart, setBlockStart] = React.useState("");
@@ -44,29 +53,29 @@ function FacilityDetailPage() {
   const statusM = useMutation({
     mutationFn: updateFacilityFn,
     onSuccess: async () => {
-      toast.success("Facility updated");
+      toast.success(t("facilities.toast.updated"));
       await queryClient.invalidateQueries({ queryKey: facilityKeys.detail(facilityId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const addBlockM = useMutation({
     mutationFn: addFacilityAvailabilityFn,
     onSuccess: async () => {
-      toast.success("Availability block added");
+      toast.success(t("facilities.toast.blockAdded"));
       setBlockReason("");
       await queryClient.invalidateQueries({ queryKey: facilityKeys.detail(facilityId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const delBlockM = useMutation({
     mutationFn: deleteFacilityAvailabilityFn,
     onSuccess: async () => {
-      toast.success("Block removed");
+      toast.success(t("facilities.toast.blockRemoved"));
       await queryClient.invalidateQueries({ queryKey: facilityKeys.detail(facilityId) });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -76,8 +85,16 @@ function FacilityDetailPage() {
     <ProtectedRoute permission="facilities.view" screenCode="SCR-FAC-03">
       <div className="space-y-6">
         <PageHeader
-          title={f ? f.name : "Facility"}
-          description={f ? `${f.branchName} · ${f.facilityTypeName} · Capacity ${f.capacity}` : ""}
+          title={f ? f.name : t("facilities.detail.fallbackTitle")}
+          description={
+            f
+              ? t("facilities.detail.description", {
+                  branch: f.branchName,
+                  type: f.facilityTypeName,
+                  capacity: formatLocaleNumber(f.capacity, locale),
+                })
+              : ""
+          }
           actions={
             f && (
               <PermissionGuard permission="facilities.update">
@@ -89,10 +106,10 @@ function FacilityDetailPage() {
                 >
                   <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="maintenance">Maintenance</SelectItem>
-                    <SelectItem value="unavailable">Unavailable</SelectItem>
-                    <SelectItem value="archived">Archived</SelectItem>
+                    <SelectItem value="active">{t("facilities.status.active")}</SelectItem>
+                    <SelectItem value="maintenance">{t("facilities.status.maintenance")}</SelectItem>
+                    <SelectItem value="unavailable">{t("facilities.status.unavailable")}</SelectItem>
+                    <SelectItem value="archived">{t("facilities.status.archived")}</SelectItem>
                   </SelectContent>
                 </Select>
               </PermissionGuard>
@@ -101,7 +118,7 @@ function FacilityDetailPage() {
         />
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Availability Blocks &amp; Maintenance Windows</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{t("facilities.availability.title")}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <PermissionGuard permission="facilities.manage_availability">
               <form
@@ -120,48 +137,77 @@ function FacilityDetailPage() {
                 }}
               >
                 <div className="space-y-1">
-                  <Label>Type</Label>
+                  <Label>{t("facilities.availability.type")}</Label>
                   <Select value={blockType} onValueChange={(v) => setBlockType(v as typeof blockType)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="blocked">Blocked</SelectItem>
-                      <SelectItem value="maintenance">Maintenance</SelectItem>
+                      <SelectItem value="blocked">{t("facilities.availabilityType.blocked")}</SelectItem>
+                      <SelectItem value="maintenance">{t("facilities.availabilityType.maintenance")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Starts at</Label>
-                  <Input type="datetime-local" value={blockStart} onChange={(e) => setBlockStart(e.target.value)} required />
+                  <Label>{t("facilities.availability.startsAt")}</Label>
+                  <Input dir="ltr" type="datetime-local" value={blockStart} onChange={(e) => setBlockStart(e.target.value)} required />
                 </div>
                 <div className="space-y-1">
-                  <Label>Ends at</Label>
-                  <Input type="datetime-local" value={blockEnd} onChange={(e) => setBlockEnd(e.target.value)} required />
+                  <Label>{t("facilities.availability.endsAt")}</Label>
+                  <Input dir="ltr" type="datetime-local" value={blockEnd} onChange={(e) => setBlockEnd(e.target.value)} required />
                 </div>
                 <div className="space-y-1">
-                  <Label>Reason</Label>
-                  <Input value={blockReason} onChange={(e) => setBlockReason(e.target.value)} placeholder="Deep cleaning" />
+                  <Label>{t("facilities.availability.reason")}</Label>
+                  <Input value={blockReason} onChange={(e) => setBlockReason(e.target.value)} placeholder={t("facilities.availability.reasonPlaceholder")} />
                 </div>
                 <Button type="submit" disabled={addBlockM.isPending}>
                   <Plus className="size-4" aria-hidden="true" />
-                  Block
+                  {t("facilities.availability.blockAction")}
                 </Button>
               </form>
             </PermissionGuard>
             <DataTable
               data={f?.availabilities ?? []}
               isLoading={q.isPending}
-              emptyMessage="No blocked windows."
+              emptyMessage={t("facilities.availability.empty")}
               columns={[
-                { accessorKey: "availabilityType", header: "Type", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.availabilityType}</Badge> },
-                { accessorKey: "startsAt", header: "Starts" },
-                { accessorKey: "endsAt", header: "Ends" },
-                { accessorKey: "reason", header: "Reason", cell: ({ row }) => row.original.reason ?? "—" },
+                {
+                  accessorKey: "availabilityType",
+                  header: t("facilities.availability.type"),
+                  cell: ({ row }) => (
+                    <Badge variant="outline">
+                      {formatStatusLabel(row.original.availabilityType, locale, "facilities.availabilityType")}
+                    </Badge>
+                  ),
+                },
+                {
+                  accessorKey: "startsAt",
+                  header: t("facilities.availability.starts"),
+                  cell: ({ row }) => (
+                    <span dir="ltr" className="inline-block tabular-nums">
+                      {formatLocaleDateTime(row.original.startsAt, locale)}
+                    </span>
+                  ),
+                },
+                {
+                  accessorKey: "endsAt",
+                  header: t("facilities.availability.ends"),
+                  cell: ({ row }) => (
+                    <span dir="ltr" className="inline-block tabular-nums">
+                      {formatLocaleDateTime(row.original.endsAt, locale)}
+                    </span>
+                  ),
+                },
+                { accessorKey: "reason", header: t("facilities.availability.reason"), cell: ({ row }) => row.original.reason ?? "—" },
                 {
                   id: "del",
                   header: "",
                   cell: ({ row }) => (
                     <PermissionGuard permission="facilities.manage_availability">
-                      <Button size="sm" variant="ghost" onClick={() => delBlockM.mutate({ data: { id: row.original.id } })}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t("facilities.availability.removeAria")}
+                        onClick={() => delBlockM.mutate({ data: { id: row.original.id } })}
+                      >
                         <Trash2 className="size-4 text-destructive" aria-hidden="true" />
                       </Button>
                     </PermissionGuard>

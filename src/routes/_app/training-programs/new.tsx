@@ -10,7 +10,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { programKeys } from "@/lib/query-keys";
 import {
   createTrainingProgramFn,
@@ -24,6 +27,9 @@ export const Route = createFileRoute("/_app/training-programs/new")({
 });
 
 function NewProgramPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.new.pageTitle");
+
   const navigate = useNavigate();
   const qc = useQueryClient();
   const catalogsQ = useQuery({ queryKey: programKeys.catalogs(), queryFn: () => listProgramCatalogsFn({ data: {} }) });
@@ -36,11 +42,11 @@ function NewProgramPage() {
   const createM = useMutation({
     mutationFn: createTrainingProgramFn,
     onSuccess: async (res) => {
-      toast.success("Training program created");
+      toast.success(t("training.new.createdToast"));
       await qc.invalidateQueries({ queryKey: programKeys.all() });
       await navigate({ to: "/training-programs/$programId", params: { programId: res.id } });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(translateValidationError(getLocalizedErrorMessage(e, locale), locale)),
   });
 
   const seedCatM = useMutation({
@@ -48,9 +54,9 @@ function NewProgramPage() {
     onSuccess: async (cat) => {
       await qc.invalidateQueries({ queryKey: programKeys.catalogs() });
       setCategoryId(cat.id);
-      toast.success("Default category added");
+      toast.success(t("training.new.defaultCategoryAdded"));
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(translateValidationError(getLocalizedErrorMessage(e, locale), locale)),
   });
 
   const cats = catalogsQ.data?.categories ?? [];
@@ -58,7 +64,7 @@ function NewProgramPage() {
   return (
     <ProtectedRoute permission="training_programs.create" screenCode="SCR-PRG-02">
       <div className="mx-auto max-w-2xl space-y-6">
-        <PageHeader title="New Training Program" description="Create a training program that groups classes." />
+        <PageHeader title={t("training.new.title")} description={t("training.new.description")} />
         <Card>
           <CardContent className="pt-6">
             <form
@@ -70,15 +76,15 @@ function NewProgramPage() {
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>Category</Label>
+                  <Label>{t("training.new.category")}</Label>
                   {cats.length === 0 && (
                     <Button type="button" size="sm" variant="outline" onClick={() => seedCatM.mutate()}>
-                      Create default category
+                      {t("training.new.createDefaultCategory")}
                     </Button>
                   )}
                 </div>
                 <Select value={categoryId} onValueChange={setCategoryId}>
-                  <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t("training.new.categoryPlaceholder")} /></SelectTrigger>
                   <SelectContent>
                     {cats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                   </SelectContent>
@@ -86,21 +92,31 @@ function NewProgramPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Code</Label>
-                  <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="YOGA-PRG" required />
+                  <Label>{t("training.new.code")}</Label>
+                  <Input
+                    dir="ltr"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    placeholder={t("training.new.codePlaceholder")}
+                    required
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Name</Label>
-                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Yoga & Mobility" required />
+                  <Label>{t("training.new.name")}</Label>
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("training.new.namePlaceholder")} required />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Description</Label>
+                <Label>{t("training.new.descriptionLabel")}</Label>
                 <Input value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => void navigate({ to: "/training-programs" })}>Cancel</Button>
-                <Button type="submit" disabled={createM.isPending || !categoryId}>Create program</Button>
+                <Button type="button" variant="outline" onClick={() => void navigate({ to: "/training-programs" })}>
+                  {t("training.new.cancel")}
+                </Button>
+                <Button type="submit" disabled={createM.isPending || !categoryId}>
+                  {t("training.new.submit")}
+                </Button>
               </div>
             </form>
           </CardContent>

@@ -22,8 +22,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n/index";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   createScheduleExceptionFn,
@@ -38,7 +39,8 @@ export const Route = createFileRoute("/_app/scheduling/exceptions")({
 });
 
 function ScheduleExceptionsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.exceptions.title");
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [scheduleId, setScheduleId] = React.useState("");
@@ -53,21 +55,21 @@ function ScheduleExceptionsPage() {
   const createM = useMutation({
     mutationFn: createScheduleExceptionFn,
     onSuccess: async () => {
-      toast.success("Exception recorded");
+      toast.success(t("scheduling.exceptions.toastCreated"));
       setOpen(false);
       setReason("");
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const revertM = useMutation({
     mutationFn: revertScheduleExceptionFn,
     onSuccess: async () => {
-      toast.success("Exception reverted");
+      toast.success(t("scheduling.exceptions.toastReverted"));
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -82,10 +84,10 @@ function ScheduleExceptionsPage() {
             <PermissionGuard anyOf={["class_scheduling.manage_exceptions", "class_scheduling.manage_sessions"]}>
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm"><Plus className="size-4" aria-hidden="true" />New Exception</Button>
+                  <Button size="sm"><Plus className="size-4" aria-hidden="true" />{t("scheduling.exceptions.newException")}</Button>
                 </DialogTrigger>
                 <DialogContent>
-                  <DialogHeader><DialogTitle>Create Schedule Exception</DialogTitle></DialogHeader>
+                  <DialogHeader><DialogTitle>{t("scheduling.exceptions.createTitle")}</DialogTitle></DialogHeader>
                   <form
                     className="space-y-3"
                     onSubmit={(e) => {
@@ -103,9 +105,9 @@ function ScheduleExceptionsPage() {
                     }}
                   >
                     <div className="space-y-1">
-                      <Label>Schedule Series</Label>
+                      <Label>{t("scheduling.exceptions.scheduleSeries")}</Label>
                       <Select value={scheduleId} onValueChange={setScheduleId}>
-                        <SelectTrigger><SelectValue placeholder="Select series" /></SelectTrigger>
+                        <SelectTrigger><SelectValue placeholder={t("scheduling.exceptions.selectSeries")} /></SelectTrigger>
                         <SelectContent>
                           {(seriesQ.data?.items ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.title}</SelectItem>)}
                         </SelectContent>
@@ -113,37 +115,37 @@ function ScheduleExceptionsPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <Label>Occurrence Date</Label>
+                        <Label>{t("scheduling.exceptions.occurrenceDate")}</Label>
                         <Input type="date" value={occDate} onChange={(e) => setOccDate(e.target.value)} required />
                       </div>
                       <div className="space-y-1">
-                        <Label>Series Local Time</Label>
+                        <Label>{t("scheduling.exceptions.seriesLocalTime")}</Label>
                         <Input type="time" value={occTime} onChange={(e) => setOccTime(e.target.value)} required />
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <Label>Exception Type</Label>
+                      <Label>{t("scheduling.exceptions.exceptionType")}</Label>
                       <Select value={excType} onValueChange={(v) => setExcType(v as typeof excType)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="skip">Skip Occurrence</SelectItem>
-                          <SelectItem value="reschedule">Reschedule</SelectItem>
-                          <SelectItem value="change_trainer">Change Trainer</SelectItem>
-                          <SelectItem value="change_facility">Change Facility</SelectItem>
-                          <SelectItem value="change_capacity">Change Capacity</SelectItem>
-                          <SelectItem value="change_duration">Change Duration</SelectItem>
-                          <SelectItem value="change_start_time">Change Start Time</SelectItem>
-                          <SelectItem value="replace_session">Replace Session</SelectItem>
+                          <SelectItem value="skip">{t("scheduling.exceptionType.skip")}</SelectItem>
+                          <SelectItem value="reschedule">{t("scheduling.exceptionType.reschedule")}</SelectItem>
+                          <SelectItem value="change_trainer">{t("scheduling.exceptionType.change_trainer")}</SelectItem>
+                          <SelectItem value="change_facility">{t("scheduling.exceptionType.change_facility")}</SelectItem>
+                          <SelectItem value="change_capacity">{t("scheduling.exceptionType.change_capacity")}</SelectItem>
+                          <SelectItem value="change_duration">{t("scheduling.exceptionType.change_duration")}</SelectItem>
+                          <SelectItem value="change_start_time">{t("scheduling.exceptionType.change_start_time")}</SelectItem>
+                          <SelectItem value="replace_session">{t("scheduling.exceptionType.replace_session")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1">
-                      <Label>Reason</Label>
+                      <Label>{t("scheduling.exceptions.reason")}</Label>
                       <Textarea value={reason} onChange={(e) => setReason(e.target.value)} required />
                     </div>
                     <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                      <Button type="submit" disabled={createM.isPending || !scheduleId}>Save</Button>
+                      <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
+                      <Button type="submit" disabled={createM.isPending || !scheduleId}>{t("scheduling.exceptions.save")}</Button>
                     </DialogFooter>
                   </form>
                 </DialogContent>
@@ -155,14 +157,34 @@ function ScheduleExceptionsPage() {
         <DataTable
           data={q.data ?? []}
           isLoading={q.isPending}
-          emptyMessage="No schedule exceptions recorded."
+          emptyMessage={t("scheduling.exceptions.emptyTable")}
           columns={[
-            { accessorKey: "seriesTitle", header: "Series" },
-            { accessorKey: "branchName", header: "Branch" },
-            { accessorKey: "occurrenceKey", header: "Occurrence Key" },
-            { accessorKey: "exceptionType", header: "Type", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.exceptionType.replace(/_/g, " ")}</Badge> },
-            { accessorKey: "reason", header: "Reason" },
-            { accessorKey: "status", header: "Status", cell: ({ row }) => <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">{row.original.status}</Badge> },
+            { accessorKey: "seriesTitle", header: t("scheduling.exceptions.col.series") },
+            { accessorKey: "branchName", header: t("scheduling.exceptions.col.branch") },
+            {
+              accessorKey: "occurrenceKey",
+              header: t("scheduling.exceptions.col.occurrenceKey"),
+              cell: ({ row }) => <span dir="ltr">{row.original.occurrenceKey}</span>,
+            },
+            {
+              accessorKey: "exceptionType",
+              header: t("scheduling.exceptions.col.type"),
+              cell: ({ row }) => (
+                <Badge variant="outline">
+                  {formatStatusLabel(row.original.exceptionType, locale, "scheduling.exceptionType")}
+                </Badge>
+              ),
+            },
+            { accessorKey: "reason", header: t("scheduling.exceptions.col.reason") },
+            {
+              accessorKey: "status",
+              header: t("scheduling.exceptions.col.status"),
+              cell: ({ row }) => (
+                <Badge variant={row.original.status === "active" ? "default" : "secondary"}>
+                  {formatStatusLabel(row.original.status, locale, "scheduling.exceptionStatus")}
+                </Badge>
+              ),
+            },
             {
               id: "actions",
               header: "",
@@ -171,9 +193,16 @@ function ScheduleExceptionsPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => revertM.mutate({ data: { exceptionId: row.original.id, reason: "Reverted by administrator" } })}
+                    onClick={() =>
+                      revertM.mutate({
+                        data: {
+                          exceptionId: row.original.id,
+                          reason: t("scheduling.exceptions.revertedByAdmin"),
+                        },
+                      })
+                    }
                   >
-                    Revert
+                    {t("scheduling.action.revert")}
                   </Button>
                 ) : null,
             },

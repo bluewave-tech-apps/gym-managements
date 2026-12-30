@@ -21,7 +21,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { financialSettingsQueryOptions } from "@/features/finance/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { financeKeys } from "@/lib/query-keys";
 import { getFinancialSettingsFn, updateFinancialSettingsFn } from "@/server/functions/financial-settings";
 
@@ -33,6 +35,9 @@ export const Route = createFileRoute("/_app/settings/financial")({
 type SettingsState = Awaited<ReturnType<typeof getFinancialSettingsFn>>;
 
 function FinancialSettingsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("finance.settings.title", "Financial Settings");
+
   const qc = useQueryClient();
   const q = useQuery(financialSettingsQueryOptions);
   const [draft, setDraft] = React.useState<SettingsState | null>(null);
@@ -49,16 +54,16 @@ function FinancialSettingsPage() {
 
   const save = useMutation({
     mutationFn: () => {
-      if (!form) throw new Error("Not loaded");
+      if (!form) throw new Error(t("finance.common.noneSelected", "Not loaded"));
       const { organizationId: _o, defaultCurrencyCode: _c, organizationTimezone: _t, ...payload } = form;
       return updateFinancialSettingsFn({ data: payload });
     },
     onSuccess: async () => {
-      toast.success("Financial settings saved.");
+      toast.success(t("finance.settings.savedToast", "Financial settings saved."));
       setDraft(null);
       await qc.invalidateQueries({ queryKey: financeKeys.settings() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (q.isPending || !form) return <Skeleton className="h-96 w-full" />;
@@ -81,13 +86,22 @@ function FinancialSettingsPage() {
     <ProtectedRoute permission="financial_settings.view" screenCode="SCR-FIN-02">
       <div className="space-y-6">
         <PageHeader
-          title="Financial Settings"
-          description={`Unified policies (Organization default currency: ${form.defaultCurrencyCode}, timezone: ${form.organizationTimezone}). Shared tax & discount fields stay synchronized with membership_settings.`}
+          title={t("finance.settings.title", "Financial Settings")}
+          description={t(
+            "finance.settings.description",
+            {
+              currency: form.defaultCurrencyCode,
+              timezone: form.organizationTimezone,
+            },
+            `Unified policies (Organization default currency: ${form.defaultCurrencyCode}, timezone: ${form.organizationTimezone}). Shared tax & discount fields stay synchronized with membership settings.`,
+          )}
           actions={
             <PermissionGuard permission="financial_settings.update">
               <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>
                 <Save className="size-4" aria-hidden="true" />
-                {save.isPending ? "Saving…" : "Save Settings"}
+                {save.isPending
+                  ? t("finance.settings.savingBtn", "Saving…")
+                  : t("finance.settings.saveBtn", "Save Settings")}
               </Button>
             </PermissionGuard>
           }
@@ -95,103 +109,444 @@ function FinancialSettingsPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle className="text-base">Refund Policies</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("finance.settings.refunds.title", "Refund Policies")}
+              </CardTitle>
+            </CardHeader>
             <CardContent className="space-y-3">
-              {toggle("refundsEnabled", "Refunds Enabled", "Master switch for all refund requests.")}
-              {toggle("allowRefundAfterActivation", "Allow After Subscription Activation", "Permit refunds once a subscription is active.")}
-              {toggle("refundApprovalRequired", "Require Manager Approval", "Route refunds through maker-checker approvals.")}
-              {toggle("enforceRefundSod", "Enforce Separation of Duties", "Requester cannot approve or reject their own refund.")}
-              {toggle("allowCashRefund", "Allow Cash Refunds", "Requires an active open cash shift.")}
-              {toggle("allowBankTransferRefund", "Allow Bank Transfer Refunds", "Permit refunding bank transfers.")}
+              {toggle(
+                "refundsEnabled",
+                t("finance.settings.refunds.enabled", "Refunds Enabled"),
+                t("finance.settings.refunds.enabledHint", "Master switch for all refund requests."),
+              )}
+              {toggle(
+                "allowRefundAfterActivation",
+                t(
+                  "finance.settings.refunds.afterActivation",
+                  "Allow After Subscription Activation",
+                ),
+                t(
+                  "finance.settings.refunds.afterActivationHint",
+                  "Permit refunds once a subscription is active.",
+                ),
+              )}
+              {toggle(
+                "refundApprovalRequired",
+                t("finance.settings.refunds.approvalRequired", "Require Manager Approval"),
+                t(
+                  "finance.settings.refunds.approvalRequiredHint",
+                  "Route refunds through maker-checker approvals.",
+                ),
+              )}
+              {toggle(
+                "enforceRefundSod",
+                t("finance.settings.refunds.enforceSod", "Enforce Separation of Duties"),
+                t(
+                  "finance.settings.refunds.enforceSodHint",
+                  "Requester cannot approve or reject their own refund.",
+                ),
+              )}
+              {toggle(
+                "allowCashRefund",
+                t("finance.settings.refunds.allowCash", "Allow Cash Refunds"),
+                t("finance.settings.refunds.allowCashHint", "Requires an active open cash shift."),
+              )}
+              {toggle(
+                "allowBankTransferRefund",
+                t("finance.settings.refunds.allowBank", "Allow Bank Transfer Refunds"),
+                t(
+                  "finance.settings.refunds.allowBankHint",
+                  "Permit refunding bank transfers.",
+                ),
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1"><Label className="text-xs">Min Approval Levels</Label><Input type="number" min={1} max={5} value={form.refundMinApprovalLevels} onChange={(e) => setForm({ ...form, refundMinApprovalLevels: Number(e.target.value) })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Allowed Window (Days)</Label><Input type="number" min={0} placeholder="Unlimited" value={form.refundAllowedDays ?? ""} onChange={(e) => setForm({ ...form, refundAllowedDays: e.target.value === "" ? null : Number(e.target.value) })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Max Refundable Amount</Label><Input type="number" min={0} step="0.01" placeholder="No cap" value={form.maxRefundableAmount ?? ""} onChange={(e) => setForm({ ...form, maxRefundableAmount: e.target.value === "" ? null : Number(e.target.value) })} /></div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Cancellation Refund Mode</Label>
-                  <Select value={form.refundPolicyMode} onValueChange={(v) => setForm({ ...form, refundPolicyMode: v as SettingsState["refundPolicyMode"] })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Label className="text-xs">
+                    {t("finance.settings.refunds.minApprovalLevels", "Min Approval Levels")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={form.refundMinApprovalLevels}
+                    onChange={(e) =>
+                      setForm({ ...form, refundMinApprovalLevels: Number(e.target.value) })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.refunds.allowedDays", "Allowed Window (Days)")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    placeholder={t("finance.settings.refunds.unlimited", "Unlimited")}
+                    value={form.refundAllowedDays ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        refundAllowedDays: e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.refunds.maxAmount", "Max Refundable Amount")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder={t("finance.settings.refunds.noCap", "No cap")}
+                    value={form.maxRefundableAmount ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        maxRefundableAmount: e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.refunds.modeLabel", "Cancellation Refund Mode")}
+                  </Label>
+                  <Select
+                    value={form.refundPolicyMode}
+                    onValueChange={(v) =>
+                      setForm({ ...form, refundPolicyMode: v as SettingsState["refundPolicyMode"] })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="manual_override">Manual Override</SelectItem>
-                      <SelectItem value="full">Full Refund</SelectItem>
-                      <SelectItem value="prorated_by_days">Prorated by Days</SelectItem>
-                      <SelectItem value="no_refund">No Refund</SelectItem>
+                      <SelectItem value="manual_override">
+                        {t("finance.settings.refunds.mode.manual_override", "Manual Override")}
+                      </SelectItem>
+                      <SelectItem value="full">
+                        {t("finance.settings.refunds.mode.full", "Full Refund")}
+                      </SelectItem>
+                      <SelectItem value="prorated_by_days">
+                        {t("finance.settings.refunds.mode.prorated_by_days", "Prorated by Days")}
+                      </SelectItem>
+                      <SelectItem value="no_refund">
+                        {t("finance.settings.refunds.mode.no_refund", "No Refund")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="text-base">Cash Shifts & Bank Transfers</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {toggle("requireOpenShiftForCash", "Require Open Shift for Cash", "Block cash payments without an active register shift.")}
-              {toggle("requireReconciliationApprovalAlways", "Always Require Reconciliation Approval", "Even when closing variance is zero.")}
-              {toggle("enforceReconciliationSod", "Enforce Reconciliation SoD", "Submitter cannot approve their own closing count.")}
-              {toggle("enforceTransferSod", "Enforce Bank Transfer SoD", "Recorder cannot confirm or reject the same transfer.")}
-              {toggle("requireTransferProof", "Require Bank Transfer Proof", "Mandatory PDF/image upload on transfer submission.")}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1"><Label className="text-xs">Cash Difference Threshold</Label><Input type="number" min={0} step="0.01" value={form.cashDifferenceApprovalThreshold} onChange={(e) => setForm({ ...form, cashDifferenceApprovalThreshold: Number(e.target.value) })} /></div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Duplicate Transfer Ref Policy</Label>
-                  <Select value={form.duplicateTransferRefPolicy} onValueChange={(v) => setForm({ ...form, duplicateTransferRefPolicy: v as "allow" | "warn" | "block" })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="block">Block Duplicates</SelectItem>
-                      <SelectItem value="warn">Warn Only</SelectItem>
-                      <SelectItem value="allow">Allow</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1"><Label className="text-xs">Default Tax Rate (%)</Label><Input type="number" min={0} max={100} step="0.01" value={form.defaultTaxRatePercent} onChange={(e) => setForm({ ...form, defaultTaxRatePercent: Number(e.target.value) })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Max Auto Discount (%)</Label><Input type="number" min={0} max={100} step="0.01" value={form.maxAutoDiscountPercent} onChange={(e) => setForm({ ...form, maxAutoDiscountPercent: Number(e.target.value) })} /></div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="text-base">Document Numbering</CardTitle></CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label className="text-xs">Scope</Label>
-                <Select value={form.numberingScope} onValueChange={(v) => setForm({ ...form, numberingScope: v as "organization" | "branch" })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="organization">Organization-wide</SelectItem>
-                    <SelectItem value="branch">Per Branch</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Reset Period</Label>
-                <Select value={form.numberingResetPeriod} onValueChange={(v) => setForm({ ...form, numberingResetPeriod: v as "yearly" | "never" })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="yearly">Yearly (Fiscal Year)</SelectItem>
-                    <SelectItem value="never">Continuous</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1"><Label className="text-xs">Payment Prefix</Label><Input value={form.paymentCodePrefix} onChange={(e) => setForm({ ...form, paymentCodePrefix: e.target.value.toUpperCase() })} /></div>
-              <div className="space-y-1"><Label className="text-xs">Invoice Prefix</Label><Input value={form.invoiceCodePrefix} onChange={(e) => setForm({ ...form, invoiceCodePrefix: e.target.value.toUpperCase() })} /></div>
-              <div className="space-y-1"><Label className="text-xs">Receipt Prefix</Label><Input value={form.receiptCodePrefix} onChange={(e) => setForm({ ...form, receiptCodePrefix: e.target.value.toUpperCase() })} /></div>
-              <div className="space-y-1"><Label className="text-xs">Refund Prefix</Label><Input value={form.refundCodePrefix} onChange={(e) => setForm({ ...form, refundCodePrefix: e.target.value.toUpperCase() })} /></div>
-              <div className="space-y-1"><Label className="text-xs">Credit Note Prefix</Label><Input value={form.creditNoteCodePrefix} onChange={(e) => setForm({ ...form, creditNoteCodePrefix: e.target.value.toUpperCase() })} /></div>
-              <div className="space-y-1"><Label className="text-xs">Cash Shift Prefix</Label><Input value={form.cashShiftCodePrefix} onChange={(e) => setForm({ ...form, cashShiftCodePrefix: e.target.value.toUpperCase() })} /></div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Future E-Invoicing (Integration-Ready)</CardTitle>
-              <CardDescription>Not active in V1. Does not claim Egyptian ETA compliance.</CardDescription>
+              <CardTitle className="text-base">
+                {t("finance.settings.cashBank.title", "Cash Shifts & Bank Transfers")}
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {toggle("einvoiceEnabled", "E-Invoicing Integration Flag", "Placeholder switch for future provider integration.")}
+              {toggle(
+                "requireOpenShiftForCash",
+                t("finance.settings.cashBank.requireShift", "Require Open Shift for Cash"),
+                t(
+                  "finance.settings.cashBank.requireShiftHint",
+                  "Block cash payments without an active register shift.",
+                ),
+              )}
+              {toggle(
+                "requireReconciliationApprovalAlways",
+                t(
+                  "finance.settings.cashBank.alwaysReconApproval",
+                  "Always Require Reconciliation Approval",
+                ),
+                t(
+                  "finance.settings.cashBank.alwaysReconApprovalHint",
+                  "Even when closing variance is zero.",
+                ),
+              )}
+              {toggle(
+                "enforceReconciliationSod",
+                t("finance.settings.cashBank.enforceReconSod", "Enforce Reconciliation SoD"),
+                t(
+                  "finance.settings.cashBank.enforceReconSodHint",
+                  "Submitter cannot approve their own closing count.",
+                ),
+              )}
+              {toggle(
+                "enforceTransferSod",
+                t("finance.settings.cashBank.enforceTransferSod", "Enforce Bank Transfer SoD"),
+                t(
+                  "finance.settings.cashBank.enforceTransferSodHint",
+                  "Recorder cannot confirm or reject the same transfer.",
+                ),
+              )}
+              {toggle(
+                "requireTransferProof",
+                t("finance.settings.cashBank.requireProof", "Require Bank Transfer Proof"),
+                t(
+                  "finance.settings.cashBank.requireProofHint",
+                  "Mandatory PDF/image upload on transfer submission.",
+                ),
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1"><Label className="text-xs">Tax Registration Number (TRN)</Label><Input value={form.taxRegistrationNumber ?? ""} onChange={(e) => setForm({ ...form, taxRegistrationNumber: e.target.value || null })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Tax Office Code</Label><Input value={form.taxOfficeCode ?? ""} onChange={(e) => setForm({ ...form, taxOfficeCode: e.target.value || null })} /></div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.cashBank.diffThreshold", "Cash Difference Threshold")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={form.cashDifferenceApprovalThreshold}
+                    onChange={(e) =>
+                      setForm({ ...form, cashDifferenceApprovalThreshold: Number(e.target.value) })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.cashBank.dupRefPolicy", "Duplicate Transfer Ref Policy")}
+                  </Label>
+                  <Select
+                    value={form.duplicateTransferRefPolicy}
+                    onValueChange={(v) =>
+                      setForm({
+                        ...form,
+                        duplicateTransferRefPolicy: v as "allow" | "warn" | "block",
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="block">
+                        {t("finance.settings.cashBank.dupRef.block", "Block Duplicates")}
+                      </SelectItem>
+                      <SelectItem value="warn">
+                        {t("finance.settings.cashBank.dupRef.warn", "Warn Only")}
+                      </SelectItem>
+                      <SelectItem value="allow">
+                        {t("finance.settings.cashBank.dupRef.allow", "Allow")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.cashBank.defaultTax", "Default Tax Rate (%)")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    value={form.defaultTaxRatePercent}
+                    onChange={(e) =>
+                      setForm({ ...form, defaultTaxRatePercent: Number(e.target.value) })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.cashBank.maxAutoDiscount", "Max Auto Discount (%)")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    value={form.maxAutoDiscountPercent}
+                    onChange={(e) =>
+                      setForm({ ...form, maxAutoDiscountPercent: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("finance.settings.numbering.title", "Document Numbering")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs">{t("finance.settings.numbering.scope", "Scope")}</Label>
+                <Select
+                  value={form.numberingScope}
+                  onValueChange={(v) =>
+                    setForm({ ...form, numberingScope: v as "organization" | "branch" })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="organization">
+                      {t("finance.settings.numbering.scope.organization", "Organization-wide")}
+                    </SelectItem>
+                    <SelectItem value="branch">
+                      {t("finance.settings.numbering.scope.branch", "Per Branch")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.resetPeriod", "Reset Period")}
+                </Label>
+                <Select
+                  value={form.numberingResetPeriod}
+                  onValueChange={(v) =>
+                    setForm({ ...form, numberingResetPeriod: v as "yearly" | "never" })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="yearly">
+                      {t("finance.settings.numbering.reset.yearly", "Yearly (Fiscal Year)")}
+                    </SelectItem>
+                    <SelectItem value="never">
+                      {t("finance.settings.numbering.reset.never", "Continuous")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.paymentPrefix", "Payment Prefix")}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={form.paymentCodePrefix}
+                  onChange={(e) =>
+                    setForm({ ...form, paymentCodePrefix: e.target.value.toUpperCase() })
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.invoicePrefix", "Invoice Prefix")}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={form.invoiceCodePrefix}
+                  onChange={(e) =>
+                    setForm({ ...form, invoiceCodePrefix: e.target.value.toUpperCase() })
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.receiptPrefix", "Receipt Prefix")}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={form.receiptCodePrefix}
+                  onChange={(e) =>
+                    setForm({ ...form, receiptCodePrefix: e.target.value.toUpperCase() })
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.refundPrefix", "Refund Prefix")}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={form.refundCodePrefix}
+                  onChange={(e) =>
+                    setForm({ ...form, refundCodePrefix: e.target.value.toUpperCase() })
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.creditNotePrefix", "Credit Note Prefix")}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={form.creditNoteCodePrefix}
+                  onChange={(e) =>
+                    setForm({ ...form, creditNoteCodePrefix: e.target.value.toUpperCase() })
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {t("finance.settings.numbering.cashShiftPrefix", "Cash Shift Prefix")}
+                </Label>
+                <Input
+                  dir="ltr"
+                  value={form.cashShiftCodePrefix}
+                  onChange={(e) =>
+                    setForm({ ...form, cashShiftCodePrefix: e.target.value.toUpperCase() })
+                  }
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("finance.settings.einvoice.title", "Future E-Invoicing (Integration-Ready)")}
+              </CardTitle>
+              <CardDescription>
+                {t(
+                  "finance.settings.einvoice.description",
+                  "Not active in V1. Does not claim Egyptian ETA compliance.",
+                )}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {toggle(
+                "einvoiceEnabled",
+                t("finance.settings.einvoice.flagLabel", "E-Invoicing Integration Flag"),
+                t(
+                  "finance.settings.einvoice.flagHint",
+                  "Placeholder switch for future provider integration.",
+                ),
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.einvoice.trn", "Tax Registration Number (TRN)")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    value={form.taxRegistrationNumber ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, taxRegistrationNumber: e.target.value || null })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    {t("finance.settings.einvoice.taxOfficeCode", "Tax Office Code")}
+                  </Label>
+                  <Input
+                    dir="ltr"
+                    value={form.taxOfficeCode ?? ""}
+                    onChange={(e) => setForm({ ...form, taxOfficeCode: e.target.value || null })}
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>

@@ -14,8 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { freezeDetailsQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
-import { getErrorMessage } from "@/lib/errors";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import { formatLocaleDate, formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { cancelFreezeFn, decideFreezeFn } from "@/server/functions/freezes";
 
@@ -25,11 +27,13 @@ export const Route = createFileRoute("/_app/subscriptions/freezes/$freezeId")({
 });
 
 function FreezeDetailPage() {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
+  useDocumentTitle("subscriptions.freezes.detail");
   const { freezeId } = Route.useParams();
   const queryClient = useQueryClient();
   const query = useQuery(freezeDetailsQueryOptions(freezeId));
   const [reason, setReason] = React.useState("");
+  const arrow = dir === "rtl" ? "←" : "→";
 
   const invalidate = async () => {
     await Promise.all([
@@ -41,19 +45,23 @@ function FreezeDetailPage() {
   const decideMutation = useMutation({
     mutationFn: decideFreezeFn,
     onSuccess: async (res) => {
-      toast.success(`Freeze request ${res.status}`);
+      toast.success(
+        t("subscriptions.toast.freezeUpdated", {
+          status: formatStatusLabel(res.status, locale, "subscriptions.status"),
+        }),
+      );
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const cancelMutation = useMutation({
     mutationFn: cancelFreezeFn,
     onSuccess: async () => {
-      toast.success("Freeze request cancelled");
+      toast.success(t("subscriptions.toast.freezeCancelled"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
@@ -75,25 +83,43 @@ function FreezeDetailPage() {
         />
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Freeze Summary</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{t("subscriptions.freezes.summaryTitle")}</CardTitle></CardHeader>
           <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
-            <div><span className="text-muted-foreground">Status:</span> <Badge className="capitalize">{f.status}</Badge></div>
-            <div><span className="text-muted-foreground">Dates:</span> {f.startDate} → {f.endDate} ({f.plannedDays} days)</div>
-            <div><span className="text-muted-foreground">Plan:</span> {f.subscription.planName}</div>
-            <div><span className="text-muted-foreground">Requested by:</span> {f.requestedByName}</div>
-            <div className="sm:col-span-2"><span className="text-muted-foreground">Reason:</span> {f.reason}</div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.col.status")}:</span>{" "}
+              <Badge>{formatStatusLabel(f.status, locale, "subscriptions.status")}</Badge>
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.col.dates")}:</span>{" "}
+              {formatLocaleDate(f.startDate, locale)} {arrow} {formatLocaleDate(f.endDate, locale)}{" "}
+              ({t("subscriptions.freezes.daysCount", { days: formatLocaleNumber(f.plannedDays, locale) })})
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.col.plan")}:</span>{" "}
+              {f.subscription.planName}
+            </div>
+            <div>
+              <span className="text-muted-foreground">{t("subscriptions.freezes.requestedBy")}</span>{" "}
+              {f.requestedByName}
+            </div>
+            <div className="sm:col-span-2">
+              <span className="text-muted-foreground">{t("subscriptions.col.reason")}:</span>{" "}
+              {f.reason}
+            </div>
             {f.rejectedReason ? (
-              <div className="sm:col-span-2 text-destructive">Rejected reason: {f.rejectedReason}</div>
+              <div className="sm:col-span-2 text-destructive">
+                {t("subscriptions.freezes.rejectedReason", { reason: f.rejectedReason })}
+              </div>
             ) : null}
           </CardContent>
         </Card>
 
         {f.status === "pending" || f.status === "approved" ? (
           <Card>
-            <CardHeader><CardTitle className="text-base">Workflow Actions</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">{t("subscriptions.freezes.workflowActions")}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Decision / Cancellation Note</Label>
+                <Label>{t("subscriptions.freezes.decisionNote")}</Label>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -104,16 +130,24 @@ function FreezeDetailPage() {
                         disabled={decideMutation.isPending}
                         onClick={() => decideMutation.mutate({ data: { freezeId, decision: "approve", reason: reason.trim() || undefined } })}
                       >
-                        Approve Freeze
+                        {t("subscriptions.freezes.approveFreeze")}
                       </Button>
                     </PermissionGuard>
                     <PermissionGuard permission="freezes.reject">
                       <Button
                         variant="destructive"
                         disabled={decideMutation.isPending}
-                        onClick={() => decideMutation.mutate({ data: { freezeId, decision: "reject", reason: reason.trim() || "Rejected" } })}
+                        onClick={() =>
+                          decideMutation.mutate({
+                            data: {
+                              freezeId,
+                              decision: "reject",
+                              reason: reason.trim() || t("subscriptions.cancellations.defaultRejectReason"),
+                            },
+                          })
+                        }
                       >
-                        Reject Freeze
+                        {t("subscriptions.freezes.rejectFreeze")}
                       </Button>
                     </PermissionGuard>
                   </>
@@ -124,7 +158,7 @@ function FreezeDetailPage() {
                     disabled={reason.trim().length < 3 || cancelMutation.isPending}
                     onClick={() => cancelMutation.mutate({ data: { freezeId, reason: reason.trim() } })}
                   >
-                    Cancel Request
+                    {t("subscriptions.freezes.cancelRequest")}
                   </Button>
                 </PermissionGuard>
               </div>

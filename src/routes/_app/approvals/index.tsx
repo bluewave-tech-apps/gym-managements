@@ -19,7 +19,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import {
   decideApprovalRequestFn,
   listApprovalRequestsFn,
@@ -32,6 +38,8 @@ export const Route = createFileRoute("/_app/approvals/")({
 });
 
 function ApprovalsInboxPage() {
+  useDocumentTitle("approvals.inbox.title");
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const [active, setActive] = React.useState<{
     row: ApprovalRequestRow;
@@ -47,60 +55,154 @@ function ApprovalsInboxPage() {
   const decideMutation = useMutation({
     mutationFn: decideApprovalRequestFn,
     onSuccess: async (res) => {
-      toast.success(`Request ${res.status} (execution: ${res.executionStatus})`);
+      toast.success(
+        t("approvals.inbox.decidedToast", {
+          status: formatStatusLabel(res.status, locale, "approvals.status"),
+          executionStatus: formatStatusLabel(
+            res.executionStatus,
+            locale,
+            "approvals.execution",
+          ),
+        }),
+      );
       setActive(null);
       setComments("");
       await queryClient.invalidateQueries({ queryKey: ["approvals"] });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
-  const columns: ColumnDef<ApprovalRequestRow>[] = [
-    { accessorKey: "requestType", header: "Action", cell: ({ row }) => <span className="font-mono text-xs">{row.original.requestType}</span> },
-    { accessorKey: "entityType", header: "Entity" },
-    { accessorKey: "requestedByName", header: "Requested By" },
-    { accessorKey: "branchName", header: "Branch", cell: ({ row }) => row.original.branchName ?? "Org-wide" },
-    { id: "level", header: "Level", cell: ({ row }) => `${row.original.currentLevel} / ${row.original.requiredLevels}` },
-    {
-      accessorKey: "status",
-      header: "Approval",
-      cell: ({ row }) => <Badge variant={row.original.status === "approved" ? "default" : row.original.status === "rejected" ? "destructive" : "secondary"} className="capitalize">{row.original.status.replace("_", " ")}</Badge>,
-    },
-    {
-      accessorKey: "executionStatus",
-      header: "Execution",
-      cell: ({ row }) => <Badge variant={row.original.executionStatus === "executed" ? "default" : row.original.executionStatus === "execution_failed" ? "destructive" : "outline"} className="capitalize">{row.original.executionStatus.replace("_", " ")}</Badge>,
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: ({ row }) =>
-        row.original.status === "pending" || row.original.status === "in_review" ? (
-          <div className="flex gap-1.5">
-            <Button size="sm" onClick={() => setActive({ row: row.original, decision: "approve" })}>
-              Approve
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setActive({ row: row.original, decision: "reject" })}>
-              Reject
-            </Button>
-          </div>
-        ) : null,
-    },
-  ];
+  const columns = React.useMemo<ColumnDef<ApprovalRequestRow>[]>(
+    () => [
+      {
+        accessorKey: "requestType",
+        header: t("approvals.inbox.colAction"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs" dir="ltr">
+            {row.original.requestType}
+          </span>
+        ),
+      },
+      { accessorKey: "entityType", header: t("approvals.inbox.colEntity") },
+      {
+        accessorKey: "requestedByName",
+        header: t("approvals.inbox.colRequestedBy"),
+      },
+      {
+        accessorKey: "branchName",
+        header: t("approvals.inbox.colBranch"),
+        cell: ({ row }) =>
+          row.original.branchName ?? t("approvals.inbox.orgWide"),
+      },
+      {
+        id: "level",
+        header: t("approvals.inbox.colLevel"),
+        cell: ({ row }) => (
+          <span dir="ltr">
+            {formatLocaleNumber(row.original.currentLevel, locale)} /{" "}
+            {formatLocaleNumber(row.original.requiredLevels, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: t("approvals.inbox.colApproval"),
+        cell: ({ row }) => (
+          <Badge
+            variant={
+              row.original.status === "approved"
+                ? "default"
+                : row.original.status === "rejected"
+                  ? "destructive"
+                  : "secondary"
+            }
+          >
+            {formatStatusLabel(row.original.status, locale, "approvals.status")}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "executionStatus",
+        header: t("approvals.inbox.colExecution"),
+        cell: ({ row }) => (
+          <Badge
+            variant={
+              row.original.executionStatus === "executed"
+                ? "default"
+                : row.original.executionStatus === "execution_failed"
+                  ? "destructive"
+                  : "outline"
+            }
+          >
+            {formatStatusLabel(
+              row.original.executionStatus,
+              locale,
+              "approvals.execution",
+            )}
+          </Badge>
+        ),
+      },
+      {
+        id: "actions",
+        header: t("approvals.inbox.colActions"),
+        cell: ({ row }) =>
+          row.original.status === "pending" ||
+          row.original.status === "in_review" ? (
+            <div className="flex gap-1.5">
+              <Button
+                size="sm"
+                onClick={() =>
+                  setActive({ row: row.original, decision: "approve" })
+                }
+              >
+                {t("approvals.inbox.approve")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setActive({ row: row.original, decision: "reject" })
+                }
+              >
+                {t("approvals.inbox.reject")}
+              </Button>
+            </div>
+          ) : null,
+      },
+    ],
+    [locale, t],
+  );
 
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isError) {
+    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  }
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Approval Inbox" description="Maker-checker requests with decoupled approval and execution status." />
-      <DataTable columns={columns} data={query.data ?? []} isLoading={query.isPending} emptyMessage="No approval requests found." />
+      <PageHeader
+        title={t("approvals.inbox.title")}
+        description={t("approvals.inbox.subtitle")}
+      />
+      <DataTable
+        columns={columns}
+        data={query.data ?? []}
+        isLoading={query.isPending}
+        emptyMessage={t("approvals.inbox.empty")}
+      />
 
       <Dialog open={Boolean(active)} onOpenChange={(o) => !o && setActive(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="capitalize">{active?.decision} request</DialogTitle>
+            <DialogTitle>
+              {active?.decision === "reject"
+                ? t("approvals.inbox.rejectTitle")
+                : t("approvals.inbox.approveTitle")}
+            </DialogTitle>
             <DialogDescription>
-              {active?.row.requestType} — {active?.row.reason}
+              <span className="font-mono" dir="ltr">
+                {active?.row.requestType}
+              </span>{" "}
+              — {active?.row.reason}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -119,7 +221,9 @@ function ApprovalsInboxPage() {
           >
             <div className="space-y-1.5">
               <Label htmlFor="apr-comment">
-                Comments {active?.decision === "reject" ? "(required)" : "(optional)"}
+                {active?.decision === "reject"
+                  ? t("approvals.inbox.commentsRequired")
+                  : t("approvals.inbox.commentsOptional")}
               </Label>
               <Input
                 id="apr-comment"
@@ -130,13 +234,25 @@ function ApprovalsInboxPage() {
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setActive(null)}>Cancel</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setActive(null)}
+              >
+                {t("common.cancel")}
+              </Button>
               <Button
                 type="submit"
-                variant={active?.decision === "reject" ? "destructive" : "default"}
+                variant={
+                  active?.decision === "reject" ? "destructive" : "default"
+                }
                 disabled={decideMutation.isPending}
               >
-                {decideMutation.isPending ? "Submitting…" : active?.decision === "reject" ? "Confirm reject" : "Confirm approve"}
+                {decideMutation.isPending
+                  ? t("approvals.inbox.submitting")
+                  : active?.decision === "reject"
+                    ? t("approvals.inbox.confirmReject")
+                    : t("approvals.inbox.confirmApprove")}
               </Button>
             </DialogFooter>
           </form>

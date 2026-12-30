@@ -1,4 +1,6 @@
 import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n-utils";
 
 const VARIANT_MAP: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   completed: "default",
@@ -29,10 +31,11 @@ const VARIANT_MAP: Record<string, "default" | "secondary" | "destructive" | "out
 };
 
 export function FinanceStatusBadge({ status }: { status: string }) {
+  const { locale } = useI18n();
   const variant = VARIANT_MAP[status] ?? "secondary";
   return (
-    <Badge variant={variant} className="capitalize whitespace-nowrap">
-      {status.replace(/_/g, " ")}
+    <Badge variant={variant} className="whitespace-nowrap">
+      {formatStatusLabel(status, locale, "finance.status")}
     </Badge>
   );
 }

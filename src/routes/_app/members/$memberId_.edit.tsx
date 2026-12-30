@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MemberForm, type MemberFormValues } from "@/features/members/components/member-form";
 import { memberProfileQueryOptions } from "@/features/members/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
-import { getLocalizedErrorMessage } from "@/lib/i18n/index";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import { updateMemberFn } from "@/server/functions/members";
 
@@ -25,6 +26,7 @@ function EditMemberPage() {
   const { memberId } = Route.useParams();
   const auth = useAuthorization();
   const { t, locale } = useI18n();
+  useDocumentTitle("members.edit");
   const navigate = useNavigate();
   const qc = useQueryClient();
   const profileQ = useQuery(memberProfileQueryOptions(memberId));
@@ -41,7 +43,12 @@ function EditMemberPage() {
 
   if (profileQ.isLoading) return <Skeleton className="h-96 w-full" />;
   if (profileQ.error || !profileQ.data) {
-    return <ErrorState error={profileQ.error ?? new Error("Member not found")} onRetry={() => void profileQ.refetch()} />;
+    return (
+      <ErrorState
+        error={profileQ.error ?? new Error(t("members.notFound"))}
+        onRetry={() => void profileQ.refetch()}
+      />
+    );
   }
 
   const m = profileQ.data.member;

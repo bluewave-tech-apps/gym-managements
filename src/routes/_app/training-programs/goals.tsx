@@ -11,7 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { programKeys } from "@/lib/query-keys";
 import { createExerciseCatalogItemFn } from "@/server/functions/training-exercises";
 import { listTrainingGoalsFn } from "@/server/functions/training-program-versions";
@@ -22,6 +25,9 @@ export const Route = createFileRoute("/_app/training-programs/goals")({
 });
 
 function TrainingGoalsPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("training.goals.pageTitle");
+
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: programKeys.goals(),
@@ -45,37 +51,42 @@ function TrainingGoalsPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Training goal created.");
+      toast.success(t("training.goals.createdToast"));
       setCode("");
       setName("");
       setNameAr("");
       void qc.invalidateQueries({ queryKey: programKeys.goals() });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(translateValidationError(getLocalizedErrorMessage(err, locale), locale)),
   });
 
   return (
     <ProtectedRoute permission="training_programs.goals.manage" screenCode="SCR-PRG-07">
       <div className="space-y-6">
         <PageHeader
-          title="Training Goals"
-          description="Global and custom goals used in program templates and member assessments."
+          title={t("training.goals.title")}
+          description={t("training.goals.description")}
         />
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Add Custom Goal</CardTitle>
+            <CardTitle className="text-base">{t("training.goals.addCardTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-4">
             <div className="space-y-1">
-              <Label>Code</Label>
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="marathon_prep" />
+              <Label>{t("training.goals.code")}</Label>
+              <Input
+                dir="ltr"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder={t("training.goals.codePlaceholder")}
+              />
             </div>
             <div className="space-y-1">
-              <Label>Name (EN)</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Label>{t("training.goals.nameEn")}</Label>
+              <Input dir="ltr" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Name (AR)</Label>
+              <Label>{t("training.goals.nameAr")}</Label>
               <Input dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
             </div>
             <div className="flex items-end">
@@ -84,7 +95,7 @@ function TrainingGoalsPage() {
                 disabled={mut.isPending || !code.trim() || !name.trim()}
                 onClick={() => mut.mutate()}
               >
-                <Plus className="size-4" /> Add Goal
+                <Plus className="size-4" aria-hidden="true" /> {t("training.goals.addBtn")}
               </Button>
             </div>
           </CardContent>
@@ -94,15 +105,17 @@ function TrainingGoalsPage() {
           {(q.data ?? []).map((g) => (
             <div key={g.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
               <div>
-                <div className="font-medium">{g.name}</div>
-                <div className="text-muted-foreground text-xs">{g.code}</div>
+                <div className="font-medium">{locale === "ar" && g.nameAr ? g.nameAr : g.name}</div>
+                <div dir="ltr" className="text-muted-foreground text-start font-mono text-xs">
+                  {g.code}
+                </div>
               </div>
               {g.isGlobal ? (
                 <Badge variant="secondary" className="gap-1">
-                  <Globe className="size-3" /> Global
+                  <Globe className="size-3" aria-hidden="true" /> {t("training.badge.global")}
                 </Badge>
               ) : (
-                <Badge variant="outline">Custom</Badge>
+                <Badge variant="outline">{t("training.badge.custom")}</Badge>
               )}
             </div>
           ))}

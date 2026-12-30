@@ -21,8 +21,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ConflictSeverityBadge } from "@/features/scheduling/components/status-badges";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n/index";
 import { schedulingKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import {
@@ -37,7 +42,8 @@ export const Route = createFileRoute("/_app/scheduling/conflicts")({
 });
 
 function SchedulingConflictsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("scheduling.conflicts.title");
   const qc = useQueryClient();
   const [status, setStatus] = React.useState("open");
   const [severity, setSeverity] = React.useState("all");
@@ -62,22 +68,27 @@ function SchedulingConflictsPage() {
   const resolveM = useMutation({
     mutationFn: resolveSchedulingConflictFn,
     onSuccess: async () => {
-      toast.success("Conflict updated");
+      toast.success(t("scheduling.conflicts.toastUpdated"));
       setDialogItem(null);
       setNote("");
       await qc.invalidateQueries({ queryKey: schedulingKeys.conflicts({}) });
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   const scanM = useMutation({
     mutationFn: (branchId: string) => rescanBranchConflictsFn({ data: { branchId, daysAhead: 30 } }),
     onSuccess: async (res) => {
-      toast.success(`Scanned ${res.scannedSessions} sessions — ${res.newConflictsCreated} new conflict(s)`);
+      toast.success(
+        t("scheduling.conflicts.toastScanned", {
+          scanned: formatLocaleNumber(res.scannedSessions, locale),
+          created: formatLocaleNumber(res.newConflictsCreated, locale),
+        }),
+      );
       await qc.invalidateQueries({ queryKey: schedulingKeys.all() });
     },
-    onError: (e) => toast.error(getErrorMessage(e)),
+    onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -91,14 +102,14 @@ function SchedulingConflictsPage() {
           actions={
             <div className="flex gap-2">
               <Select value={scanBranchId} onValueChange={setScanBranchId}>
-                <SelectTrigger className="w-44"><SelectValue placeholder="Branch to scan" /></SelectTrigger>
+                <SelectTrigger className="w-44"><SelectValue placeholder={t("scheduling.conflicts.scanBranchPlaceholder")} /></SelectTrigger>
                 <SelectContent>
                   {(branchesQ.data?.items ?? []).map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Button size="sm" variant="outline" disabled={!scanBranchId || scanM.isPending} onClick={() => scanM.mutate(scanBranchId)}>
                 <RefreshCw className="size-4" aria-hidden="true" />
-                Rescan
+                {t("scheduling.conflicts.rescan")}
               </Button>
             </div>
           }
@@ -108,20 +119,20 @@ function SchedulingConflictsPage() {
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="open">Open</SelectItem>
-              <SelectItem value="acknowledged">Acknowledged</SelectItem>
-              <SelectItem value="resolved">Resolved</SelectItem>
-              <SelectItem value="dismissed">Dismissed</SelectItem>
+              <SelectItem value="all">{t("scheduling.conflictStatus.all")}</SelectItem>
+              <SelectItem value="open">{t("scheduling.conflictStatus.open")}</SelectItem>
+              <SelectItem value="acknowledged">{t("scheduling.conflictStatus.acknowledged")}</SelectItem>
+              <SelectItem value="resolved">{t("scheduling.conflictStatus.resolved")}</SelectItem>
+              <SelectItem value="dismissed">{t("scheduling.conflictStatus.dismissed")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={severity} onValueChange={setSeverity}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All severities</SelectItem>
-              <SelectItem value="blocking">Blocking</SelectItem>
-              <SelectItem value="warning">Warning</SelectItem>
-              <SelectItem value="informational">Informational</SelectItem>
+              <SelectItem value="all">{t("scheduling.severity.all")}</SelectItem>
+              <SelectItem value="blocking">{t("scheduling.severity.blocking")}</SelectItem>
+              <SelectItem value="warning">{t("scheduling.severity.warning")}</SelectItem>
+              <SelectItem value="informational">{t("scheduling.severity.informational")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -129,14 +140,22 @@ function SchedulingConflictsPage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No scheduling conflicts found."
+          emptyMessage={t("scheduling.conflicts.emptyTable")}
           columns={[
-            { accessorKey: "severity", header: "Severity", cell: ({ row }) => <ConflictSeverityBadge severity={row.original.severity} /> },
-            { accessorKey: "resourceType", header: "Type", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.resourceType}</Badge> },
-            { accessorKey: "branchName", header: "Branch" },
+            { accessorKey: "severity", header: t("scheduling.conflicts.col.severity"), cell: ({ row }) => <ConflictSeverityBadge severity={row.original.severity} /> },
+            {
+              accessorKey: "resourceType",
+              header: t("scheduling.conflicts.col.type"),
+              cell: ({ row }) => (
+                <Badge variant="outline">
+                  {formatStatusLabel(row.original.resourceType, locale, "scheduling.resourceType")}
+                </Badge>
+              ),
+            },
+            { accessorKey: "branchName", header: t("scheduling.conflicts.col.branch") },
             {
               id: "msg",
-              header: "Conflict & Suggestion",
+              header: t("scheduling.conflicts.col.message"),
               cell: ({ row }) => (
                 <div className="max-w-md space-y-0.5 text-xs">
                   <div className="font-medium">{row.original.message}</div>
@@ -146,20 +165,34 @@ function SchedulingConflictsPage() {
                 </div>
               ),
             },
-            { accessorKey: "status", header: "Status", cell: ({ row }) => <Badge variant="secondary" className="capitalize">{row.original.status}</Badge> },
-            { accessorKey: "resolvedByName", header: "Resolved By", cell: ({ row }) => row.original.resolvedByName ?? "—" },
+            {
+              accessorKey: "status",
+              header: t("scheduling.conflicts.col.status"),
+              cell: ({ row }) => (
+                <Badge variant="secondary">
+                  {formatStatusLabel(row.original.status, locale, "scheduling.conflictStatus")}
+                </Badge>
+              ),
+            },
+            { accessorKey: "resolvedByName", header: t("scheduling.conflicts.col.resolvedBy"), cell: ({ row }) => row.original.resolvedByName ?? "—" },
             {
               id: "actions",
-              header: "Actions",
+              header: t("scheduling.conflicts.col.actions"),
               cell: ({ row }) =>
                 row.original.status === "open" || row.original.status === "acknowledged" ? (
                   <PermissionGuard permission="class_scheduling.resolve_conflicts">
                     <div className="flex gap-1">
                       {row.original.severity !== "blocking" && row.original.status === "open" && (
-                        <Button size="sm" variant="outline" onClick={() => setDialogItem({ id: row.original.id, action: "acknowledge", message: row.original.message })}>Ack</Button>
+                        <Button size="sm" variant="outline" onClick={() => setDialogItem({ id: row.original.id, action: "acknowledge", message: row.original.message })}>
+                          {t("scheduling.action.acknowledge")}
+                        </Button>
                       )}
-                      <Button size="sm" onClick={() => setDialogItem({ id: row.original.id, action: "resolve", message: row.original.message })}>Resolve</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setDialogItem({ id: row.original.id, action: "dismiss", message: row.original.message })}>Dismiss</Button>
+                      <Button size="sm" onClick={() => setDialogItem({ id: row.original.id, action: "resolve", message: row.original.message })}>
+                        {t("scheduling.action.resolve")}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setDialogItem({ id: row.original.id, action: "dismiss", message: row.original.message })}>
+                        {t("scheduling.action.dismiss")}
+                      </Button>
                     </div>
                   </PermissionGuard>
                 ) : null,
@@ -169,14 +202,18 @@ function SchedulingConflictsPage() {
 
         <Dialog open={Boolean(dialogItem)} onOpenChange={(o) => !o && setDialogItem(null)}>
           <DialogContent>
-            <DialogHeader><DialogTitle className="capitalize">{dialogItem?.action} Conflict</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>
+                {dialogItem ? t(`scheduling.conflicts.dialogTitle.${dialogItem.action}`) : ""}
+              </DialogTitle>
+            </DialogHeader>
             <p className="text-sm text-muted-foreground">{dialogItem?.message}</p>
             <div className="space-y-1">
-              <Label>Resolution Note (required)</Label>
+              <Label>{t("scheduling.conflicts.resolutionNoteLabel")}</Label>
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} required />
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setDialogItem(null)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setDialogItem(null)}>{t("common.cancel")}</Button>
               <Button
                 disabled={resolveM.isPending || note.trim().length < 2}
                 onClick={() =>
@@ -184,7 +221,7 @@ function SchedulingConflictsPage() {
                   resolveM.mutate({ data: { conflictId: dialogItem.id, action: dialogItem.action, note } })
                 }
               >
-                Confirm
+                {t("common.confirm")}
               </Button>
             </DialogFooter>
           </DialogContent>

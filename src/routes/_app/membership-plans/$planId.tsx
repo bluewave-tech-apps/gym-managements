@@ -23,8 +23,14 @@ import {
   customerTypesQueryOptions,
   planDetailsQueryOptions,
 } from "@/features/membership-plans/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   archivePlanFn,
@@ -43,6 +49,7 @@ export const Route = createFileRoute("/_app/membership-plans/$planId")({
 
 function PlanDetailPage() {
   const { planId } = Route.useParams();
+  const { t, locale } = useI18n();
   const auth = useAuthorization();
   const queryClient = useQueryClient();
   const [selectedVersionId, setSelectedVersionId] = React.useState<string | undefined>(undefined);
@@ -52,6 +59,11 @@ function PlanDetailPage() {
   const customerTypesQuery = useQuery(customerTypesQueryOptions);
   const benefitsQuery = useQuery(benefitTypesQueryOptions);
 
+  const titleKeyOrValue = planQuery.data
+    ? `${planQuery.data.selectedVersion.nameSnapshot} (v${planQuery.data.selectedVersion.versionNumber})`
+    : "plans.detail.pageTitle";
+  useDocumentTitle(titleKeyOrValue);
+
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: membershipKeys.plans.all() });
   };
@@ -59,65 +71,69 @@ function PlanDetailPage() {
   const updateMutation = useMutation({
     mutationFn: updatePlanDraftFn,
     onSuccess: async () => {
-      toast.success("Draft version updated");
+      toast.success(t("plans.detail.draftUpdatedToast"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const newVersionMutation = useMutation({
     mutationFn: createPlanVersionFn,
     onSuccess: async (res) => {
-      toast.success("New draft version created");
+      toast.success(t("plans.detail.newDraftToast"));
       setSelectedVersionId(res.versionId);
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const submitApprovalMutation = useMutation({
     mutationFn: submitPlanVersionForApprovalFn,
     onSuccess: async () => {
-      toast.success("Submitted for approval");
+      toast.success(t("plans.detail.submittedApprovalToast"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const decideMutation = useMutation({
     mutationFn: decidePlanApprovalFn,
     onSuccess: async (res) => {
-      toast.success(`Version ${res.status}`);
+      toast.success(
+        t("plans.detail.decisionToast", {
+          status: formatStatusLabel(res.status, locale, "plans.versionStatus"),
+        }),
+      );
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const publishMutation = useMutation({
     mutationFn: publishPlanVersionFn,
     onSuccess: async () => {
-      toast.success("Plan version published!");
+      toast.success(t("plans.detail.publishedToast"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const unpublishMutation = useMutation({
     mutationFn: unpublishPlanVersionFn,
     onSuccess: async () => {
-      toast.success("Plan unpublished (historical versions preserved)");
+      toast.success(t("plans.detail.unpublishedToast"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const archiveMutation = useMutation({
     mutationFn: archivePlanFn,
     onSuccess: async () => {
-      toast.success("Plan archived (historical versions preserved)");
+      toast.success(t("plans.detail.archivedToast"));
       await invalidate();
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (
@@ -135,6 +151,7 @@ function PlanDetailPage() {
   const plan = planQuery.data;
   const ver = plan.selectedVersion;
   const pendingReq = ver.approvalRequests.find((r) => r.status === "pending");
+  const verStatusLabel = formatStatusLabel(ver.status, locale, "plans.versionStatus");
 
   const initialValues: PlanBuilderFormValues = {
     planCode: plan.planCode,
@@ -214,13 +231,18 @@ function PlanDetailPage() {
       <div className="space-y-6 max-w-5xl">
         <PageHeader
           title={`${ver.nameSnapshot} (v${ver.versionNumber})`}
-          description={`${plan.planCode} · ${ver.durationValue} ${ver.durationUnit} · ${
-            plan.requireMembershipPlanApproval ? "Approval required before publish" : "Direct publish enabled"
+          description={`${plan.planCode} · ${formatLocaleNumber(ver.durationValue, locale)} ${formatStatusLabel(ver.durationUnit, locale, "plans.durationUnit")} · ${
+            plan.requireMembershipPlanApproval
+              ? t("plans.detail.approvalRequired")
+              : t("plans.detail.directPublish")
           }`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={ver.status === "published" ? "default" : "secondary"} className="capitalize">
-                v{ver.versionNumber}: {ver.status.replace(/_/g, " ")}
+              <Badge variant={ver.status === "published" ? "default" : "secondary"}>
+                {t("plans.version.headerBadge", {
+                  version: ver.versionNumber,
+                  status: verStatusLabel,
+                })}
               </Badge>
               {!ver.isEditable && (
                 <PermissionGuard permission="membership_plans.create_version">
@@ -235,7 +257,7 @@ function PlanDetailPage() {
                     }
                   >
                     <PlusCircle className="size-4" aria-hidden="true" />
-                    New Draft
+                    {t("plans.detail.newDraft")}
                   </Button>
                 </PermissionGuard>
               )}
@@ -250,7 +272,7 @@ function PlanDetailPage() {
                     }
                   >
                     <Send className="size-4" aria-hidden="true" />
-                    Submit Approval
+                    {t("plans.detail.submitApproval")}
                   </Button>
                 </PermissionGuard>
               )}
@@ -267,7 +289,7 @@ function PlanDetailPage() {
                       }
                     >
                       <Check className="size-4" aria-hidden="true" />
-                      Approve
+                      {t("plans.detail.approve")}
                     </Button>
                   </PermissionGuard>
                   <PermissionGuard permission="membership_plans.reject">
@@ -282,7 +304,7 @@ function PlanDetailPage() {
                       }
                     >
                       <X className="size-4" aria-hidden="true" />
-                      Reject
+                      {t("plans.detail.reject")}
                     </Button>
                   </PermissionGuard>
                 </>
@@ -296,7 +318,7 @@ function PlanDetailPage() {
                     onClick={() => publishMutation.mutate({ data: { versionId: ver.id } })}
                   >
                     <Rocket className="size-4" aria-hidden="true" />
-                    Publish
+                    {t("plans.detail.publish")}
                   </Button>
                 </PermissionGuard>
               )}
@@ -308,7 +330,7 @@ function PlanDetailPage() {
                     disabled={unpublishMutation.isPending}
                     onClick={() => unpublishMutation.mutate({ data: { planId: plan.id } })}
                   >
-                    Unpublish
+                    {t("plans.detail.unpublish")}
                   </Button>
                 </PermissionGuard>
               )}
@@ -321,14 +343,14 @@ function PlanDetailPage() {
                     onClick={() => archiveMutation.mutate({ data: { planId: plan.id } })}
                   >
                     <Archive className="size-4" aria-hidden="true" />
-                    Archive
+                    {t("plans.detail.archive")}
                   </Button>
                 </PermissionGuard>
               )}
               <Button asChild variant="outline" size="sm">
                 <Link to="/membership-plans">
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  Plans
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                  {t("plans.detail.backToPlans")}
                 </Link>
               </Button>
             </div>
@@ -337,18 +359,27 @@ function PlanDetailPage() {
 
         {!ver.isEditable && (
           <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-4 py-3 text-sm">
-            <Lock className="size-4 text-muted-foreground shrink-0" />
+            <Lock className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
             <span>
-              Version <strong>v{ver.versionNumber}</strong> is <strong>{ver.status.replace(/_/g, " ")}</strong> and locked from direct edits. Click <strong>New Draft</strong> to make changes without affecting existing subscriptions.
+              {t("plans.detail.lockedNoticeBefore")}{" "}
+              <strong dir="ltr" className="inline-block">
+                {t("plans.version.code", { version: ver.versionNumber })}
+              </strong>{" "}
+              {t("plans.detail.lockedNoticeMiddle")} <strong>{verStatusLabel}</strong>{" "}
+              {t("plans.detail.lockedNoticeAfter")}
             </span>
           </div>
         )}
 
         <Tabs defaultValue="builder" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="builder">Plan Builder</TabsTrigger>
-            <TabsTrigger value="versions">Versions ({plan.versions.length})</TabsTrigger>
-            <TabsTrigger value="audit">Audit &amp; History</TabsTrigger>
+            <TabsTrigger value="builder">{t("plans.detail.tabBuilder")}</TabsTrigger>
+            <TabsTrigger value="versions">
+              {t("plans.detail.tabVersions", {
+                count: formatLocaleNumber(plan.versions.length, locale),
+              })}
+            </TabsTrigger>
+            <TabsTrigger value="audit">{t("plans.detail.tabAudit")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="builder">
@@ -415,7 +446,7 @@ function PlanDetailPage() {
               permission="membership_plans.view_audit"
               fallback={
                 <p className="text-sm text-muted-foreground">
-                  You do not have permission (`membership_plans.view_audit`) to view audit logs.
+                  {t("plans.detail.auditForbidden")}
                 </p>
               }
             >

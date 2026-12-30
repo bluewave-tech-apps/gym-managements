@@ -12,10 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/features/dashboard/components/stat-card";
-import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { financeOverviewQueryOptions } from "@/features/finance/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleCurrency, formatLocaleNumber } from "@/lib/i18n-utils";
 
 export const Route = createFileRoute("/_app/payments/overview")({
   head: () => ({ meta: [{ title: `Finance Overview · ${APP_NAME}` }] }),
@@ -23,7 +24,8 @@ export const Route = createFileRoute("/_app/payments/overview")({
 });
 
 function FinanceOverviewPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useDocumentTitle("payments.overview.title");
   const today = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = React.useState(today);
   const [dateTo, setDateTo] = React.useState(today);
@@ -60,41 +62,131 @@ function FinanceOverviewPage() {
 
         <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
           <div className="space-y-1">
-            <Label htmlFor="ov-from" className="text-xs">From</Label>
-            <Input id="ov-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
+            <Label htmlFor="ov-from" className="text-xs">
+              {t("payments.overview.from")}
+            </Label>
+            <Input
+              id="ov-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="w-40"
+            />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="ov-to" className="text-xs">To</Label>
-            <Input id="ov-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+            <Label htmlFor="ov-to" className="text-xs">
+              {t("payments.overview.to")}
+            </Label>
+            <Input
+              id="ov-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="w-40"
+            />
           </div>
         </div>
 
         {query.isPending || !data ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} className="h-28" />
+            ))}
           </div>
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard stat={{ id: "total", label: "Total Collected", value: `${data.totalPaymentsToday} ${data.currencyCode}`, delta: "Selected date range", deltaTone: "neutral" }} />
-              <StatCard stat={{ id: "cash", label: "Cash Payments", value: `${data.totalCashPayments} ${data.currencyCode}`, delta: "Drawer collections", deltaTone: "positive" }} />
-              <StatCard stat={{ id: "bank", label: "Bank Transfers", value: `${data.totalBankTransfers} ${data.currencyCode}`, delta: "Verified transfers", deltaTone: "positive" }} />
-              <StatCard stat={{ id: "net", label: "Net Collected", value: `${data.netCollectedAmount} ${data.currencyCode}`, delta: "Gross minus refunds", deltaTone: "positive" }} />
-              <StatCard stat={{ id: "refunds", label: "Total Refunds", value: `${data.totalRefunds} ${data.currencyCode}`, delta: `${data.refundsCount} processed`, deltaTone: data.refundsCount > 0 ? "negative" : "neutral" }} />
-              <StatCard stat={{ id: "pending", label: "Pending Transfers", value: String(data.pendingBankTransfersCount), delta: "Awaiting verification", deltaTone: data.pendingBankTransfersCount > 0 ? "negative" : "neutral" }} />
-              <StatCard stat={{ id: "shifts", label: "Active Cash Shifts", value: String(data.activeCashShiftsCount), delta: `${data.openCashRegistersCount} active registers`, deltaTone: "neutral" }} />
-              <StatCard stat={{ id: "recon", label: "Shifts Pending Review", value: String(data.shiftsAwaitingReconciliationCount), delta: `${data.cashDiscrepanciesCount} discrepancies`, deltaTone: data.cashDiscrepanciesCount > 0 ? "negative" : "neutral" }} />
+              <StatCard
+                stat={{
+                  id: "total",
+                  label: t("payments.overview.stat.totalCollected"),
+                  value: formatLocaleCurrency(data.totalPaymentsToday, data.currencyCode, locale),
+                  delta: t("payments.overview.stat.selectedRange"),
+                  deltaTone: "neutral",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "cash",
+                  label: t("payments.overview.stat.cashPayments"),
+                  value: formatLocaleCurrency(data.totalCashPayments, data.currencyCode, locale),
+                  delta: t("payments.overview.stat.drawerCollections"),
+                  deltaTone: "positive",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "bank",
+                  label: t("payments.overview.stat.bankTransfers"),
+                  value: formatLocaleCurrency(data.totalBankTransfers, data.currencyCode, locale),
+                  delta: t("payments.overview.stat.verifiedTransfers"),
+                  deltaTone: "positive",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "net",
+                  label: t("payments.overview.stat.netCollected"),
+                  value: formatLocaleCurrency(data.netCollectedAmount, data.currencyCode, locale),
+                  delta: t("payments.overview.stat.grossMinusRefunds"),
+                  deltaTone: "positive",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "refunds",
+                  label: t("payments.overview.stat.totalRefunds"),
+                  value: formatLocaleCurrency(data.totalRefunds, data.currencyCode, locale),
+                  delta: t("payments.overview.stat.processedCount", {
+                    count: formatLocaleNumber(data.refundsCount, locale),
+                  }),
+                  deltaTone: data.refundsCount > 0 ? "negative" : "neutral",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "pending",
+                  label: t("payments.overview.stat.pendingTransfers"),
+                  value: formatLocaleNumber(data.pendingBankTransfersCount, locale),
+                  delta: t("payments.overview.stat.awaitingVerification"),
+                  deltaTone: data.pendingBankTransfersCount > 0 ? "negative" : "neutral",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "shifts",
+                  label: t("payments.overview.stat.activeShifts"),
+                  value: formatLocaleNumber(data.activeCashShiftsCount, locale),
+                  delta: t("payments.overview.stat.activeRegistersCount", {
+                    count: formatLocaleNumber(data.openCashRegistersCount, locale),
+                  }),
+                  deltaTone: "neutral",
+                }}
+              />
+              <StatCard
+                stat={{
+                  id: "recon",
+                  label: t("payments.overview.stat.pendingShifts"),
+                  value: formatLocaleNumber(data.shiftsAwaitingReconciliationCount, locale),
+                  delta: t("payments.overview.stat.discrepanciesCount", {
+                    count: formatLocaleNumber(data.cashDiscrepanciesCount, locale),
+                  }),
+                  deltaTone: data.cashDiscrepanciesCount > 0 ? "negative" : "neutral",
+                }}
+              />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-3">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Recent Payments</CardTitle>
-                  <CardDescription>Latest recorded transactions</CardDescription>
+                  <CardTitle className="text-base">{t("payments.overview.recentPayments")}</CardTitle>
+                  <CardDescription>{t("payments.overview.recentPaymentsDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {data.recentPayments.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No payments yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("payments.overview.noPayments")}
+                    </p>
                   ) : (
                     data.recentPayments.map((p) => (
                       <Link
@@ -104,11 +196,23 @@ function FinanceOverviewPage() {
                         className="flex items-center justify-between gap-2 rounded-md border p-2.5 text-sm hover:bg-muted/50"
                       >
                         <div className="min-w-0">
-                          <p className="font-mono text-xs font-medium text-primary truncate">{p.paymentNumber}</p>
-                          <p className="text-xs text-muted-foreground truncate">{p.memberName} · {p.methodName}</p>
+                          <p
+                            className="font-mono text-xs font-medium text-primary truncate"
+                            dir="ltr"
+                          >
+                            {p.paymentNumber}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {p.memberName} · {p.methodName}
+                          </p>
                         </div>
                         <div className="text-end space-y-1 shrink-0">
-                          <MoneyDisplay amount={p.amount} currencyCode={p.currencyCode} className="text-xs block" />
+                          <span
+                            className="font-mono tabular-nums whitespace-nowrap text-xs block"
+                            dir="ltr"
+                          >
+                            {formatLocaleCurrency(p.amount, p.currencyCode, locale)}
+                          </span>
                           <FinanceStatusBadge status={p.status} />
                         </div>
                       </Link>
@@ -119,12 +223,14 @@ function FinanceOverviewPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Recent Invoices</CardTitle>
-                  <CardDescription>Issued official invoices</CardDescription>
+                  <CardTitle className="text-base">{t("payments.overview.recentInvoices")}</CardTitle>
+                  <CardDescription>{t("payments.overview.recentInvoicesDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {data.recentInvoices.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No invoices issued yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("payments.overview.noInvoices")}
+                    </p>
                   ) : (
                     data.recentInvoices.map((i) => (
                       <Link
@@ -134,11 +240,21 @@ function FinanceOverviewPage() {
                         className="flex items-center justify-between gap-2 rounded-md border p-2.5 text-sm hover:bg-muted/50"
                       >
                         <div className="min-w-0">
-                          <p className="font-mono text-xs font-medium text-primary truncate">{i.invoiceNumber}</p>
+                          <p
+                            className="font-mono text-xs font-medium text-primary truncate"
+                            dir="ltr"
+                          >
+                            {i.invoiceNumber}
+                          </p>
                           <p className="text-xs text-muted-foreground truncate">{i.memberName}</p>
                         </div>
                         <div className="text-end space-y-1 shrink-0">
-                          <MoneyDisplay amount={i.totalAmount} currencyCode={i.currencyCode} className="text-xs block" />
+                          <span
+                            className="font-mono tabular-nums whitespace-nowrap text-xs block"
+                            dir="ltr"
+                          >
+                            {formatLocaleCurrency(i.totalAmount, i.currencyCode, locale)}
+                          </span>
                           <FinanceStatusBadge status={i.status} />
                         </div>
                       </Link>
@@ -149,12 +265,14 @@ function FinanceOverviewPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Recent Refund Requests</CardTitle>
-                  <CardDescription>Tracked approval & reversal history</CardDescription>
+                  <CardTitle className="text-base">{t("payments.overview.recentRefunds")}</CardTitle>
+                  <CardDescription>{t("payments.overview.recentRefundsDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {data.recentRefunds.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No refund requests yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("payments.overview.noRefunds")}
+                    </p>
                   ) : (
                     data.recentRefunds.map((r) => (
                       <Link
@@ -163,11 +281,21 @@ function FinanceOverviewPage() {
                         className="flex items-center justify-between gap-2 rounded-md border p-2.5 text-sm hover:bg-muted/50"
                       >
                         <div className="min-w-0">
-                          <p className="font-mono text-xs font-medium text-primary truncate">{r.requestNumber}</p>
+                          <p
+                            className="font-mono text-xs font-medium text-primary truncate"
+                            dir="ltr"
+                          >
+                            {r.requestNumber}
+                          </p>
                           <p className="text-xs text-muted-foreground truncate">{r.memberName}</p>
                         </div>
                         <div className="text-end space-y-1 shrink-0">
-                          <MoneyDisplay amount={r.requestedAmount} currencyCode={r.currencyCode} className="text-xs block" />
+                          <span
+                            className="font-mono tabular-nums whitespace-nowrap text-xs block"
+                            dir="ltr"
+                          >
+                            {formatLocaleCurrency(r.requestedAmount, r.currencyCode, locale)}
+                          </span>
                           <FinanceStatusBadge status={r.status} />
                         </div>
                       </Link>

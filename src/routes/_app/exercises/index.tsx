@@ -18,7 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { exerciseKeys } from "@/lib/query-keys";
 import {
   cloneGlobalExerciseFn,
@@ -32,6 +34,9 @@ export const Route = createFileRoute("/_app/exercises/")({
 });
 
 function ExercisesListPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("exercises.list.pageTitle");
+
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
@@ -65,11 +70,11 @@ function ExercisesListPage() {
     mutationFn: (globalExerciseId: string) =>
       cloneGlobalExerciseFn({ data: { globalExerciseId } }),
     onSuccess: (res) => {
-      toast.success("Cloned global exercise as a custom gym copy.");
+      toast.success(t("exercises.list.clonedToast"));
       void qc.invalidateQueries({ queryKey: exerciseKeys.all() });
       void navigate({ to: "/exercises/$exerciseId", params: { exerciseId: res.id } });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -81,8 +86,8 @@ function ExercisesListPage() {
     >
       <div className="space-y-6">
         <PageHeader
-          title="Exercise Library"
-          description="Global reference exercises and gym-specific custom exercises."
+          title={t("exercises.list.title")}
+          description={t("exercises.list.description")}
           actions={
             <div className="flex flex-wrap gap-2">
               <PermissionGuard
@@ -95,7 +100,7 @@ function ExercisesListPage() {
                 <Button asChild variant="outline" size="sm">
                   <Link to="/exercises/catalogs">
                     <Layers className="size-4" aria-hidden="true" />
-                    Catalogs
+                    {t("exercises.list.catalogsBtn")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -105,7 +110,7 @@ function ExercisesListPage() {
                 <Button asChild size="sm">
                   <Link to="/exercises/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    New exercise
+                    {t("exercises.list.newExerciseBtn")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -115,10 +120,11 @@ function ExercisesListPage() {
 
         <div className="grid gap-3 md:grid-cols-5">
           <div className="relative md:col-span-2">
-            <Search className="text-muted-foreground absolute start-3 top-2.5 size-4" />
+            <Search className="text-muted-foreground absolute start-3 top-2.5 size-4" aria-hidden="true" />
             <Input
               className="ps-9"
-              placeholder="Search exercises by name or code..."
+              placeholder={t("exercises.list.searchPlaceholder")}
+              aria-label={t("exercises.list.searchAria")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -134,12 +140,12 @@ function ExercisesListPage() {
             }}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Scope" />
+              <SelectValue placeholder={t("exercises.list.scopePlaceholder")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All scopes</SelectItem>
-              <SelectItem value="global">Global</SelectItem>
-              <SelectItem value="custom">Gym custom</SelectItem>
+              <SelectItem value="all">{t("exercises.list.scopeAll")}</SelectItem>
+              <SelectItem value="global">{t("exercises.list.scopeGlobal")}</SelectItem>
+              <SelectItem value="custom">{t("exercises.list.scopeCustom")}</SelectItem>
             </SelectContent>
           </Select>
           <Select
@@ -150,13 +156,13 @@ function ExercisesListPage() {
             }}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Category" />
+              <SelectValue placeholder={t("exercises.list.categoryPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All categories</SelectItem>
+              <SelectItem value="all">{t("exercises.list.categoryAll")}</SelectItem>
               {(catalogsQ.data?.categories ?? []).map((c) => (
                 <SelectItem key={c.id} value={c.id}>
-                  {c.name}
+                  {locale === "ar" && c.nameAr ? c.nameAr : c.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -170,15 +176,15 @@ function ExercisesListPage() {
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Type" />
+                <SelectValue placeholder={t("exercises.list.typePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All types</SelectItem>
-                <SelectItem value="strength">Strength</SelectItem>
-                <SelectItem value="cardio">Cardio</SelectItem>
-                <SelectItem value="bodyweight">Bodyweight</SelectItem>
-                <SelectItem value="mobility">Mobility</SelectItem>
-                <SelectItem value="flexibility">Flexibility</SelectItem>
+                <SelectItem value="all">{t("exercises.list.typeAll")}</SelectItem>
+                <SelectItem value="strength">{t("exercises.type.strength")}</SelectItem>
+                <SelectItem value="cardio">{t("exercises.type.cardio")}</SelectItem>
+                <SelectItem value="bodyweight">{t("exercises.type.bodyweight")}</SelectItem>
+                <SelectItem value="mobility">{t("exercises.type.mobility")}</SelectItem>
+                <SelectItem value="flexibility">{t("exercises.type.flexibility")}</SelectItem>
               </SelectContent>
             </Select>
             <Select
@@ -192,9 +198,9 @@ function ExercisesListPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="archived">Archived</SelectItem>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="active">{t("exercises.status.active")}</SelectItem>
+                <SelectItem value="archived">{t("exercises.status.archived")}</SelectItem>
+                <SelectItem value="all">{t("exercises.list.statusAll")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -203,11 +209,11 @@ function ExercisesListPage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No exercises match the selected filters."
+          emptyMessage={t("exercises.list.empty")}
           columns={[
             {
               accessorKey: "name",
-              header: "Exercise",
+              header: t("exercises.list.col.exercise"),
               cell: ({ row }) => (
                 <div className="space-y-0.5">
                   <Link
@@ -215,49 +221,50 @@ function ExercisesListPage() {
                     params={{ exerciseId: row.original.id }}
                     className="font-medium hover:underline"
                   >
-                    {row.original.name}
+                    {locale === "ar" && row.original.nameAr ? row.original.nameAr : row.original.name}
                   </Link>
-                  <div className="text-muted-foreground text-xs">{row.original.code}</div>
+                  <div dir="ltr" className="text-muted-foreground text-start font-mono text-xs">
+                    {row.original.code}
+                  </div>
                 </div>
               ),
             },
             {
               accessorKey: "isGlobal",
-              header: "Scope",
+              header: t("exercises.list.col.scope"),
               cell: ({ row }) =>
                 row.original.isGlobal ? (
                   <Badge variant="secondary" className="gap-1">
-                    <Globe className="size-3" /> Global
+                    <Globe className="size-3" aria-hidden="true" /> {t("training.badge.global")}
                   </Badge>
                 ) : (
-                  <Badge variant="outline">Gym Custom</Badge>
+                  <Badge variant="outline">{t("training.badge.gymCustom")}</Badge>
                 ),
             },
-            { accessorKey: "categoryName", header: "Category" },
+            { accessorKey: "categoryName", header: t("exercises.list.col.category") },
             {
               accessorKey: "exerciseType",
-              header: "Type",
-              cell: ({ row }) => <span className="capitalize">{row.original.exerciseType}</span>,
+              header: t("exercises.list.col.type"),
+              cell: ({ row }) => (
+                <span>{formatStatusLabel(row.original.exerciseType, locale, "exercises.type")}</span>
+              ),
             },
             {
               accessorKey: "primaryMuscles",
-              header: "Primary Muscles",
+              header: t("exercises.list.col.primaryMuscles"),
               cell: ({ row }) => row.original.primaryMuscles.join(", ") || "—",
             },
             {
               accessorKey: "equipmentName",
-              header: "Equipment",
+              header: t("exercises.list.col.equipment"),
               cell: ({ row }) => row.original.equipmentName ?? "—",
             },
             {
               accessorKey: "status",
-              header: "Status",
+              header: t("exercises.list.col.status"),
               cell: ({ row }) => (
-                <Badge
-                  variant={row.original.status === "active" ? "outline" : "secondary"}
-                  className="capitalize"
-                >
-                  {row.original.status}
+                <Badge variant={row.original.status === "active" ? "outline" : "secondary"}>
+                  {formatStatusLabel(row.original.status, locale, "exercises.status")}
                 </Badge>
               ),
             },
@@ -275,8 +282,8 @@ function ExercisesListPage() {
                       disabled={cloneMut.isPending}
                       onClick={() => cloneMut.mutate(row.original.id)}
                     >
-                      <Copy className="size-4" />
-                      Clone
+                      <Copy className="size-4" aria-hidden="true" />
+                      {t("exercises.list.clone")}
                     </Button>
                   </PermissionGuard>
                 ) : null,
@@ -287,7 +294,10 @@ function ExercisesListPage() {
         {(q.data?.totalPages ?? 1) > 1 ? (
           <div className="flex items-center justify-end gap-2 text-sm">
             <span className="text-muted-foreground">
-              Page {page} of {q.data?.totalPages}
+              {t("exercises.list.pageSummary", {
+                page: formatLocaleNumber(page, locale),
+                total: formatLocaleNumber(q.data?.totalPages ?? 1, locale),
+              })}
             </span>
             <Button
               size="sm"
@@ -295,7 +305,7 @@ function ExercisesListPage() {
               disabled={page <= 1}
               onClick={() => setPage((p) => p - 1)}
             >
-              Previous
+              {t("exercises.list.previous")}
             </Button>
             <Button
               size="sm"
@@ -303,7 +313,7 @@ function ExercisesListPage() {
               disabled={page >= (q.data?.totalPages ?? 1)}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next
+              {t("exercises.list.next")}
             </Button>
           </div>
         ) : null}

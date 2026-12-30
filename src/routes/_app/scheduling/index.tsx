@@ -16,6 +16,7 @@ import { listFacilitiesFn } from "@/server/functions/facilities";
 import { listTrainersDetailedFn } from "@/server/functions/trainers-admin";
 import { listClassSessionsFn } from "@/server/functions/class-sessions";
 import { useI18n } from "@/lib/i18n";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 
 export const Route = createFileRoute("/_app/scheduling/")({
   head: () => ({ meta: [{ title: `Schedule Calendar · ${APP_NAME}` }] }),
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/_app/scheduling/")({
 
 function ScheduleCalendarPage() {
   const { t } = useI18n();
+  useDocumentTitle("scheduling.title");
   const [mode, setMode] = React.useState<"day" | "week" | "month">("week");
   const [anchorDate, setAnchorDate] = React.useState(() => new Date());
   const [branchId, setBranchId] = React.useState("all");
@@ -88,42 +90,42 @@ function ScheduleCalendarPage() {
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <Select value={branchId} onValueChange={setBranchId}>
-            <SelectTrigger><SelectValue placeholder="Branch" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("common.branch")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All branches</SelectItem>
+              <SelectItem value="all">{t("common.allBranches")}</SelectItem>
               {(branchesQ.data?.items ?? []).map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={classId} onValueChange={setClassId}>
-            <SelectTrigger><SelectValue placeholder="Class" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("scheduling.filter.class")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All classes</SelectItem>
+              <SelectItem value="all">{t("scheduling.filter.allClasses")}</SelectItem>
               {(classesQ.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={trainerId} onValueChange={setTrainerId}>
-            <SelectTrigger><SelectValue placeholder="Trainer" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("scheduling.filter.trainer")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All trainers</SelectItem>
-              {(trainersQ.data ?? []).map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+              <SelectItem value="all">{t("scheduling.filter.allTrainers")}</SelectItem>
+              {(trainersQ.data ?? []).map((tr) => <SelectItem key={tr.id} value={tr.id}>{tr.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={facilityId} onValueChange={setFacilityId}>
-            <SelectTrigger><SelectValue placeholder="Facility" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("scheduling.filter.facility")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All facilities</SelectItem>
+              <SelectItem value="all">{t("scheduling.filter.allFacilities")}</SelectItem>
               {(facilitiesQ.data ?? []).map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={t("common.status")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="scheduled">Scheduled</SelectItem>
-              <SelectItem value="in_progress">In Progress</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="all">{t("scheduling.status.all")}</SelectItem>
+              <SelectItem value="draft">{t("scheduling.status.draft")}</SelectItem>
+              <SelectItem value="scheduled">{t("scheduling.status.scheduled")}</SelectItem>
+              <SelectItem value="in_progress">{t("scheduling.status.in_progress")}</SelectItem>
+              <SelectItem value="completed">{t("scheduling.status.completed")}</SelectItem>
+              <SelectItem value="cancelled">{t("scheduling.status.cancelled")}</SelectItem>
             </SelectContent>
           </Select>
         </div>

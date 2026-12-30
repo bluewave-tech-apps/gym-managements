@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { SubscriptionWizard } from "@/features/subscriptions/components/subscription-wizard";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 
 const searchSchema = z.object({
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/_app/subscriptions/new")({
 
 function NewSubscriptionPage() {
   const { t } = useI18n();
+  useDocumentTitle("subscriptions.new");
   const { memberId } = Route.useSearch();
 
   return (

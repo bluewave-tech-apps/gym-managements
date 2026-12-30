@@ -23,7 +23,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { planSettingsQueryOptions, plansListQueryOptions } from "@/features/membership-plans/queries";
-import { getErrorMessage } from "@/lib/errors";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useI18n } from "@/lib/i18n";
+import {
+  formatLocaleCurrency,
+  formatLocaleNumber,
+  formatStatusLabel,
+  getLocalizedErrorMessage,
+} from "@/lib/i18n-utils";
 import { membershipKeys } from "@/lib/query-keys";
 import {
   duplicatePlanFn,
@@ -37,6 +44,8 @@ export const Route = createFileRoute("/_app/membership-plans/")({
 });
 
 function MembershipPlansPage() {
+  const { t, locale } = useI18n();
+  useDocumentTitle("plans.title");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [dupTarget, setDupTarget] = React.useState<PlanSummaryRow | null>(null);
@@ -51,124 +60,179 @@ function MembershipPlansPage() {
     onSuccess: async (res) => {
       toast.success(
         res.requireMembershipPlanApproval
-          ? "Plan approval workflow enabled"
-          : "Plan approval workflow disabled (pending requests unaffected)",
+          ? t("plans.approvalEnabledToast")
+          : t("plans.approvalDisabledToast"),
       );
       await queryClient.invalidateQueries({ queryKey: [...membershipKeys.plans.all(), "settings"] });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   const duplicateMutation = useMutation({
     mutationFn: duplicatePlanFn,
     onSuccess: async (res) => {
-      toast.success("Plan duplicated into new draft");
+      toast.success(t("plans.duplicatedToast"));
       setDupTarget(null);
       await queryClient.invalidateQueries({ queryKey: membershipKeys.plans.all() });
       await navigate({ to: "/membership-plans/$planId", params: { planId: res.id } });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
-  const columns: ColumnDef<PlanSummaryRow>[] = [
-    {
-      accessorKey: "planCode",
-      header: "Code",
-      cell: ({ row }) => (
-        <Link
-          to="/membership-plans/$planId"
-          params={{ planId: row.original.id }}
-          className="font-mono text-xs font-medium text-primary hover:underline"
-        >
-          {row.original.planCode}
-        </Link>
-      ),
+  const formatDurationLabel = React.useCallback(
+    (label: string) => {
+      const m = label.match(/^(\d+)\s+(days|weeks|months|years)$/i);
+      if (!m || !m[1] || !m[2]) return label;
+      return `${formatLocaleNumber(Number(m[1]), locale)} ${formatStatusLabel(m[2], locale, "plans.durationUnit")}`;
     },
-    {
-      accessorKey: "name",
-      header: "Plan Name",
-      cell: ({ row }) => (
-        <div className="space-y-0.5">
+    [locale],
+  );
+
+  const formatPriceLabel = React.useCallback(
+    (label: string) => {
+      const m = label.match(/^([\d.,]+)\s+([A-Z]{3})$/);
+      if (!m || !m[1] || !m[2]) return label;
+      return formatLocaleCurrency(Number(m[1].replace(/,/g, "")), m[2], locale);
+    },
+    [locale],
+  );
+
+  const columns = React.useMemo<ColumnDef<PlanSummaryRow>[]>(
+    () => [
+      {
+        accessorKey: "planCode",
+        header: t("plans.col.code"),
+        cell: ({ row }) => (
           <Link
             to="/membership-plans/$planId"
             params={{ planId: row.original.id }}
-            className="font-medium hover:underline"
+            dir="ltr"
+            className="inline-block font-mono text-xs font-medium text-primary hover:underline"
           >
-            {row.original.name}
+            {row.original.planCode}
           </Link>
-          <div className="text-xs text-muted-foreground capitalize">
-            {row.original.planType.replace(/_/g, " ")}
+        ),
+      },
+      {
+        accessorKey: "name",
+        header: t("plans.col.name"),
+        cell: ({ row }) => (
+          <div className="space-y-0.5">
+            <Link
+              to="/membership-plans/$planId"
+              params={{ planId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {row.original.name}
+            </Link>
+            <div className="text-xs text-muted-foreground">
+              {formatStatusLabel(row.original.planType, locale, "plans.type")}
+            </div>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: "versions",
-      header: "Versions",
-      cell: ({ row }) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {row.original.publishedVersionNumber != null ? (
-            <Badge variant="default">Pub v{row.original.publishedVersionNumber}</Badge>
-          ) : (
-            <Badge variant="outline">Unpublished</Badge>
-          )}
-          {row.original.hasPendingApproval && (
-            <Badge variant="secondary">Pending Approval</Badge>
-          )}
-          {row.original.latestVersionNumber !== row.original.publishedVersionNumber &&
-            row.original.latestVersionNumber != null && (
-              <Badge variant="outline">
-                v{row.original.latestVersionNumber} {row.original.latestVersionStatus}
+        ),
+      },
+      {
+        id: "versions",
+        header: t("plans.col.versions"),
+        cell: ({ row }) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {row.original.publishedVersionNumber != null ? (
+              <Badge variant="default">
+                {t("plans.version.publishedBadge", {
+                  version: row.original.publishedVersionNumber,
+                })}
               </Badge>
+            ) : (
+              <Badge variant="outline">{t("plans.version.unpublished")}</Badge>
             )}
-        </div>
-      ),
-    },
-    { accessorKey: "durationLabel", header: "Duration" },
-    { accessorKey: "priceLabel", header: "Price" },
-    { accessorKey: "entitlementsCount", header: "Entitlements" },
-    {
-      accessorKey: "status",
-      header: "Status",
-      cell: ({ row }) => (
-        <Badge variant={row.original.status === "active" ? "default" : "secondary"} className="capitalize">
-          {row.original.status}
-        </Badge>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: ({ row }) => (
-        <PermissionGuard permission="membership_plans.duplicate">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setDupTarget(row.original);
-              setDupCode(`${row.original.planCode}-COPY`);
-              setDupName(`${row.original.name} (Copy)`);
-            }}
-          >
-            <Copy className="size-4" aria-hidden="true" />
-          </Button>
-        </PermissionGuard>
-      ),
-    },
-  ];
+            {row.original.hasPendingApproval && (
+              <Badge variant="secondary">{t("plans.version.pendingApproval")}</Badge>
+            )}
+            {row.original.latestVersionNumber !== row.original.publishedVersionNumber &&
+              row.original.latestVersionNumber != null && (
+                <Badge variant="outline">
+                  {t("plans.version.tag", {
+                    version: row.original.latestVersionNumber,
+                    status: formatStatusLabel(
+                      row.original.latestVersionStatus,
+                      locale,
+                      "plans.versionStatus",
+                    ),
+                  })}
+                </Badge>
+              )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "durationLabel",
+        header: t("plans.col.duration"),
+        cell: ({ row }) => formatDurationLabel(row.original.durationLabel),
+      },
+      {
+        accessorKey: "priceLabel",
+        header: t("plans.col.price"),
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block font-mono text-xs">
+            {formatPriceLabel(row.original.priceLabel)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "entitlementsCount",
+        header: t("plans.col.entitlements"),
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block">
+            {formatLocaleNumber(row.original.entitlementsCount, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: t("plans.col.status"),
+        cell: ({ row }) => (
+          <Badge variant={row.original.status === "active" ? "default" : "secondary"}>
+            {formatStatusLabel(row.original.status, locale, "plans.status")}
+          </Badge>
+        ),
+      },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => (
+          <PermissionGuard permission="membership_plans.duplicate">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("plans.duplicate.action")}
+              title={t("plans.duplicate.action")}
+              onClick={() => {
+                setDupTarget(row.original);
+                setDupCode(`${row.original.planCode}-COPY`);
+                setDupName(t("plans.duplicate.nameSuffix", { name: row.original.name }));
+              }}
+            >
+              <Copy className="size-4" aria-hidden="true" />
+            </Button>
+          </PermissionGuard>
+        ),
+      },
+    ],
+    [t, locale, formatDurationLabel, formatPriceLabel],
+  );
 
   return (
     <ProtectedRoute permission="membership_plans.view" screenCode="SCR-PLN-01">
       <div className="space-y-6">
         <PageHeader
-          title="Membership Plans"
-          description="Versioned plan builder with immutable snapshots, dynamic entitlements, policies, and approval workflow."
+          title={t("plans.title")}
+          description={t("plans.subtitle")}
           actions={
             <div className="flex flex-wrap items-center gap-3">
               <PermissionGuard permission="settings.update">
                 <div className="flex items-center gap-2 rounded-md border px-3 py-1.5">
                   <Label htmlFor="requirePlanApproval" className="text-xs whitespace-nowrap">
-                    Require Approval
+                    {t("plans.requireApproval")}
                   </Label>
                   <Switch
                     id="requirePlanApproval"
@@ -186,7 +250,7 @@ function MembershipPlansPage() {
                 <Button asChild size="sm">
                   <Link to="/membership-plans/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    New Plan
+                    {t("plans.newPlan")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -201,34 +265,35 @@ function MembershipPlansPage() {
             columns={columns}
             data={query.data?.items ?? []}
             isLoading={query.isPending}
-            searchPlaceholder="Search plans by name or code..."
+            searchPlaceholder={t("plans.searchPlaceholder")}
           />
         )}
 
         <Dialog open={Boolean(dupTarget)} onOpenChange={(o) => !o && setDupTarget(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Duplicate Membership Plan</DialogTitle>
+              <DialogTitle>{t("plans.duplicate.title")}</DialogTitle>
               <DialogDescription>
-                Clone {dupTarget?.name} into a new draft plan (v1).
+                {t("plans.duplicate.description", { name: dupTarget?.name ?? "" })}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-2">
               <div className="space-y-1">
-                <Label>New Plan Code</Label>
+                <Label>{t("plans.duplicate.newCode")}</Label>
                 <Input
+                  dir="ltr"
                   value={dupCode}
                   onChange={(e) => setDupCode(e.target.value.toUpperCase())}
                 />
               </div>
               <div className="space-y-1">
-                <Label>New Plan Name</Label>
+                <Label>{t("plans.duplicate.newName")}</Label>
                 <Input value={dupName} onChange={(e) => setDupName(e.target.value)} />
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDupTarget(null)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 disabled={duplicateMutation.isPending || !dupCode || !dupName}
@@ -243,7 +308,7 @@ function MembershipPlansPage() {
                   })
                 }
               >
-                Duplicate Plan
+                {t("plans.duplicate.submit")}
               </Button>
             </DialogFooter>
           </DialogContent>

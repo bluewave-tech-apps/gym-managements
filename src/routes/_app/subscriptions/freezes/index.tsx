@@ -12,7 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { freezeRequestsQueryOptions } from "@/features/subscriptions/queries";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
+import { formatStatusLabel } from "@/lib/i18n/index";
+import { formatLocaleDate, formatLocaleNumber } from "@/lib/i18n-utils";
 
 export const Route = createFileRoute("/_app/subscriptions/freezes/")({
   head: () => ({ meta: [{ title: `Freeze Requests · ${APP_NAME}` }] }),
@@ -31,33 +34,9 @@ interface FreezeRow {
   status: string;
 }
 
-const columns: ColumnDef<FreezeRow>[] = [
-  {
-    accessorKey: "subscriptionNumber",
-    header: "Subscription",
-    cell: ({ row }) => (
-      <Link
-        to="/subscriptions/freezes/$freezeId"
-        params={{ freezeId: row.original.id }}
-        className="font-mono text-xs font-medium text-primary hover:underline"
-      >
-        {row.original.subscriptionNumber}
-      </Link>
-    ),
-  },
-  { accessorKey: "memberName", header: "Member" },
-  { accessorKey: "branchName", header: "Branch" },
-  { id: "window", header: "Dates", cell: ({ row }) => `${row.original.startDate} → ${row.original.endDate}` },
-  { accessorKey: "plannedDays", header: "Days" },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.status}</Badge>,
-  },
-];
-
 function FreezeRequestsPage() {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
+  useDocumentTitle("subscriptions.freezes.title");
   const [status, setStatus] = React.useState("all");
   const query = useQuery(
     freezeRequestsQueryOptions({
@@ -66,6 +45,52 @@ function FreezeRequestsPage() {
       pageSize: 50,
     }),
   );
+
+  const columns = React.useMemo<ColumnDef<FreezeRow>[]>(() => {
+    const arrow = dir === "rtl" ? "←" : "→";
+    return [
+      {
+        accessorKey: "subscriptionNumber",
+        header: t("subscriptions.col.subscription"),
+        cell: ({ row }) => (
+          <Link
+            to="/subscriptions/freezes/$freezeId"
+            params={{ freezeId: row.original.id }}
+            dir="ltr"
+            className="inline-block font-mono text-xs font-medium text-primary hover:underline"
+          >
+            {row.original.subscriptionNumber}
+          </Link>
+        ),
+      },
+      { accessorKey: "memberName", header: t("subscriptions.col.member") },
+      { accessorKey: "branchName", header: t("subscriptions.col.branch") },
+      {
+        id: "window",
+        header: t("subscriptions.col.dates"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {formatLocaleDate(row.original.startDate, locale)} {arrow}{" "}
+            {formatLocaleDate(row.original.endDate, locale)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "plannedDays",
+        header: t("subscriptions.col.days"),
+        cell: ({ row }) => formatLocaleNumber(row.original.plannedDays, locale),
+      },
+      {
+        accessorKey: "status",
+        header: t("subscriptions.col.status"),
+        cell: ({ row }) => (
+          <Badge variant="outline">
+            {formatStatusLabel(row.original.status, locale, "subscriptions.status")}
+          </Badge>
+        ),
+      },
+    ];
+  }, [t, locale, dir]);
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
@@ -86,12 +111,12 @@ function FreezeRequestsPage() {
             <SelectTrigger className="w-48"><SelectValue placeholder={t("subscriptions.status.all")} /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("subscriptions.status.all")}</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="rejected">Rejected</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="pending">{t("subscriptions.status.pending")}</SelectItem>
+              <SelectItem value="approved">{t("subscriptions.status.approved")}</SelectItem>
+              <SelectItem value="active">{t("subscriptions.status.active")}</SelectItem>
+              <SelectItem value="completed">{t("subscriptions.status.completed")}</SelectItem>
+              <SelectItem value="rejected">{t("subscriptions.status.rejected")}</SelectItem>
+              <SelectItem value="cancelled">{t("subscriptions.status.cancelled")}</SelectItem>
             </SelectContent>
           </Select>
         </div>

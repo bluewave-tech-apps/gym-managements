@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f172a" />
     <title>Offline — Gym Management</title>
+    <script>
+      (function () {
+        try {
+          var c = document.cookie.match(/(?:^|;\s*)gym_app_locale=([^;]+)/);
+          var v = c ? decodeURIComponent(c[1]) : localStorage.getItem("gym_app_locale");
+          if (v === "ar") {
+            document.documentElement.lang = "ar";
+            document.documentElement.dir = "rtl";
+            document.title = "غير متصل — إدارة النادي";
+          }
+        } catch (e) {}
+      })();
+    </script>
     <style>
       :root {
         color-scheme: light dark;
@@ -98,16 +111,28 @@
   </head>
   <body>
     <main class="card" role="main">
-      <div class="badge">You are currently offline</div>
-      <h1>Waiting for connection</h1>
-      <p class="muted">
+      <div class="badge" id="offline-badge">You are currently offline</div>
+      <h1 id="offline-title">Waiting for connection</h1>
+      <p class="muted" id="offline-desc">
         This page has not been cached yet. Any changes already saved on this device are preserved
         safely and will synchronize automatically when connectivity returns.
       </p>
       <div class="actions">
-        <button class="primary" type="button" onclick="window.location.reload()">Try again</button>
-        <a class="secondary" href="/">Go to cached home</a>
+        <button class="primary" id="offline-retry" type="button" onclick="window.location.reload()">
+          Try again
+        </button>
+        <a class="secondary" id="offline-home" href="/">Go to cached home</a>
       </div>
     </main>
+    <script>
+      if (document.documentElement.lang === "ar") {
+        document.getElementById("offline-badge").textContent = "أنت غير متصل حاليًا";
+        document.getElementById("offline-title").textContent = "في انتظار الاتصال بالإنترنت";
+        document.getElementById("offline-desc").textContent =
+          "لم يتم حفظ هذه الصفحة محليًا بعد. جميع التغييرات المحفوظة على هذا الجهاز آمنة وستتم مزامنتها تلقائيًا عند عودة الاتصال.";
+        document.getElementById("offline-retry").textContent = "إعادة المحاولة";
+        document.getElementById("offline-home").textContent = "العودة إلى الرئيسية";
+      }
+    </script>
   </body>
 </html>
