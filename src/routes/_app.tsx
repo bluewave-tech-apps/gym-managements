@@ -76,7 +76,7 @@ export const Route = createFileRoute("/_app")({
       !location.pathname.startsWith("/account/mfa") &&
       !location.pathname.startsWith("/mfa-challenge")
     ) {
-      throw redirect({ to: "/account/mfa/" as "/mfa-challenge" });
+      throw redirect({ to: "/account/mfa/setup" });
     }
 
     if (!offlineMode && !session.mfaEnrollmentRequired && !session.mfaRequired) {

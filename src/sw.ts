@@ -50,6 +50,7 @@ const AUTH_PATH_PREFIXES = [
   "/reset-password",
   "/verify-email",
   "/mfa-challenge",
+  "/account/mfa",
   "/account-suspended",
   "/session-expired",
   "/invitations/",

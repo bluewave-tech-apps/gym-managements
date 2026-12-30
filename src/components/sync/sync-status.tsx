@@ -31,27 +31,27 @@ export function SyncStatusIndicator() {
     variant === "danger"
       ? t("sync.status.sessionExpired")
       : variant === "offline"
-        ? "Offline"
+        ? t("sync.badge.offline")
         : variant === "syncing"
-          ? "Syncing…"
+          ? t("sync.badge.syncing")
           : variant === "warning"
-            ? `${attention} alert${attention === 1 ? "" : "s"}`
+            ? `${attention} ${attention === 1 ? t("sync.badge.alert") : t("sync.badge.alerts")}`
             : variant === "pending"
-              ? `${state.pendingCount} pending`
-              : "Online";
+              ? `${state.pendingCount} ${t("sync.badge.pending")}`
+              : t("sync.badge.online");
 
   const badgeClass = cn(
-    "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
-    variant === "online" && "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-    variant === "offline" && "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
-    variant === "syncing" && "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-    variant === "pending" && "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    variant === "warning" && "border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300",
+    "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors whitespace-nowrap sm:min-h-8 sm:min-w-0",
+    variant === "online" && "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+    variant === "offline" && "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200",
+    variant === "syncing" && "border-sky-500/40 bg-sky-500/10 text-sky-800 dark:text-sky-300",
+    variant === "pending" && "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
+    variant === "warning" && "border-orange-500/40 bg-orange-500/10 text-orange-800 dark:text-orange-200",
     variant === "danger" && "border-destructive/40 bg-destructive/10 text-destructive",
   );
 
   return (
-    <Link to="/sync" className={badgeClass} aria-label={`Sync status: ${label}`}>
+    <Link to="/sync" className={badgeClass} aria-label={`${t("sync.badge.ariaPrefix")}: ${label}`}>
       {variant === "offline" ? (
         <CloudOff className="size-3.5 shrink-0" aria-hidden="true" />
       ) : variant === "syncing" ? (
@@ -67,7 +67,7 @@ export function SyncStatusIndicator() {
       )}
       <span className="hidden sm:inline">{label}</span>
       {state.pendingCount > 0 || attention > 0 ? (
-        <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-current/15 px-1 text-[10px] font-semibold sm:hidden">
+        <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-current/15 px-1 text-[10px] font-semibold tabular-nums sm:hidden">
           {state.pendingCount + attention}
         </span>
       ) : null}
@@ -125,14 +125,16 @@ export function SyncStatusBanner() {
                 : `${t("sync.status.attention")} (${attention})`}
         </span>
         {state.pendingCount > 0 ? (
-          <span className="opacity-80">· {state.pendingCount} pending</span>
+          <span className="tabular-nums opacity-80">
+            · {state.pendingCount} {t("sync.badge.pending")}
+          </span>
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {isDanger ? (
-          <Button asChild size="sm" variant="destructive" className="h-7 text-xs">
-            <Link to="/login">Sign in</Link>
+          <Button asChild size="sm" variant="destructive" className="min-h-9 text-xs sm:min-h-7">
+            <Link to="/login">{t("userMenu.signIn")}</Link>
           </Button>
         ) : (
           <>
@@ -140,7 +142,7 @@ export function SyncStatusBanner() {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs"
+                className="min-h-9 text-xs sm:min-h-7"
                 disabled={state.isSyncing}
                 onClick={() => void syncEngine.syncNow("banner_manual")}
               >
@@ -152,8 +154,8 @@ export function SyncStatusBanner() {
                 {t("sync.action.syncNow")}
               </Button>
             ) : null}
-            <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
-              <Link to="/sync">Open Sync Center</Link>
+            <Button asChild size="sm" variant="ghost" className="min-h-9 text-xs sm:min-h-7">
+              <Link to="/sync">{t("sync.badge.openCenter")}</Link>
             </Button>
           </>
         )}

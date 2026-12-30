@@ -25,8 +25,8 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      aria-label="Mobile quick navigation"
-      className="bg-background/95 supports-[backdrop-filter]:bg-background/85 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur md:hidden"
+      aria-label={t("a11y.mobileNav")}
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <ul className="grid grid-cols-5">
@@ -43,22 +43,28 @@ export function MobileBottomNav() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-colors",
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  active ? "text-brand" : "text-muted-foreground hover:text-foreground",
                 )}
               >
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="bg-brand absolute inset-x-3 top-0 h-0.5 rounded-b-full"
+                  />
+                ) : null}
                 <span
                   className={cn(
                     "relative flex items-center justify-center rounded-full",
                     item.emphasize
                       ? active
-                        ? "bg-primary text-primary-foreground size-9 shadow-sm"
-                        : "bg-primary/10 text-primary size-9"
+                        ? "bg-brand text-brand-foreground size-9"
+                        : "bg-brand/10 text-brand size-9"
                       : "size-6",
                   )}
                 >
                   <Icon className={item.emphasize ? "size-4.5" : "size-5"} aria-hidden="true" />
                   {typeof item.badge === "number" && item.badge > 0 ? (
-                    <span className="bg-destructive text-destructive-foreground absolute -end-2 -top-1 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold">
+                    <span className="bg-destructive absolute -end-2 -top-1 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white tabular-nums">
                       {item.badge > 99 ? "99+" : item.badge}
                     </span>
                   ) : null}

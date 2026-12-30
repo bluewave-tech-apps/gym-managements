@@ -1,7 +1,17 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { KeyRound, LogOut, ShieldCheck, UserCircle2 } from "lucide-react";
+import {
+  KeyRound,
+  Languages,
+  LogOut,
+  Monitor,
+  Moon,
+  ShieldCheck,
+  Sun,
+  UserCircle2,
+} from "lucide-react";
+import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -22,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { sessionQueryOptions } from "@/features/auth/queries";
+import { useI18n } from "@/lib/i18n";
 import { clearUserCachesOnLogout } from "@/lib/offline/db";
 import { syncEngine } from "@/lib/offline/sync-engine";
 import { logoutFn } from "@/server/functions/auth";
@@ -39,6 +50,8 @@ function getInitials(name: string): string {
 export function UserMenu() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { locale, setLocale, t } = useI18n();
+  const { setTheme } = useTheme();
   const { data: session } = useQuery(sessionQueryOptions);
   const pendingCount = useSyncState((s) => s.pendingCount + s.failedCount);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = React.useState(false);
@@ -62,7 +75,7 @@ export function UserMenu() {
     syncEngine.stop();
     queryClient.clear();
     setConfirmLogoutOpen(false);
-    toast.success("Signed out");
+    toast.success(t("userMenu.signedOut"));
     await navigate({ to: "/login" });
   };
 
@@ -77,7 +90,7 @@ export function UserMenu() {
         await performLogout(pendingCount > 0);
         return;
       }
-      toast.error("Unable to sign out right now.");
+      toast.error(t("userMenu.signOutError"));
     },
   });
 
@@ -91,8 +104,13 @@ export function UserMenu() {
 
   if (!session) {
     return (
-      <Button variant="outline" size="sm" onClick={() => void navigate({ to: "/login" })}>
-        Sign in
+      <Button
+        variant="outline"
+        size="sm"
+        className="min-h-11 md:min-h-9"
+        onClick={() => void navigate({ to: "/login" })}
+      >
+        {t("userMenu.signIn")}
       </Button>
     );
   }
@@ -101,82 +119,110 @@ export function UserMenu() {
 
   return (
     <>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-9 gap-2 px-2" aria-label="Account menu">
-          <Avatar className="size-7">
-            <AvatarFallback className="text-xs">{getInitials(session.fullName) || "U"}</AvatarFallback>
-          </Avatar>
-          <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">
-            {session.fullName}
-          </span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{session.fullName}</p>
-            <p className="truncate text-xs text-muted-foreground">{session.email}</p>
-            {activeOrg ? (
-              <p className="truncate text-xs text-muted-foreground">{activeOrg.organizationName}</p>
-            ) : null}
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => void navigate({ to: "/account/change-password" })}>
-          <KeyRound className="size-4" aria-hidden="true" />
-          Change password
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void navigate({ to: "/account/mfa/setup" })}>
-          <ShieldCheck className="size-4" aria-hidden="true" />
-          MFA security
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void navigate({ to: "/register-request/status" })}>
-          <UserCircle2 className="size-4" aria-hidden="true" />
-          Registration requests
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={handleSignOutClick}
-          disabled={logoutMutation.isPending}
-          className="text-destructive focus:text-destructive"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          Sign out
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            className="min-h-11 gap-2 px-2 md:min-h-9"
+            aria-label={t("a11y.accountMenu")}
+          >
+            <Avatar className="size-7">
+              <AvatarFallback className="text-xs">
+                {getInitials(session.fullName) || "U"}
+              </AvatarFallback>
+            </Avatar>
+            <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">
+              {session.fullName}
+            </span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuLabel className="font-normal">
+            <div className="flex flex-col space-y-1">
+              <p className="text-sm font-medium leading-none">{session.fullName}</p>
+              <p className="truncate text-xs text-muted-foreground">{session.email}</p>
+              {activeOrg ? (
+                <p className="truncate text-xs text-muted-foreground">{activeOrg.organizationName}</p>
+              ) : null}
+            </div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => void navigate({ to: "/account/change-password" })}>
+            <KeyRound className="size-4" aria-hidden="true" />
+            {t("userMenu.changePassword")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void navigate({ to: "/account/mfa/setup" })}>
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            {t("userMenu.mfaSecurity")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void navigate({ to: "/register-request/status" })}>
+            <UserCircle2 className="size-4" aria-hidden="true" />
+            {t("userMenu.registrationRequests")}
+          </DropdownMenuItem>
 
-    <Dialog open={confirmLogoutOpen} onOpenChange={setConfirmLogoutOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Unsynced offline operations</DialogTitle>
-          <DialogDescription>
-            You have {pendingCount} unsynced local operation{pendingCount === 1 ? "" : "s"} on this
-            device. You can synchronize now, or sign out and keep them safely stored locally until
-            you sign back in. Read-only cached records will be cleared immediately.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2 sm:justify-end">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setConfirmLogoutOpen(false);
-              void syncEngine.syncNow("pre_logout");
-            }}
+          {/* Language & Theme controls surfaced inside menu on mobile (< sm) */}
+          <DropdownMenuSeparator className="sm:hidden" />
+          <DropdownMenuItem
+            className="sm:hidden"
+            onSelect={() => setLocale(locale === "en" ? "ar" : "en")}
           >
-            Sync now first
-          </Button>
-          <Button
-            variant="destructive"
+            <Languages className="size-4" aria-hidden="true" />
+            <span className="flex-1">{t("userMenu.language")}</span>
+            <span className="text-xs text-muted-foreground">{t("locale.switch")}</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem className="sm:hidden" onSelect={() => setTheme("light")}>
+            <Sun className="size-4" aria-hidden="true" />
+            {t("userMenu.theme")}: {t("userMenu.themeLight")}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="sm:hidden" onSelect={() => setTheme("dark")}>
+            <Moon className="size-4" aria-hidden="true" />
+            {t("userMenu.theme")}: {t("userMenu.themeDark")}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="sm:hidden" onSelect={() => setTheme("system")}>
+            <Monitor className="size-4" aria-hidden="true" />
+            {t("userMenu.theme")}: {t("userMenu.themeSystem")}
+          </DropdownMenuItem>
+
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={handleSignOutClick}
             disabled={logoutMutation.isPending}
-            onClick={() => logoutMutation.mutate()}
+            className="text-destructive focus:text-destructive"
           >
-            Sign out &amp; keep pending ops
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  </>
+            <LogOut className="size-4" aria-hidden="true" />
+            {t("userMenu.signOut")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={confirmLogoutOpen} onOpenChange={setConfirmLogoutOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("userMenu.unsyncedTitle")} ({pendingCount})
+            </DialogTitle>
+            <DialogDescription>{t("userMenu.unsyncedDescription")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmLogoutOpen(false);
+                void syncEngine.syncNow("pre_logout");
+              }}
+            >
+              {t("userMenu.syncFirst")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={logoutMutation.isPending}
+              onClick={() => logoutMutation.mutate()}
+            >
+              {t("userMenu.signOutKeepPending")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

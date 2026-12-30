@@ -198,7 +198,7 @@ export const loginFn = createServerFn({ method: "POST" })
       return { status: "mfa_required", redirectTo: "/mfa-challenge" };
     }
     if (policyRequiresMfa && !hasVerifiedMfaFactor) {
-      return { status: "mfa_enrollment_required", redirectTo: "/account/mfa" };
+      return { status: "mfa_enrollment_required", redirectTo: "/account/mfa/setup" };
     }
 
     return {

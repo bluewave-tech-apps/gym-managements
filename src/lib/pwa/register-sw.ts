@@ -22,6 +22,8 @@ export function registerServiceWorker(onSyncTrigger?: SyncTriggerCallback): () =
   initPwaClientEnvironment();
 
   const onBeforeInstall = (event: Event) => {
+    const { isStandalone, installDismissed } = pwaStore.state;
+    if (isStandalone || installDismissed) return;
     event.preventDefault();
     setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
   };

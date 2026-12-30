@@ -1,6 +1,7 @@
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,19 +18,29 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const { t } = useI18n();
+
   return (
     <div
       role="alert"
-      className={cn("flex flex-col items-center justify-center gap-2 py-10 text-center", className)}
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-8 text-center",
+        className,
+      )}
     >
-      <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
-        <AlertCircle className="size-6 text-destructive" aria-hidden="true" />
+      <div className="flex size-11 items-center justify-center rounded-full bg-destructive/10">
+        <AlertCircle className="size-5 text-destructive" aria-hidden="true" />
       </div>
-      <p className="font-medium">Something went wrong</p>
-      <p className="max-w-sm text-sm text-muted-foreground">{getErrorMessage(error)}</p>
+      <p className="text-sm font-medium text-foreground">{t("error.title")}</p>
+      <p className="max-w-sm text-xs text-muted-foreground sm:text-sm">{getErrorMessage(error)}</p>
       {onRetry ? (
-        <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
-          Try again
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-2 min-h-11 px-4 sm:min-h-9"
+          onClick={onRetry}
+        >
+          {t("error.retry")}
         </Button>
       ) : null}
     </div>
