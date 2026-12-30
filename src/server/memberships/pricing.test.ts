@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { calculateSubscriptionPricing, fromMinorUnits, moneyEquals, toMinorUnits } from "./pricing";
+import {
+  calculateSubscriptionPricing,
+  computeNetExclTax,
+  fromMinorUnits,
+  moneyEquals,
+  toMinorUnits,
+} from "./pricing";
 
 describe("membership pricing", () => {
   it("converts minor units without float drift", () => {
@@ -50,8 +56,45 @@ describe("membership pricing", () => {
       taxInclusive: true,
     });
     expect(res.taxInclusive).toBe(true);
+    expect(res.netExclTax).toBe("1000.00");
     expect(res.taxAmount).toBe("140.00");
+    expect(res.taxRatePercent).toBe(14);
     expect(res.finalPrice).toBe("1140.00");
+  });
+
+  it("matches 350.00 at 14% for both inclusive and exclusive modes", () => {
+    const incl = calculateSubscriptionPricing({
+      basePrice: "350.00",
+      minAllowedPrice: "100.00",
+      discountAmount: "0.00",
+      taxRatePercent: 14,
+      taxInclusive: true,
+    });
+    expect(incl.netExclTax).toBe("307.02");
+    expect(incl.taxAmount).toBe("42.98");
+    expect(incl.finalPrice).toBe("350.00");
+    expect(incl.taxInclusive).toBe(true);
+    expect(incl.taxRatePercent).toBe(14);
+
+    const excl = calculateSubscriptionPricing({
+      basePrice: "350.00",
+      minAllowedPrice: "100.00",
+      discountAmount: "0.00",
+      taxRatePercent: 14,
+      taxInclusive: false,
+    });
+    expect(excl.netExclTax).toBe("350.00");
+    expect(excl.taxAmount).toBe("49.00");
+    expect(excl.finalPrice).toBe("399.00");
+    expect(excl.taxInclusive).toBe(false);
+    expect(excl.taxRatePercent).toBe(14);
+  });
+
+  it("computes netExclTax deterministically for inclusive and exclusive totals", () => {
+    expect(computeNetExclTax("350.00", "0.00", "42.98", true)).toBe("307.02");
+    expect(computeNetExclTax("350.00", "50.00", "36.84", true)).toBe("263.16");
+    expect(computeNetExclTax("350.00", "0.00", "49.00", false)).toBe("350.00");
+    expect(computeNetExclTax("350.00", "50.00", "42.00", false)).toBe("300.00");
   });
 
   it("rejects negative or out-of-bounds pricing inputs", () => {

@@ -16,7 +16,9 @@ export interface PricingResult {
   originalPrice: string;
   discountAmount: string;
   taxableSubtotal: string;
+  netExclTax: string;
   taxAmount: string;
+  taxRatePercent: number;
   finalPrice: string;
   taxInclusive: boolean;
   discountPercent: number;
@@ -45,6 +47,18 @@ export function fromMinorUnits(minor: number): string {
 /** Strictly compare two monetary values in minor units. */
 export function moneyEquals(a: number | string, b: number | string): boolean {
   return toMinorUnits(a) === toMinorUnits(b);
+}
+
+/** Compute the net (pre-tax) amount deterministically in minor units. */
+export function computeNetExclTax(
+  originalPrice: number | string,
+  discountAmount: number | string,
+  taxAmount: number | string,
+  taxInclusive: boolean,
+): string {
+  const taxableMinor = toMinorUnits(originalPrice) - toMinorUnits(discountAmount);
+  const netMinor = taxInclusive ? taxableMinor - toMinorUnits(taxAmount) : taxableMinor;
+  return fromMinorUnits(netMinor);
 }
 
 /** Calculate subscription pricing deterministically using minor units. */
@@ -79,6 +93,8 @@ export function calculateSubscriptionPricing(input: PricingInput): PricingResult
     finalMinor = taxableSubtotalMinor + taxMinor;
   }
 
+  const netExclTaxMinor = taxInclusive ? taxableSubtotalMinor - taxMinor : taxableSubtotalMinor;
+
   const discountPercent =
     originalMinor === 0 ? 0 : Math.round((discountMinor / originalMinor) * 10000) / 100;
 
@@ -86,7 +102,9 @@ export function calculateSubscriptionPricing(input: PricingInput): PricingResult
     originalPrice: fromMinorUnits(originalMinor),
     discountAmount: fromMinorUnits(discountMinor),
     taxableSubtotal: fromMinorUnits(taxableSubtotalMinor),
+    netExclTax: fromMinorUnits(netExclTaxMinor),
     taxAmount: fromMinorUnits(taxMinor),
+    taxRatePercent: taxRate,
     finalPrice: fromMinorUnits(finalMinor),
     taxInclusive,
     discountPercent,

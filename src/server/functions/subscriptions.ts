@@ -24,7 +24,7 @@ import {
   evaluateFreezeRequest,
 } from "@/server/memberships/freeze";
 import { assertValidTransition, type SubscriptionStatus, type PaymentStatus } from "@/server/memberships/lifecycle";
-import { calculateSubscriptionPricing } from "@/server/memberships/pricing";
+import { calculateSubscriptionPricing, computeNetExclTax } from "@/server/memberships/pricing";
 import {
   cancelOrSuspendSubscriptionSchema,
   createSubscriptionSchema,
@@ -326,6 +326,10 @@ export const getSubscriptionDetailsFn = createServerFn({ method: "GET" })
         membership_plans: { select: { id: true, plan_code: true, name: true } },
         branches: { select: { id: true, name: true, timezone: true } },
         subscription_benefit_snapshots: { orderBy: { benefit_code: "asc" } },
+        subscription_plan_snapshots: {
+          select: { tax_rate_percent: true, tax_inclusive: true },
+          take: 1,
+        },
         membership_freezes: { orderBy: { created_at: "desc" } },
         subscription_status_history: {
           include: { app_users: { select: { full_name: true } } },
@@ -387,6 +391,14 @@ export const getSubscriptionDetailsFn = createServerFn({ method: "GET" })
             taxAmount: sub.tax_amount.toFixed(2),
             finalPrice: sub.final_price.toFixed(2),
             currencyCode: sub.currency_code,
+            taxInclusive: sub.tax_inclusive,
+            taxRatePercent: Number(sub.subscription_plan_snapshots[0]?.tax_rate_percent ?? 0),
+            netExclTax: computeNetExclTax(
+              sub.original_price.toFixed(2),
+              sub.discount_amount.toFixed(2),
+              sub.tax_amount.toFixed(2),
+              sub.tax_inclusive,
+            ),
           }
         : null,
       canViewPayments,
@@ -529,6 +541,7 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
           original_price: preview.pricing.originalPrice,
           discount_amount: preview.pricing.discountAmount,
           tax_amount: preview.pricing.taxAmount,
+          tax_inclusive: preview.pricing.taxInclusive,
           final_price: preview.pricing.finalPrice,
           currency_code: preview.currencyCode,
           payment_status: "pending",
@@ -560,6 +573,7 @@ export const createSubscriptionFn = createServerFn({ method: "POST" })
           tax_rate_percent: Number(preview.activePrice.tax_rate_percent) > 0
             ? Number(preview.activePrice.tax_rate_percent)
             : Number(preview.settings?.default_tax_rate_percent ?? 0),
+          tax_inclusive: preview.pricing.taxInclusive,
           final_amount: preview.pricing.finalPrice,
           entitlements_snapshot: preview.benefitsSnapshot as unknown as Prisma.InputJsonValue,
           restrictions_snapshot: (restrictions ?? {}) as unknown as Prisma.InputJsonValue,
@@ -738,6 +752,7 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
           original_price: preview.pricing.originalPrice,
           discount_amount: preview.pricing.discountAmount,
           tax_amount: preview.pricing.taxAmount,
+          tax_inclusive: preview.pricing.taxInclusive,
           final_price: preview.pricing.finalPrice,
           currency_code: preview.currencyCode,
           payment_status: "pending",
@@ -769,6 +784,7 @@ export const renewSubscriptionFn = createServerFn({ method: "POST" })
           tax_rate_percent: Number(preview.activePrice.tax_rate_percent) > 0
             ? Number(preview.activePrice.tax_rate_percent)
             : Number(preview.settings?.default_tax_rate_percent ?? 0),
+          tax_inclusive: preview.pricing.taxInclusive,
           final_amount: preview.pricing.finalPrice,
           entitlements_snapshot: preview.benefitsSnapshot as unknown as Prisma.InputJsonValue,
           restrictions_snapshot: (renewalRestrictions ?? {}) as unknown as Prisma.InputJsonValue,

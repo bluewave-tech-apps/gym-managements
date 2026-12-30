@@ -5,7 +5,7 @@ import { getPrisma } from "@/server/db/client";
 import { checkUserPermission, requireActiveSession, requirePermission } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getRequestMeta } from "@/server/auth/cookies";
-import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
+import { logAuditEvent, logSecurityEvent, type AuditChangeInput } from "@/server/lib/audit";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { generateInvitationToken, hashInvitationToken } from "@/server/lib/security";
 import { generateQrCredential, normalizeNationalId, normalizePhone } from "@/server/memberships/codes";
@@ -34,7 +34,7 @@ import {
 import type { Prisma } from "@/server/db/generated/prisma/client";
 import {
   extendedMemberSearchSchema,
-  extendedMembershipSettingsSchema,
+  updateMembershipSettingsSchema,
 } from "@/features/members/schemas-extended";
 import { isoDateToUtcDate, toIsoDateString } from "@/server/memberships/dates";
 import { listParamsSchema } from "@/features/organization/schemas";
@@ -146,8 +146,59 @@ export const getMembershipSettingsFn = createServerFn({ method: "GET" })
     };
   });
 
+type MutableMembershipSettingKey = Exclude<
+  keyof z.output<typeof updateMembershipSettingsSchema>,
+  "organizationId"
+>;
+
+const MEMBERSHIP_SETTING_COLUMN_MAP = {
+  requireNationalId: "require_national_id",
+  requireVerifiedAccountForActiveMember: "require_verified_account_for_active_member",
+  duplicatePhonePolicy: "duplicate_phone_policy",
+  duplicateNationalIdPolicy: "duplicate_national_id_policy",
+  multiBranchAccessMode: "multi_branch_access_mode",
+  defaultTaxRatePercent: "default_tax_rate_percent",
+  maxAutoDiscountPercent: "max_auto_discount_percent",
+  expiringSoonDays: "expiring_soon_days",
+  qrAutoIssueOnMemberCreate: "qr_auto_issue_on_member_create",
+  memberCodePrefix: "member_code_prefix",
+  subscriptionCodePrefix: "subscription_code_prefix",
+  paymentCodePrefix: "payment_code_prefix",
+  refundCodePrefix: "refund_code_prefix",
+  autoGenerateMemberCode: "auto_generate_member_code",
+  memberCodeFormat: "member_code_format",
+  requireDateOfBirth: "require_date_of_birth",
+  requireProfilePhoto: "require_profile_photo",
+  duplicateDetectionEnabled: "duplicate_detection_enabled",
+  allowSharedPhones: "allow_shared_phones",
+  guardianRequiredForMinors: "guardian_required_for_minors",
+  minorAgeThreshold: "minor_age_threshold",
+  medicalProfileEnabled: "medical_profile_enabled",
+  memberAgreementRequired: "member_agreement_required",
+  privacyConsentRequired: "privacy_consent_required",
+  enableMemberTags: "enable_member_tags",
+  enableMemberNotes: "enable_member_notes",
+  enableImport: "enable_import",
+  enableExport: "enable_export",
+  enableMemberMerge: "enable_member_merge",
+  defaultCountryCode: "default_country_code",
+} as const satisfies Record<MutableMembershipSettingKey, string>;
+
+const DECIMAL_SETTING_COLUMNS = new Set<string>([
+  "default_tax_rate_percent",
+  "max_auto_discount_percent",
+]);
+
+function normalizeSettingValue(column: string, value: unknown): unknown {
+  if (value === undefined || value === null) return value;
+  if (DECIMAL_SETTING_COLUMNS.has(column)) return Number(value);
+  return value;
+}
+
 export const updateMembershipSettingsFn = createServerFn({ method: "POST" })
-  .validator((input: unknown) => extendedMembershipSettingsSchema.parse(input))
+  .validator((input: z.input<typeof updateMembershipSettingsSchema>) =>
+    updateMembershipSettingsSchema.parse(input),
+  )
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
@@ -156,43 +207,45 @@ export const updateMembershipSettingsFn = createServerFn({ method: "POST" })
     const meta = getRequestMeta();
 
     return prisma.$transaction(async (tx) => {
-      const payload = {
-        require_national_id: data.requireNationalId,
-        require_verified_account_for_active_member: data.requireVerifiedAccountForActiveMember,
-        duplicate_phone_policy: data.duplicatePhonePolicy,
-        duplicate_national_id_policy: data.duplicateNationalIdPolicy,
-        multi_branch_access_mode: data.multiBranchAccessMode,
-        default_tax_rate_percent: data.defaultTaxRatePercent,
-        max_auto_discount_percent: data.maxAutoDiscountPercent,
-        expiring_soon_days: data.expiringSoonDays,
-        qr_auto_issue_on_member_create: data.qrAutoIssueOnMemberCreate,
-        member_code_prefix: data.memberCodePrefix,
-        subscription_code_prefix: data.subscriptionCodePrefix,
-        payment_code_prefix: data.paymentCodePrefix,
-        refund_code_prefix: data.refundCodePrefix,
-        auto_generate_member_code: data.autoGenerateMemberCode,
-        member_code_format: data.memberCodeFormat,
-        require_date_of_birth: data.requireDateOfBirth,
-        require_profile_photo: data.requireProfilePhoto,
-        duplicate_detection_enabled: data.duplicateDetectionEnabled,
-        allow_shared_phones: data.allowSharedPhones,
-        guardian_required_for_minors: data.guardianRequiredForMinors,
-        minor_age_threshold: data.minorAgeThreshold,
-        medical_profile_enabled: data.medicalProfileEnabled,
-        member_agreement_required: data.memberAgreementRequired,
-        privacy_consent_required: data.privacyConsentRequired,
-        enable_member_tags: data.enableMemberTags,
-        enable_member_notes: data.enableMemberNotes,
-        enable_import: data.enableImport,
-        enable_export: data.enableExport,
-        enable_member_merge: data.enableMemberMerge,
-        default_country_code: data.defaultCountryCode,
-        updated_by: session.userId,
-      };
+      const existing = await tx.membership_settings.findUnique({
+        where: { organization_id: orgId },
+      });
+
+      const patch: Record<string, unknown> = {};
+      const changes: AuditChangeInput[] = [];
+      const existingRecord = existing as Record<string, unknown> | null;
+
+      for (const key of Object.keys(MEMBERSHIP_SETTING_COLUMN_MAP) as MutableMembershipSettingKey[]) {
+        const nextRaw = data[key];
+        if (nextRaw === undefined) continue;
+        const column = MEMBERSHIP_SETTING_COLUMN_MAP[key];
+        patch[column] = nextRaw;
+
+        const prevValue = existingRecord
+          ? normalizeSettingValue(column, existingRecord[column])
+          : null;
+        const nextValue = normalizeSettingValue(column, nextRaw);
+        if (!Object.is(prevValue, nextValue)) {
+          changes.push({
+            fieldName: column,
+            oldValue: prevValue,
+            newValue: nextValue,
+          });
+        }
+      }
+
+      const updateData = patch as Prisma.membership_settingsUncheckedUpdateInput;
       const updated = await tx.membership_settings.upsert({
         where: { organization_id: orgId },
-        create: { organization_id: orgId, ...payload },
-        update: payload,
+        create: {
+          organization_id: orgId,
+          ...(patch as Omit<Prisma.membership_settingsUncheckedCreateInput, "organization_id">),
+          updated_by: session.userId,
+        },
+        update: {
+          ...updateData,
+          updated_by: session.userId,
+        },
       });
 
       await logAuditEvent(
@@ -202,6 +255,7 @@ export const updateMembershipSettingsFn = createServerFn({ method: "POST" })
           action: "membership_settings.updated",
           entityType: "membership_settings",
           entityId: orgId,
+          changes,
           ...meta,
         },
         tx,

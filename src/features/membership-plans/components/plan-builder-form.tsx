@@ -17,7 +17,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
-import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
+import { formatLocaleCurrency, formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
+import { calculateSubscriptionPricing } from "@/server/memberships/pricing";
 
 export interface CurrencyOption {
   id: string;
@@ -569,7 +570,23 @@ export function PlanBuilderForm({
               )}
             </CardHeader>
             <CardContent className="space-y-4">
-              {values.prices.map((price, idx) => (
+              {values.prices.map((price, idx) => {
+                const currencyCode =
+                  currencies.find((c) => c.id === price.currencyId)?.code ?? "EGP";
+                let taxPreview: ReturnType<typeof calculateSubscriptionPricing> | null = null;
+                try {
+                  taxPreview = calculateSubscriptionPricing({
+                    basePrice: price.amount,
+                    minAllowedPrice: price.minAllowedPrice,
+                    discountAmount: price.defaultDiscountAmount,
+                    taxRatePercent: price.taxRatePercent,
+                    taxInclusive: price.taxInclusive,
+                  });
+                } catch {
+                  taxPreview = null;
+                }
+                const taxInclusiveId = `plan-price-tax-inclusive-${idx}`;
+                return (
                 <div key={idx} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3">
                   <div className="space-y-1">
                     <Label>{t("plans.builder.pricing.currency")}</Label>
@@ -668,6 +685,7 @@ export function PlanBuilderForm({
                   <div className="flex items-end justify-between gap-2">
                     <div className="flex items-center gap-2 pb-2">
                       <Switch
+                        id={taxInclusiveId}
                         disabled={disabled}
                         checked={price.taxInclusive}
                         onCheckedChange={(c) => {
@@ -676,7 +694,9 @@ export function PlanBuilderForm({
                           update("prices", next);
                         }}
                       />
-                      <span className="text-xs">{t("plans.builder.pricing.taxInclusive")}</span>
+                      <Label htmlFor={taxInclusiveId} className="text-xs font-normal cursor-pointer">
+                        {t("plans.builder.pricing.taxInclusive")}
+                      </Label>
                     </div>
                     {!readOnly && values.prices.length > 1 && (
                       <Button
@@ -691,8 +711,57 @@ export function PlanBuilderForm({
                       </Button>
                     )}
                   </div>
+                  <div className="sm:col-span-3 rounded-md border bg-muted/40 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-muted-foreground">
+                        {t("plans.builder.pricing.previewTitle")}
+                      </span>
+                      <Badge variant={price.taxInclusive ? "secondary" : "outline"}>
+                        {price.taxInclusive
+                          ? t("plans.builder.pricing.taxModeInclusive")
+                          : t("plans.builder.pricing.taxModeExclusive")}
+                      </Badge>
+                    </div>
+                    {taxPreview ? (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            {t("plans.builder.pricing.previewNet")}
+                          </span>
+                          <span dir="ltr" className="font-mono tabular-nums">
+                            {formatLocaleCurrency(taxPreview.netExclTax, currencyCode, locale)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            {t("plans.builder.pricing.previewTax", {
+                              rate: formatLocaleNumber(taxPreview.taxRatePercent, locale),
+                              mode: taxPreview.taxInclusive
+                                ? t("plans.builder.pricing.previewIncluded")
+                                : t("plans.builder.pricing.previewAdded"),
+                            })}
+                          </span>
+                          <span dir="ltr" className="font-mono tabular-nums">
+                            {taxPreview.taxInclusive ? "" : "+"}
+                            {formatLocaleCurrency(taxPreview.taxAmount, currencyCode, locale)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 font-semibold">
+                          <span>{t("plans.builder.pricing.previewTotal")}</span>
+                          <span dir="ltr" className="font-mono tabular-nums">
+                            {formatLocaleCurrency(taxPreview.finalPrice, currencyCode, locale)}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-muted-foreground">
+                        {t("plans.builder.pricing.previewInvalid")}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              ))}
+                );
+              })}
             </CardContent>
           </Card>
         </TabsContent>

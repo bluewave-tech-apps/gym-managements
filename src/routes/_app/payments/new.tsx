@@ -8,6 +8,7 @@ import { APP_NAME } from "@/config/app";
 import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { PageHeader } from "@/components/shared/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -223,8 +224,13 @@ function CreatePaymentPage() {
                   <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span>{" "}
                   <span>{formatLocaleDate(sub.endDate, locale)}</span>
                 </div>
-                <div className="sm:col-span-2 border-t pt-2 mt-1 flex flex-wrap justify-between gap-2">
-                  <div className="text-xs text-muted-foreground flex flex-wrap gap-3">
+                <div className="sm:col-span-2 border-t pt-2 mt-1 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
+                    <Badge variant={sub.pricing.taxInclusive ? "secondary" : "outline"} className="text-[11px]">
+                      {sub.pricing.taxInclusive
+                        ? t("subscriptions.tax.inclusive")
+                        : t("subscriptions.tax.exclusive")}
+                    </Badge>
                     <span>
                       {t("payments.form.basePrice")}:{" "}
                       <span dir="ltr" className="font-mono tabular-nums">
@@ -237,10 +243,24 @@ function CreatePaymentPage() {
                         -{formatLocaleCurrency(sub.pricing.discountAmount, sub.pricing.currencyCode, locale)}
                       </span>
                     </span>
+                    {sub.pricing.taxInclusive ? (
+                      <span>
+                        {t("subscriptions.detail.netExclTax")}{" "}
+                        <span dir="ltr" className="font-mono tabular-nums">
+                          {formatLocaleCurrency(sub.pricing.netExclTax, sub.pricing.currencyCode, locale)}
+                        </span>
+                      </span>
+                    ) : null}
                     <span>
-                      {t("payments.form.tax")}:{" "}
+                      {t("subscriptions.tax.labelWithRateAndMode", {
+                        rate: formatLocaleNumber(sub.pricing.taxRatePercent, locale),
+                        mode: sub.pricing.taxInclusive
+                          ? t("subscriptions.tax.includedBadge")
+                          : t("subscriptions.tax.addedBadge"),
+                      })}{" "}
                       <span dir="ltr" className="font-mono tabular-nums">
-                        +{formatLocaleCurrency(sub.pricing.taxAmount, sub.pricing.currencyCode, locale)}
+                        {sub.pricing.taxInclusive ? "" : "+"}
+                        {formatLocaleCurrency(sub.pricing.taxAmount, sub.pricing.currencyCode, locale)}
                       </span>
                     </span>
                   </div>

@@ -203,6 +203,15 @@ const en = {
   "plans.builder.pricing.defaultDiscount": "Default Discount",
   "plans.builder.pricing.taxRate": "Tax Rate (%)",
   "plans.builder.pricing.taxInclusive": "Tax incl.",
+  "plans.builder.pricing.taxModeInclusive": "Tax Inclusive",
+  "plans.builder.pricing.taxModeExclusive": "Tax Exclusive",
+  "plans.builder.pricing.previewTitle": "Tax Breakdown Preview",
+  "plans.builder.pricing.previewNet": "Net (excl. tax)",
+  "plans.builder.pricing.previewTax": "Tax ({rate}% · {mode})",
+  "plans.builder.pricing.previewIncluded": "Included",
+  "plans.builder.pricing.previewAdded": "Added",
+  "plans.builder.pricing.previewTotal": "Final Total",
+  "plans.builder.pricing.previewInvalid": "Enter valid price, minimum, and discount values to preview tax.",
 
   // Builder: Entitlements
   "plans.builder.entitlements.title": "Dynamic Entitlements",
@@ -599,6 +608,15 @@ const ar: Record<keyof typeof en, string> = {
   "plans.builder.pricing.defaultDiscount": "الخصم الافتراضي",
   "plans.builder.pricing.taxRate": "نسبة الضريبة (%)",
   "plans.builder.pricing.taxInclusive": "شامل الضريبة",
+  "plans.builder.pricing.taxModeInclusive": "شامل الضريبة",
+  "plans.builder.pricing.taxModeExclusive": "غير شامل الضريبة",
+  "plans.builder.pricing.previewTitle": "معاينة تفصيل الضريبة",
+  "plans.builder.pricing.previewNet": "الصافي قبل الضريبة",
+  "plans.builder.pricing.previewTax": "الضريبة ({rate}% · {mode})",
+  "plans.builder.pricing.previewIncluded": "مشمولة",
+  "plans.builder.pricing.previewAdded": "مضافة",
+  "plans.builder.pricing.previewTotal": "الإجمالي النهائي",
+  "plans.builder.pricing.previewInvalid": "أدخل قيماً صالحة للسعر والحد الأدنى والخصم لمعاينة الضريبة.",
 
   // Builder: Entitlements
   "plans.builder.entitlements.title": "المزايا الديناميكية",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { duplicatePolicyEnum, memberStatusEnum } from "./schemas";
+import { membershipSettingsSchema, memberStatusEnum } from "./schemas";
 
 const isoDate = z
   .string()
@@ -151,42 +151,8 @@ export const wizardRegisterMemberSchema = z
   })
   .strict();
 
-export const extendedMembershipSettingsSchema = z
-  .object({
-    organizationId: z.string().uuid().optional(),
-    requireNationalId: z.boolean(),
-    requireVerifiedAccountForActiveMember: z.boolean(),
-    duplicatePhonePolicy: duplicatePolicyEnum,
-    duplicateNationalIdPolicy: duplicatePolicyEnum,
-    multiBranchAccessMode: z.enum([
-      "all_branches",
-      "home_branch_only",
-      "selected_branches",
-    ]),
-    defaultTaxRatePercent: z.number().min(0).max(100),
-    maxAutoDiscountPercent: z.number().min(0).max(100),
-    expiringSoonDays: z.number().int().min(1).max(60),
-    qrAutoIssueOnMemberCreate: z.boolean(),
-    memberCodePrefix: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9]{2,8}$/),
-    subscriptionCodePrefix: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9]{2,8}$/),
-    paymentCodePrefix: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9]{2,8}$/),
-    refundCodePrefix: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z0-9]{2,8}$/),
+export const extendedMembershipSettingsSchema = membershipSettingsSchema
+  .extend({
     // Extended Members Management policies
     autoGenerateMemberCode: z.boolean(),
     memberCodeFormat: z
@@ -215,6 +181,21 @@ export const extendedMembershipSettingsSchema = z
       .regex(/^[A-Z]{2}$/),
   })
   .strict();
+
+export const updateMembershipSettingsSchema = extendedMembershipSettingsSchema
+  .partial()
+  .strict()
+  .refine(
+    (data) =>
+      Object.entries(data).some(
+        ([key, value]) => key !== "organizationId" && value !== undefined,
+      ),
+    "At least one membership setting field must be provided",
+  );
+
+export type UpdateMembershipSettingsInput = z.input<
+  typeof updateMembershipSettingsSchema
+>;
 
 export const memberContactUpsertSchema = z
   .object({

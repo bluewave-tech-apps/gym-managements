@@ -4,6 +4,10 @@ import {
   memberStatusSchema,
   registerMemberSchema,
 } from "./schemas";
+import {
+  extendedMembershipSettingsSchema,
+  updateMembershipSettingsSchema,
+} from "./schemas-extended";
 
 const BRANCH_ID = "11111111-1111-4111-8111-111111111111";
 const MEMBER_ID = "22222222-2222-4222-8222-222222222222";
@@ -80,5 +84,119 @@ describe("members schemas", () => {
       refundCodePrefix: "REF",
     });
     expect(bad.success).toBe(false);
+  });
+
+  it("extends membershipSettingsSchema with all extended policy fields", () => {
+    const core = {
+      requireNationalId: false,
+      requireVerifiedAccountForActiveMember: false,
+      duplicatePhonePolicy: "block" as const,
+      duplicateNationalIdPolicy: "warn" as const,
+      multiBranchAccessMode: "all_branches" as const,
+      defaultTaxRatePercent: 14,
+      maxAutoDiscountPercent: 10,
+      expiringSoonDays: 7,
+      qrAutoIssueOnMemberCreate: true,
+      memberCodePrefix: "MEM",
+      subscriptionCodePrefix: "SUB",
+      paymentCodePrefix: "PAY",
+      refundCodePrefix: "REF",
+    };
+    const extended = {
+      autoGenerateMemberCode: true,
+      memberCodeFormat: "{PREFIX}-{SEQ:6}",
+      requireDateOfBirth: false,
+      requireProfilePhoto: false,
+      duplicateDetectionEnabled: true,
+      allowSharedPhones: true,
+      guardianRequiredForMinors: true,
+      minorAgeThreshold: 18,
+      medicalProfileEnabled: false,
+      memberAgreementRequired: true,
+      privacyConsentRequired: true,
+      enableMemberTags: true,
+      enableMemberNotes: true,
+      enableImport: true,
+      enableExport: true,
+      enableMemberMerge: true,
+      defaultCountryCode: "EG",
+    };
+
+    expect(extendedMembershipSettingsSchema.safeParse({ ...core, ...extended }).success).toBe(true);
+    expect(extendedMembershipSettingsSchema.safeParse(core).success).toBe(false);
+  });
+
+  it("supports partial updates via updateMembershipSettingsSchema while guarding empty/invalid patches", () => {
+    const orgCorePayload = {
+      requireNationalId: true,
+      requireVerifiedAccountForActiveMember: false,
+      duplicatePhonePolicy: "warn" as const,
+      duplicateNationalIdPolicy: "block" as const,
+      multiBranchAccessMode: "home_branch_only" as const,
+      defaultTaxRatePercent: 14,
+      maxAutoDiscountPercent: 15,
+      expiringSoonDays: 10,
+      qrAutoIssueOnMemberCreate: true,
+      memberCodePrefix: "MEM",
+      subscriptionCodePrefix: "SUB",
+      paymentCodePrefix: "PAY",
+      refundCodePrefix: "REF",
+    };
+    const membersPagePayload = {
+      autoGenerateMemberCode: true,
+      memberCodePrefix: "GYM",
+      memberCodeFormat: "{PREFIX}-{YYYY}-{SEQ:5}",
+      minorAgeThreshold: 18,
+      defaultCountryCode: "eg",
+      requireNationalId: false,
+      requireDateOfBirth: true,
+      requireProfilePhoto: false,
+      duplicateDetectionEnabled: true,
+      allowSharedPhones: false,
+      guardianRequiredForMinors: true,
+      medicalProfileEnabled: true,
+      memberAgreementRequired: true,
+      privacyConsentRequired: true,
+      enableMemberTags: true,
+      enableMemberNotes: true,
+      enableImport: true,
+      enableExport: true,
+      enableMemberMerge: false,
+    };
+
+    expect(updateMembershipSettingsSchema.safeParse(orgCorePayload).success).toBe(true);
+    const parsedMembers = updateMembershipSettingsSchema.safeParse(membersPagePayload);
+    expect(parsedMembers.success).toBe(true);
+    if (parsedMembers.success) {
+      expect(parsedMembers.data.defaultCountryCode).toBe("EG");
+    }
+
+    expect(updateMembershipSettingsSchema.safeParse({}).success).toBe(false);
+    expect(
+      updateMembershipSettingsSchema.safeParse({
+        organizationId: BRANCH_ID,
+      }).success,
+    ).toBe(false);
+    expect(
+      updateMembershipSettingsSchema.safeParse({
+        requireNationalId: true,
+        unknownFlag: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      updateMembershipSettingsSchema.safeParse({
+        memberCodeFormat: "{PREFIX}-0001",
+      }).success,
+    ).toBe(false);
+    expect(
+      updateMembershipSettingsSchema.safeParse({
+        minorAgeThreshold: 10,
+      }).success,
+    ).toBe(false);
+    expect(
+      updateMembershipSettingsSchema.safeParse({
+        defaultCountryCode: "EGY",
+      }).success,
+    ).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -249,6 +250,14 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
           {step === 3 && preview ? (
             <div className="space-y-4 text-sm">
               <div className="grid gap-3 sm:grid-cols-2 rounded-md border p-4">
+                <div className="sm:col-span-2 flex items-center justify-between gap-2 border-b pb-2">
+                  <span className="font-medium">{t("subscriptions.detail.pricingSnapshot")}</span>
+                  <Badge variant={preview.taxInclusive ? "secondary" : "outline"}>
+                    {preview.taxInclusive
+                      ? t("subscriptions.tax.inclusive")
+                      : t("subscriptions.tax.exclusive")}
+                  </Badge>
+                </div>
                 <div>
                   <span className="text-muted-foreground">{t("subscriptions.wizard.period")}</span>{" "}
                   {formatLocaleDate(preview.startDate, locale)} {arrow}{" "}
@@ -261,25 +270,41 @@ export function SubscriptionWizard({ defaultMemberId }: { defaultMemberId?: stri
                 </div>
                 <div>
                   <span className="text-muted-foreground">{t("subscriptions.wizard.basePrice")}</span>{" "}
-                  <span dir="ltr" className="font-mono">
+                  <span dir="ltr" className="font-mono tabular-nums">
                     {formatLocaleCurrency(preview.originalPrice, preview.currencyCode, locale)}
                   </span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">{t("subscriptions.wizard.discount")}</span>{" "}
-                  <span dir="ltr" className="font-mono">
+                  <span dir="ltr" className="font-mono tabular-nums">
                     -{formatLocaleCurrency(preview.discountAmount, preview.currencyCode, locale)}
                   </span>
                 </div>
+                {preview.taxInclusive ? (
+                  <div>
+                    <span className="text-muted-foreground">{t("subscriptions.wizard.netExclTax")}</span>{" "}
+                    <span dir="ltr" className="font-mono tabular-nums">
+                      {formatLocaleCurrency(preview.netExclTax, preview.currencyCode, locale)}
+                    </span>
+                  </div>
+                ) : null}
                 <div>
-                  <span className="text-muted-foreground">{t("subscriptions.wizard.tax")}</span>{" "}
-                  <span dir="ltr" className="font-mono">
-                    +{formatLocaleCurrency(preview.taxAmount, preview.currencyCode, locale)}
+                  <span className="text-muted-foreground">
+                    {t("subscriptions.tax.labelWithRateAndMode", {
+                      rate: formatLocaleNumber(preview.taxRatePercent, locale),
+                      mode: preview.taxInclusive
+                        ? t("subscriptions.tax.includedBadge")
+                        : t("subscriptions.tax.addedBadge"),
+                    })}
+                  </span>{" "}
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    {preview.taxInclusive ? "" : "+"}
+                    {formatLocaleCurrency(preview.taxAmount, preview.currencyCode, locale)}
                   </span>
                 </div>
                 <div className="font-semibold text-base">
                   {t("subscriptions.wizard.totalDue")}{" "}
-                  <span dir="ltr" className="font-mono">
+                  <span dir="ltr" className="font-mono tabular-nums">
                     {formatLocaleCurrency(preview.finalPrice, preview.currencyCode, locale)}
                   </span>
                 </div>

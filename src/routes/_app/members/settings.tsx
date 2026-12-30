@@ -14,9 +14,11 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { membershipSettingsQueryOptions } from "@/features/members/queries";
+import { updateMembershipSettingsSchema } from "@/features/members/schemas-extended";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
+import { translateValidationError } from "@/lib/i18n/validation";
 import { membershipKeys } from "@/lib/query-keys";
 import { updateMembershipSettingsFn } from "@/server/functions/members";
 
@@ -39,17 +41,51 @@ function MembersSettingsPage() {
   }, [q.data]);
 
   const save = useMutation({
-    mutationFn: () => {
-      if (!form) throw new Error(t("members.settings.notLoaded"));
-      const { organizationId: _org, ...rest } = form;
-      return updateMembershipSettingsFn({ data: rest });
-    },
+    mutationFn: (payload: typeof updateMembershipSettingsSchema._output) =>
+      updateMembershipSettingsFn({ data: payload }),
     onSuccess: async () => {
       toast.success(t("members.settings.savedToast"));
       await qc.invalidateQueries({ queryKey: membershipKeys.membershipSettings() });
     },
     onError: (e) => toast.error(getLocalizedErrorMessage(e, locale)),
   });
+
+  const handleSave = () => {
+    if (!form) {
+      toast.error(t("members.settings.notLoaded"));
+      return;
+    }
+    const parsed = updateMembershipSettingsSchema.safeParse({
+      autoGenerateMemberCode: form.autoGenerateMemberCode,
+      memberCodePrefix: form.memberCodePrefix,
+      memberCodeFormat: form.memberCodeFormat,
+      minorAgeThreshold: form.minorAgeThreshold,
+      defaultCountryCode: form.defaultCountryCode,
+      requireNationalId: form.requireNationalId,
+      requireDateOfBirth: form.requireDateOfBirth,
+      requireProfilePhoto: form.requireProfilePhoto,
+      duplicateDetectionEnabled: form.duplicateDetectionEnabled,
+      allowSharedPhones: form.allowSharedPhones,
+      guardianRequiredForMinors: form.guardianRequiredForMinors,
+      medicalProfileEnabled: form.medicalProfileEnabled,
+      memberAgreementRequired: form.memberAgreementRequired,
+      privacyConsentRequired: form.privacyConsentRequired,
+      enableMemberTags: form.enableMemberTags,
+      enableMemberNotes: form.enableMemberNotes,
+      enableImport: form.enableImport,
+      enableExport: form.enableExport,
+      enableMemberMerge: form.enableMemberMerge,
+    });
+    if (!parsed.success) {
+      toast.error(
+        parsed.error.issues[0]
+          ? translateValidationError(parsed.error.issues[0], locale)
+          : t("org.settings.invalidMembershipValues"),
+      );
+      return;
+    }
+    save.mutate(parsed.data);
+  };
 
   if (q.isLoading || !form) return <Skeleton className="h-96 w-full" />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -81,7 +117,7 @@ function MembersSettingsPage() {
                   {t("common.back")}
                 </Link>
               </Button>
-              <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>
+              <Button size="sm" disabled={save.isPending} onClick={handleSave}>
                 <Save className="size-4" />
                 {save.isPending ? t("members.settings.saving") : t("members.settings.saveButton")}
               </Button>

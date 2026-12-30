@@ -322,31 +322,52 @@ function SubscriptionDetailPage() {
 
               {sub.canViewPayments && sub.pricing ? (
                 <Card>
-                  <CardHeader>
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
                     <CardTitle className="text-base">{t("subscriptions.detail.pricingSnapshot")}</CardTitle>
+                    <Badge variant={sub.pricing.taxInclusive ? "secondary" : "outline"}>
+                      {sub.pricing.taxInclusive
+                        ? t("subscriptions.tax.inclusive")
+                        : t("subscriptions.tax.exclusive")}
+                    </Badge>
                   </CardHeader>
                   <CardContent className="space-y-1 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <span>{t("subscriptions.detail.base")}</span>
-                      <span dir="ltr" className="font-mono">
+                      <span dir="ltr" className="font-mono tabular-nums">
                         {formatLocaleCurrency(sub.pricing.originalPrice, sub.pricing.currencyCode, locale)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span>{t("subscriptions.detail.discount")}</span>
-                      <span dir="ltr" className="font-mono">
+                      <span dir="ltr" className="font-mono tabular-nums">
                         -{formatLocaleCurrency(sub.pricing.discountAmount, sub.pricing.currencyCode, locale)}
                       </span>
                     </div>
+                    {sub.pricing.taxInclusive ? (
+                      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                        <span>{t("subscriptions.detail.netExclTax")}</span>
+                        <span dir="ltr" className="font-mono tabular-nums">
+                          {formatLocaleCurrency(sub.pricing.netExclTax, sub.pricing.currencyCode, locale)}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="flex items-center justify-between gap-2">
-                      <span>{t("subscriptions.detail.tax")}</span>
-                      <span dir="ltr" className="font-mono">
-                        +{formatLocaleCurrency(sub.pricing.taxAmount, sub.pricing.currencyCode, locale)}
+                      <span>
+                        {t("subscriptions.tax.labelWithRateAndMode", {
+                          rate: formatLocaleNumber(sub.pricing.taxRatePercent, locale),
+                          mode: sub.pricing.taxInclusive
+                            ? t("subscriptions.tax.includedBadge")
+                            : t("subscriptions.tax.addedBadge"),
+                        })}
+                      </span>
+                      <span dir="ltr" className="font-mono tabular-nums">
+                        {sub.pricing.taxInclusive ? "" : "+"}
+                        {formatLocaleCurrency(sub.pricing.taxAmount, sub.pricing.currencyCode, locale)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t pt-1 font-semibold">
                       <span>{t("subscriptions.detail.final")}</span>
-                      <span dir="ltr" className="font-mono">
+                      <span dir="ltr" className="font-mono tabular-nums">
                         {formatLocaleCurrency(sub.pricing.finalPrice, sub.pricing.currencyCode, locale)}
                       </span>
                     </div>
