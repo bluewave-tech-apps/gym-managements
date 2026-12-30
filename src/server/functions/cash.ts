@@ -8,6 +8,7 @@ import { resolveActiveOrgId } from "@/server/auth/context";
 import { getRequestMeta } from "@/server/auth/cookies";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { calculateCashShiftSummary } from "@/server/finance/cash";
+import { assertSupportedCurrency } from "@/server/finance/currency";
 import {
   closeCashShiftSchema,
   createCashRegisterSchema,
@@ -413,7 +414,12 @@ export const openCashShiftFn = createServerFn({ method: "POST" })
     if (!employee) {
       throw AppError.validation("An active employee profile is required to open a cash register shift.");
     }
-    const currencyCode = data.currencyCode ?? org?.currency_code ?? "USD";
+    if (!org && !data.currencyCode) {
+      throw AppError.notFound("Organization");
+    }
+    const rawCurrencyCode = data.currencyCode ?? org!.currency_code;
+    const supportedCurrency = await assertSupportedCurrency(prisma, rawCurrencyCode);
+    const currencyCode = supportedCurrency.code;
 
     const res = await prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<

@@ -77,6 +77,9 @@ function CreatePaymentPage() {
   const isTransfer = selectedMethod?.code === "bank_transfer";
   const sub = subDetailQuery.data;
   const shift = activeShiftQuery.data;
+  const shiftCurrencyMismatch = Boolean(
+    isCash && shift && sub?.pricing && shift.currencyCode !== sub.pricing.currencyCode,
+  );
 
   const submitMutation = useMutation({
     mutationFn: async () => {
@@ -151,7 +154,7 @@ function CreatePaymentPage() {
   const canSubmit = isOffline
     ? Boolean(sub?.pricing && selectedMethod && sub.status === "pending_payment")
     : Boolean(sub?.pricing && selectedMethod && sub.status === "pending_payment") &&
-      (!isCash || Boolean(shift)) &&
+      (!isCash || (Boolean(shift) && !shiftCurrencyMismatch)) &&
       (!isTransfer || transferRef.trim().length >= 3);
 
   return (
@@ -286,18 +289,42 @@ function CreatePaymentPage() {
 
             {isCash ? (
               shift ? (
-                <Alert>
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                  <AlertTitle>{t("payments.form.activeShiftTitle")}</AlertTitle>
-                  <AlertDescription>
-                    {t("payments.form.activeShiftDesc", {
-                      shiftNumber: shift.shiftNumber,
-                      registerName: shift.registerName,
-                      registerCode: shift.registerCode,
-                      amount: formatLocaleCurrency(shift.expectedClosingBalance, shift.currencyCode, locale),
-                    })}
-                  </AlertDescription>
-                </Alert>
+                shiftCurrencyMismatch && sub?.pricing ? (
+                  <Alert variant="destructive">
+                    <AlertCircle className="size-4" aria-hidden="true" />
+                    <AlertTitle>
+                      {t("payments.form.shiftCurrencyMismatchTitle", "Cash shift currency mismatch")}
+                    </AlertTitle>
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        {t(
+                          "payments.form.shiftCurrencyMismatchDesc",
+                          {
+                            shiftCurrency: shift.currencyCode,
+                            subscriptionCurrency: sub.pricing.currencyCode,
+                          },
+                          `Your active cash shift (${shift.shiftNumber}) is in ${shift.currencyCode}, but this subscription requires ${sub.pricing.currencyCode}. Close the shift and open one in ${sub.pricing.currencyCode}.`,
+                        )}
+                      </span>
+                      <Button asChild size="sm" variant="outline">
+                        <Link to="/cash/shifts">{t("payments.form.openShift")}</Link>
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <Alert>
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                    <AlertTitle>{t("payments.form.activeShiftTitle")}</AlertTitle>
+                    <AlertDescription>
+                      {t("payments.form.activeShiftDesc", {
+                        shiftNumber: shift.shiftNumber,
+                        registerName: shift.registerName,
+                        registerCode: shift.registerCode,
+                        amount: formatLocaleCurrency(shift.expectedClosingBalance, shift.currencyCode, locale),
+                      })}
+                    </AlertDescription>
+                  </Alert>
+                )
               ) : (
                 <Alert variant="destructive">
                   <AlertCircle className="size-4" aria-hidden="true" />

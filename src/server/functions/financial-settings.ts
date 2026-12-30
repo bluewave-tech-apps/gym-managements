@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
 import { requireActiveSession, requirePermission } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
@@ -22,11 +23,12 @@ export const getFinancialSettingsFn = createServerFn({ method: "GET" })
       prisma.financial_settings.findUnique({ where: { organization_id: orgId } }),
       prisma.membership_settings.findUnique({ where: { organization_id: orgId } }),
     ]);
+    if (!org) throw AppError.notFound("Organization");
 
     return {
       organizationId: orgId,
-      defaultCurrencyCode: org?.currency_code ?? "USD",
-      organizationTimezone: org?.timezone ?? "UTC",
+      defaultCurrencyCode: org.currency_code,
+      organizationTimezone: org.timezone,
       // financial_settings
       refundsEnabled: fs?.refunds_enabled ?? true,
       allowRefundAfterActivation: fs?.allow_refund_after_activation ?? true,

@@ -97,6 +97,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
             name: true,
             slug: true,
             status: true,
+            currency_code: true,
             organization_settings: {
               select: {
                 require_mfa_for_privileged: true,
@@ -152,6 +153,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
       m.organizations.organization_settings?.require_mfa_for_privileged ?? true,
     requireMfaForAllStaff: m.organizations.organization_settings?.require_mfa_for_all_staff ?? false,
     defaultLocale: m.organizations.organization_settings?.default_locale === "ar" ? "ar" : "en",
+    currencyCode: m.organizations.currency_code,
     roles: rolesByOrg.get(m.organization_id) ?? [],
   }));
 

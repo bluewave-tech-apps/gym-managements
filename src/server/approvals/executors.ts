@@ -143,7 +143,21 @@ export async function executeApprovedRequest(
       case "payments.refund": {
         const paymentId = String(payload.paymentId ?? "");
         const amount = String(payload.amount ?? "0");
-        const currencyCode = String(payload.currencyCode ?? "EGP");
+        let currencyCode = payload.currencyCode ? String(payload.currencyCode).trim().toUpperCase() : "";
+        if (!currencyCode) {
+          const payment = await tx.payments.findFirst({
+            where: { id: paymentId, organization_id: organizationId },
+            select: { currency_code: true },
+          });
+          if (!payment) {
+            return {
+              handled: true,
+              executionStatus: "execution_failed",
+              executionError: "Payment not found for refund approval.",
+            };
+          }
+          currencyCode = payment.currency_code;
+        }
         const reason = String(payload.reason ?? input.comments ?? "Approved refund");
         const referenceNumber = payload.referenceNumber ? String(payload.referenceNumber) : null;
         const idempotencyKey = payload.idempotencyKey ? String(payload.idempotencyKey) : `approval:${requestId}`;

@@ -17,6 +17,7 @@ import {
   customerTypesQueryOptions,
 } from "@/features/membership-plans/queries";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useOrgCurrency } from "@/hooks/use-org-currency";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
 import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
@@ -32,6 +33,7 @@ function NewPlanPage() {
   const { t, locale } = useI18n();
   useDocumentTitle("plans.create.title");
   const auth = useAuthorization();
+  const { currencyCode: orgCurrency } = useOrgCurrency();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -76,8 +78,10 @@ function NewPlanPage() {
             initialValues={makeDefaultPlanValues(
               currenciesQuery.data ?? [],
               t("plans.builder.basics.defaultChangeSummary"),
+              orgCurrency,
             )}
             currencies={currenciesQuery.data ?? []}
+            defaultCurrencyCode={orgCurrency}
             customerTypes={customerTypesQuery.data ?? []}
             benefitTypes={benefitsQuery.data ?? []}
             branches={auth.accessibleBranches}

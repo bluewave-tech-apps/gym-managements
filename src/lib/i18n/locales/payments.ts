@@ -147,6 +147,9 @@ const en = {
   "payments.form.noShiftDesc":
     "Cash payments require an active cash register shift assigned to you for this branch.",
   "payments.form.openShift": "Open Cash Shift",
+  "payments.form.shiftCurrencyMismatchTitle": "Cash shift currency mismatch",
+  "payments.form.shiftCurrencyMismatchDesc":
+    "Your active cash shift is in {shiftCurrency}, but this subscription requires {subscriptionCurrency}. Close the current shift and open one in {subscriptionCurrency}.",
   "payments.form.transferRef": "Transfer Reference *",
   "payments.form.transferRefPlaceholder": "e.g. TRX-987654321",
   "payments.form.bankName": "Bank Name",
@@ -333,6 +336,9 @@ const ar: Record<keyof typeof en, string> = {
   "payments.form.noShiftDesc":
     "تتطلب المدفوعات النقدية وردية خزينة نشطة ومسندة إليك في هذا الفرع.",
   "payments.form.openShift": "فتح وردية نقدية",
+  "payments.form.shiftCurrencyMismatchTitle": "عدم تطابق عملة وردية النقدية",
+  "payments.form.shiftCurrencyMismatchDesc":
+    "وردية النقدية النشطة بعملة {shiftCurrency}، بينما يتطلب هذا الاشتراك عملة {subscriptionCurrency}. أغلق الوردية الحالية وافتح وردية جديدة بعملة {subscriptionCurrency}.",
   "payments.form.transferRef": "مرجع التحويل *",
   "payments.form.transferRefPlaceholder": "مثال: TRX-987654321",
   "payments.form.bankName": "اسم البنك",

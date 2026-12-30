@@ -324,16 +324,32 @@ async function run() {
         throw new Error("System role 'org_owner' not found. Run database migrations first.");
       }
 
+      const currencyRes = await db.query(
+        `SELECT code, decimal_places, is_active FROM public.currencies WHERE code = $1`,
+        [config.orgCurrency],
+      );
+      if (currencyRes.rowCount === 0 || !currencyRes.rows[0].is_active) {
+        throw new Error(
+          `BOOTSTRAP_ORG_CURRENCY '${config.orgCurrency}' is missing or inactive in public.currencies.`,
+        );
+      }
+      if (Number(currencyRes.rows[0].decimal_places) > 2) {
+        throw new Error(
+          `BOOTSTRAP_ORG_CURRENCY '${config.orgCurrency}' (${currencyRes.rows[0].decimal_places} decimals) is not yet supported in V1.`,
+        );
+      }
+
       const orgRes = await db.query(
         `INSERT INTO public.organizations (name, slug, email, timezone, currency_code, status)
          VALUES ($1, $2, $3, $4, $5, 'active')
          ON CONFLICT (slug) DO UPDATE
            SET updated_at = public.organizations.updated_at
-         RETURNING id, (xmax = 0) AS inserted`,
+         RETURNING id, currency_code, (xmax = 0) AS inserted`,
         [config.orgName, config.orgSlug, config.email, config.orgTimezone, config.orgCurrency],
       );
       const organizationId = orgRes.rows[0].id;
       summary.organizationId = organizationId;
+      summary.organizationCurrency = orgRes.rows[0].currency_code;
       summary.organizationCreated = Boolean(orgRes.rows[0].inserted);
 
       await db.query(

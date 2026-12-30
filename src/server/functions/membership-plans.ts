@@ -320,7 +320,7 @@ export const listCurrenciesFn = createServerFn({ method: "GET" })
     await requireActiveSession();
     const prisma = getPrisma();
     const rows = await prisma.currencies.findMany({
-      where: { is_active: true },
+      where: { is_active: true, decimal_places: { lte: 2 } },
       orderBy: [{ code: "asc" }],
     });
     return rows.map((c) => ({

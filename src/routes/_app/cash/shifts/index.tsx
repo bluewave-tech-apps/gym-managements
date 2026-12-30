@@ -28,10 +28,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { CurrencySelect } from "@/features/finance/components/currency-select";
 import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { cashRegistersQueryOptions, cashShiftsListQueryOptions } from "@/features/finance/queries";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useOrgCurrency } from "@/hooks/use-org-currency";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleDateTime, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { financeKeys } from "@/lib/query-keys";
@@ -62,13 +64,22 @@ function CashShiftsPage() {
   const { t, locale } = useI18n();
   useDocumentTitle("finance.cash.shifts.title", "Cash Shifts");
 
+  const { currencyCode: orgCurrency } = useOrgCurrency();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
   const [registerId, setRegisterId] = React.useState("");
   const [openingBalance, setOpeningBalance] = React.useState("0");
+  const [currencyCode, setCurrencyCode] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [idempotencyKey] = React.useState(() => crypto.randomUUID());
+
+  React.useEffect(() => {
+    if (open && orgCurrency) {
+      setCurrencyCode(orgCurrency);
+    }
+  }, [open, orgCurrency]);
+  const effectiveCurrencyCode = currencyCode || orgCurrency || "";
 
   const shiftsQuery = useQuery(cashShiftsListQueryOptions({ page: 1, pageSize: 50 }));
   const registersQuery = useQuery(cashRegistersQueryOptions());
@@ -164,6 +175,7 @@ function CashShiftsPage() {
           branchId: selectedReg.branchId,
           registerId: selectedReg.id,
           openingBalance: Number(openingBalance),
+          ...(effectiveCurrencyCode ? { currencyCode: effectiveCurrencyCode } : {}),
           notes: notes.trim() || null,
           idempotencyKey,
         },
@@ -257,6 +269,16 @@ function CashShiftsPage() {
                 </Select>
               </div>
               <div className="space-y-1">
+                <Label htmlFor="open-currency">
+                  {t("finance.cash.shifts.currencyLabel", "Currency *")}
+                </Label>
+                <CurrencySelect
+                  id="open-currency"
+                  value={effectiveCurrencyCode}
+                  onValueChange={setCurrencyCode}
+                />
+              </div>
+              <div className="space-y-1">
                 <Label htmlFor="open-bal">
                   {t("finance.cash.shifts.openingBalanceLabel", "Opening Cash Balance *")}
                 </Label>
@@ -287,7 +309,12 @@ function CashShiftsPage() {
                 {t("finance.common.cancel", "Cancel")}
               </Button>
               <Button
-                disabled={openMutation.isPending || !selectedReg || Number(openingBalance) < 0}
+                disabled={
+                  openMutation.isPending ||
+                  !selectedReg ||
+                  !effectiveCurrencyCode ||
+                  Number(openingBalance) < 0
+                }
                 onClick={() => openMutation.mutate()}
               >
                 {t("finance.cash.shifts.openBtn", "Open Shift")}

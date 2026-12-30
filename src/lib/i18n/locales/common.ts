@@ -37,6 +37,7 @@ const en = {
   "common.member": "Member",
   "common.amount": "Amount",
   "common.currency": "Currency",
+  "common.currencySelectPlaceholder": "Select currency",
   "common.total": "Total",
   "common.yes": "Yes",
   "common.no": "No",
@@ -158,6 +159,21 @@ const en = {
   "userMenu.themeDark": "Dark",
   "userMenu.themeSystem": "System",
   "userMenu.language": "Language",
+  "organization.currency.cardTitle": "Regional & Default Currency",
+  "organization.currency.cardDescription":
+    "Sets the default currency for new membership plans, cash shifts, discounts, and financial reports across this organization.",
+  "organization.currency.label": "Default currency",
+  "organization.currency.save": "Update currency",
+  "organization.currency.savedToast": "Default currency updated to {currency}.",
+  "organization.currency.openShiftsTitle": "Cash shifts are currently open",
+  "organization.currency.openShiftsDesc":
+    "Close all {count} open cash shift(s) before changing the organization default currency.",
+  "organization.currency.confirmTitle": "Change default currency?",
+  "organization.currency.confirmDesc":
+    "Default currency will change from {from} to {to} for all new plans, cash shifts, discounts, and reports.",
+  "organization.currency.confirmDescWithRecords":
+    "Default currency will change from {from} to {to} for new plans, cash shifts, discounts, and reports. Existing plans, subscriptions, invoices, payments, and closed shifts will keep their original currency and will not be converted.",
+  "organization.currency.confirmAction": "Change currency",
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -197,6 +213,7 @@ const ar: Record<keyof typeof en, string> = {
   "common.member": "العضو",
   "common.amount": "المبلغ",
   "common.currency": "العملة",
+  "common.currencySelectPlaceholder": "اختر العملة",
   "common.total": "الإجمالي",
   "common.yes": "نعم",
   "common.no": "لا",
@@ -318,6 +335,21 @@ const ar: Record<keyof typeof en, string> = {
   "userMenu.themeDark": "داكن",
   "userMenu.themeSystem": "تلقائي",
   "userMenu.language": "اللغة",
+  "organization.currency.cardTitle": "الإعدادات الإقليمية والعملة الافتراضية",
+  "organization.currency.cardDescription":
+    "تحدد العملة الافتراضية لباقات العضوية الجديدة وورديات النقدية والخصومات والتقارير المالية في هذه المنشأة.",
+  "organization.currency.label": "العملة الافتراضية",
+  "organization.currency.save": "تحديث العملة",
+  "organization.currency.savedToast": "تم تحديث العملة الافتراضية إلى {currency}.",
+  "organization.currency.openShiftsTitle": "توجد ورديات نقدية مفتوحة حاليًا",
+  "organization.currency.openShiftsDesc":
+    "أغلق جميع الورديات النقدية المفتوحة ({count}) قبل تغيير العملة الافتراضية للمنشأة.",
+  "organization.currency.confirmTitle": "تغيير العملة الافتراضية؟",
+  "organization.currency.confirmDesc":
+    "سيتم تغيير العملة الافتراضية من {from} إلى {to} لجميع الباقات وورديات النقدية والخصومات والتقارير الجديدة.",
+  "organization.currency.confirmDescWithRecords":
+    "سيتم تغيير العملة الافتراضية من {from} إلى {to} للباقات وورديات النقدية والخصومات والتقارير الجديدة. ستحتفظ الباقات والاشتراكات والفواتير والمدفوعات والورديات المغلقة السابقة بعملتها الأصلية ولن يتم تحويلها.",
+  "organization.currency.confirmAction": "تغيير العملة",
 };
 
 export const commonMessages: BilingualNamespace<typeof en> = { en, ar };

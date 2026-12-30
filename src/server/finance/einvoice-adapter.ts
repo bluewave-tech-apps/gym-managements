@@ -63,14 +63,14 @@ export class UnconfiguredEInvoiceProvider implements ExternalInvoiceProvider {
     };
   }
 
-  async getDocumentStatus(_externalDocumentId: string): Promise<ExternalSubmissionResult> {
+  async getDocumentStatus(_externalDocumentId: string, currencyCode = ""): Promise<ExternalSubmissionResult> {
     return this.submitDocument({
       organizationId: "",
       branchId: "",
       documentType: "invoice",
       documentId: "",
       documentNumber: "",
-      currencyCode: "EGP",
+      currencyCode,
       totalAmount: "0.00",
       taxAmount: "0.00",
       issueDateIso: new Date().toISOString(),

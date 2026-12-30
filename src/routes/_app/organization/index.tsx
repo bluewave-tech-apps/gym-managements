@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrgCurrencyControl } from "@/features/organization/components/org-currency-control";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
@@ -74,11 +75,17 @@ function OrganizationPage() {
               </span>
               <span dir="ltr">{org.timezone}</span>
             </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">
-                {t("org.profile.currency")}
-              </span>
-              <span dir="ltr">{org.currency_code}</span>
+            <div className="space-y-2 border-t pt-3">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">
+                  {t("org.profile.currency")}
+                </span>
+              </div>
+              <OrgCurrencyControl
+                id="org-profile-currency"
+                currentCurrencyCode={org.currency_code}
+                compact
+              />
             </div>
           </CardContent>
         </Card>

@@ -159,8 +159,12 @@ const ALL_CHANNEL_CODES: Array<
 export function makeDefaultPlanValues(
   currencies: CurrencyOption[],
   defaultChangeSummary = "Initial draft",
+  defaultCurrencyCode?: string,
 ): PlanBuilderFormValues {
-  const egp = currencies.find((c) => c.code === "EGP") ?? currencies[0];
+  const preferred =
+    (defaultCurrencyCode
+      ? currencies.find((c) => c.code === defaultCurrencyCode)
+      : undefined) ?? currencies[0];
   return {
     planCode: "",
     planType: "standard",
@@ -173,10 +177,10 @@ export function makeDefaultPlanValues(
     branchAvailabilityMode: "all_branches",
     customerEligibilityMode: "all",
     changeSummary: defaultChangeSummary,
-    prices: egp
+    prices: preferred
       ? [
           {
-            currencyId: egp.id,
+            currencyId: preferred.id,
             amount: 1000,
             originalAmount: null,
             minAllowedPrice: 800,
@@ -240,6 +244,7 @@ interface PlanBuilderFormProps {
   readOnly?: boolean;
   initialValues: PlanBuilderFormValues;
   currencies: CurrencyOption[];
+  defaultCurrencyCode?: string;
   customerTypes: CustomerTypeOption[];
   benefitTypes: BenefitTypeOption[];
   branches: BranchOption[];
@@ -253,6 +258,7 @@ export function PlanBuilderForm({
   readOnly = false,
   initialValues,
   currencies,
+  defaultCurrencyCode,
   customerTypes,
   benefitTypes,
   branches,
@@ -537,7 +543,10 @@ export function PlanBuilderForm({
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    const defaultCurrency = currencies[0];
+                    const defaultCurrency =
+                      (defaultCurrencyCode
+                        ? currencies.find((c) => c.code === defaultCurrencyCode)
+                        : undefined) ?? currencies[0];
                     if (!defaultCurrency) return;
                     update("prices", [
                       ...values.prices,

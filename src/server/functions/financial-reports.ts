@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { Prisma } from "@/server/db/generated/prisma/client";
+import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
 import { requireActiveSession, requirePermission } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
@@ -26,7 +27,8 @@ export const getFinanceOverviewFn = createServerFn({ method: "GET" })
     const prisma = getPrisma();
 
     const org = await prisma.organizations.findUnique({ where: { id: orgId }, select: { currency_code: true } });
-    const currencyCode = data.currencyCode ?? org?.currency_code ?? "USD";
+    if (!org) throw AppError.notFound("Organization");
+    const currencyCode = data.currencyCode ?? org.currency_code;
     const todayIso = new Date().toISOString().slice(0, 10);
     const payDateFilter = buildDateRange(data.dateFrom ?? todayIso, data.dateTo ?? todayIso);
 

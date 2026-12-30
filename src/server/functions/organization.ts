@@ -2,9 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
-import { requireActiveSession, requirePermission } from "@/server/auth/authorization";
+import {
+  checkUserPermission,
+  requireActiveSession,
+  requirePermission,
+} from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getRequestMeta } from "@/server/auth/cookies";
+import {
+  assertCurrencyChangeAllowed,
+  assertSupportedCurrency,
+} from "@/server/finance/currency";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import {
   createBranchSchema,
@@ -13,6 +21,7 @@ import {
   suspendOrganizationSchema,
   toggleBranchStatusSchema,
   updateBranchSchema,
+  updateOrganizationCurrencySchema,
   updateOrganizationSchema,
   updateOrgSettingsSchema,
 } from "@/features/organization/schemas";
@@ -50,6 +59,8 @@ export const createOrganizationFn = createServerFn({ method: "POST" })
 
     const exists = await prisma.organizations.findUnique({ where: { slug: data.slug }, select: { id: true } });
     if (exists) throw AppError.conflict("An organization with this slug already exists.");
+
+    await assertSupportedCurrency(prisma, data.currencyCode);
 
     const created = await prisma.$transaction(async (tx) => {
       const org = await tx.organizations.create({
@@ -107,6 +118,18 @@ export const updateOrganizationFn = createServerFn({ method: "POST" })
       const existing = await tx.organizations.findUnique({ where: { id: orgId } });
       if (!existing) throw AppError.notFound("Organization");
 
+      await assertSupportedCurrency(tx, data.currencyCode);
+      if (existing.currency_code !== data.currencyCode) {
+        const openShiftsCount = await tx.cash_shifts.count({
+          where: { organization_id: orgId, status: "open" },
+        });
+        assertCurrencyChangeAllowed({
+          currentCurrencyCode: existing.currency_code,
+          nextCurrencyCode: data.currencyCode,
+          openShiftsCount,
+        });
+      }
+
       const updated = await tx.organizations.update({
         where: { id: orgId },
         data: {
@@ -137,6 +160,107 @@ export const updateOrganizationFn = createServerFn({ method: "POST" })
         tx,
       );
       return updated;
+    });
+  });
+
+async function requireAnyOrgCurrencyPermission(
+  session: Awaited<ReturnType<typeof requireActiveSession>>,
+  orgId: string,
+  mode: "view" | "update",
+): Promise<void> {
+  if (session.isPlatformSuperAdmin || session.isPlatformAdmin) return;
+  const codes =
+    mode === "view"
+      ? ["organization.view", "organization.manage", "financial_settings.view", "financial_settings.update"]
+      : ["organization.manage", "financial_settings.update"];
+  for (const code of codes) {
+    const decision = await checkUserPermission(session.userId, orgId, code, null);
+    if (decision.allowed) return;
+  }
+  throw AppError.forbidden();
+}
+
+export const getOrganizationCurrencyChangeImpactFn = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z.object({ organizationId: z.string().uuid().optional() }).strict().parse(input ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requireAnyOrgCurrencyPermission(session, orgId, "view");
+    const prisma = getPrisma();
+
+    const [org, openShiftsCount, plansCount, subscriptionsCount, paymentsCount] = await Promise.all([
+      prisma.organizations.findUnique({ where: { id: orgId }, select: { currency_code: true } }),
+      prisma.cash_shifts.count({ where: { organization_id: orgId, status: "open" } }),
+      prisma.membership_plans.count({ where: { organization_id: orgId } }),
+      prisma.membership_subscriptions.count({ where: { organization_id: orgId } }),
+      prisma.payments.count({ where: { organization_id: orgId } }),
+    ]);
+    if (!org) throw AppError.notFound("Organization");
+
+    return {
+      currentCurrencyCode: org.currency_code,
+      openShiftsCount,
+      hasFinancialRecords: plansCount > 0 || subscriptionsCount > 0 || paymentsCount > 0,
+    };
+  });
+
+export const updateOrganizationCurrencyFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) => updateOrganizationCurrencySchema.parse(input))
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requireAnyOrgCurrencyPermission(session, orgId, "update");
+    const meta = getRequestMeta();
+    const prisma = getPrisma();
+
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.organizations.findUnique({
+        where: { id: orgId },
+        select: { id: true, currency_code: true },
+      });
+      if (!existing) throw AppError.notFound("Organization");
+
+      const currency = await assertSupportedCurrency(tx, data.currencyCode);
+      if (existing.currency_code === currency.code) {
+        return { currencyCode: currency.code, changed: false };
+      }
+
+      const openShiftsCount = await tx.cash_shifts.count({
+        where: { organization_id: orgId, status: "open" },
+      });
+      assertCurrencyChangeAllowed({
+        currentCurrencyCode: existing.currency_code,
+        nextCurrencyCode: currency.code,
+        openShiftsCount,
+      });
+
+      await tx.organizations.update({
+        where: { id: orgId },
+        data: { currency_code: currency.code },
+      });
+
+      await logAuditEvent(
+        {
+          organizationId: orgId,
+          actorUserId: session.userId,
+          action: "organization.currency_updated",
+          entityType: "organization",
+          entityId: orgId,
+          changes: [
+            {
+              fieldName: "currency_code",
+              oldValue: existing.currency_code,
+              newValue: currency.code,
+            },
+          ],
+          ...meta,
+        },
+        tx,
+      );
+
+      return { currencyCode: currency.code, changed: true };
     });
   });
 

@@ -28,8 +28,10 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { CurrencySelect } from "@/features/finance/components/currency-select";
 import { discountsQueryOptions } from "@/features/finance/queries";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useOrgCurrency } from "@/hooks/use-org-currency";
 import { useI18n } from "@/lib/i18n";
 import {
   formatLocaleCurrency,
@@ -48,17 +50,25 @@ function DiscountsPage() {
   const { t, locale } = useI18n();
   useDocumentTitle("finance.discounts.title", "Discounts");
 
+  const { currencyCode: orgCurrency } = useOrgCurrency();
   const queryClient = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [code, setCode] = React.useState("");
   const [name, setName] = React.useState("");
   const [type, setType] = React.useState<"percentage" | "fixed">("percentage");
   const [value, setValue] = React.useState("10");
-  const [currency, setCurrency] = React.useState("EGP");
+  const [currency, setCurrency] = React.useState("");
   const [minPurchase, setMinPurchase] = React.useState("0");
   const [maxDiscount, setMaxDiscount] = React.useState("");
   const [maxUses, setMaxUses] = React.useState("");
   const [overrideReq, setOverrideReq] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open && orgCurrency) {
+      setCurrency(orgCurrency);
+    }
+  }, [open, orgCurrency]);
+  const effectiveCurrency = currency || orgCurrency || "";
 
   const query = useQuery(discountsQueryOptions);
 
@@ -70,7 +80,7 @@ function DiscountsPage() {
           name: name.trim(),
           discountType: type,
           value: Number(value),
-          currencyCode: type === "fixed" ? currency.toUpperCase() : null,
+          currencyCode: type === "fixed" ? effectiveCurrency.toUpperCase() : null,
           minPurchaseAmount: Number(minPurchase || 0),
           maxDiscountAmount: maxDiscount ? Number(maxDiscount) : null,
           maxTotalUses: maxUses ? Number(maxUses) : null,
@@ -276,12 +286,13 @@ function DiscountsPage() {
                 </div>
                 {type === "fixed" ? (
                   <div className="space-y-1">
-                    <Label>{t("finance.discounts.currencyLabel", "Currency *")}</Label>
-                    <Input
-                      dir="ltr"
-                      maxLength={3}
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                    <Label htmlFor="discount-currency">
+                      {t("finance.discounts.currencyLabel", "Currency *")}
+                    </Label>
+                    <CurrencySelect
+                      id="discount-currency"
+                      value={effectiveCurrency}
+                      onValueChange={setCurrency}
                     />
                   </div>
                 ) : null}

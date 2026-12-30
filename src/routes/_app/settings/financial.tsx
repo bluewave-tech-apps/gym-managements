@@ -21,6 +21,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { financialSettingsQueryOptions } from "@/features/finance/queries";
+import { OrgCurrencyControl } from "@/features/organization/components/org-currency-control";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
@@ -106,6 +107,26 @@ function FinancialSettingsPage() {
             </PermissionGuard>
           }
         />
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              {t("organization.currency.cardTitle", "Regional & Default Currency")}
+            </CardTitle>
+            <CardDescription>
+              {t(
+                "organization.currency.cardDescription",
+                "Sets the default currency for new membership plans, cash shifts, discounts, and financial reports across this organization.",
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <OrgCurrencyControl
+              id="financial-settings-currency"
+              currentCurrencyCode={form.defaultCurrencyCode}
+            />
+          </CardContent>
+        </Card>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>

@@ -914,7 +914,13 @@ export async function pullIncrementalChanges(params: {
     params.branchId,
   );
 
-  const [branches, members, plans, classes, cashShifts] = await Promise.all([
+  const [org, branches, members, plans, classes, cashShifts] = await Promise.all([
+    canViewPlans
+      ? prisma.organizations.findUnique({
+          where: { id: params.organizationId },
+          select: { currency_code: true },
+        })
+      : Promise.resolve(null),
     prisma.branches.findMany({
       where: {
         organization_id: params.organizationId,
@@ -1060,7 +1066,7 @@ export async function pullIncrementalChanges(params: {
       name: p.name,
       durationDays: 0,
       priceCents: 0,
-      currency: "EGP",
+      currency: org?.currency_code ?? "",
       isActive: p.status === "active",
       allowFreeze: false,
       maxFreezeDays: null,

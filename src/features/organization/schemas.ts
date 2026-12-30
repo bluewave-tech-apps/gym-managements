@@ -34,6 +34,13 @@ export const updateOrganizationSchema = z
   })
   .strict();
 
+export const updateOrganizationCurrencySchema = z
+  .object({
+    organizationId: z.string().uuid().optional(),
+    currencyCode: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
+  })
+  .strict();
+
 export const suspendOrganizationSchema = z
   .object({
     organizationId: z.string().uuid(),

@@ -18,6 +18,7 @@ export interface SessionMembership {
   requireMfaForPrivileged: boolean;
   requireMfaForAllStaff: boolean;
   defaultLocale: "en" | "ar";
+  currencyCode: string;
   roles: Array<{
     roleId: string;
     roleCode: string;

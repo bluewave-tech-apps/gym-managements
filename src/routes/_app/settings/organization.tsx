@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { membershipSettingsQueryOptions } from "@/features/members/queries";
 import { membershipSettingsSchema } from "@/features/members/schemas";
+import { OrgCurrencyControl } from "@/features/organization/components/org-currency-control";
 import { updateOrgSettingsSchema } from "@/features/organization/schemas";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
@@ -121,6 +122,27 @@ function SettingsOrganizationPage() {
         title={t("org.settings.pageTitle")}
         description={t("org.settings.subtitle")}
       />
+      {query.data ? (
+        <Card className="max-w-2xl">
+          <CardHeader>
+            <CardTitle>
+              {t("organization.currency.cardTitle", "Regional & Default Currency")}
+            </CardTitle>
+            <CardDescription>
+              {t(
+                "organization.currency.cardDescription",
+                "Sets the default currency for new membership plans, cash shifts, discounts, and financial reports across this organization.",
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <OrgCurrencyControl
+              id="org-settings-currency"
+              currentCurrencyCode={query.data.currency_code}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
       <form onSubmit={handleSave}>
         <Card className="max-w-2xl">
           <CardHeader>

@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { CurrencySelect } from "@/features/finance/components/currency-select";
+import { useOrgCurrency } from "@/hooks/use-org-currency";
 import { useI18n } from "@/lib/i18n";
 import type { AuthorizationBranch } from "@/server/functions/rbac";
 
@@ -56,6 +58,7 @@ interface PlanFormProps {
   mode: "create" | "edit";
   benefitTypes: BenefitTypeItem[];
   branches: AuthorizationBranch[];
+  defaultCurrencyCode?: string;
   initialValues?: Partial<PlanFormValues>;
   isPending: boolean;
   onSubmit: (values: PlanFormValues) => void;
@@ -70,12 +73,14 @@ export function PlanForm({
   mode,
   benefitTypes,
   branches,
+  defaultCurrencyCode,
   initialValues,
   isPending,
   onSubmit,
   onCancel,
 }: PlanFormProps) {
   const { t } = useI18n();
+  const { currencyCode: orgCurrency } = useOrgCurrency();
   const [planCode, setPlanCode] = React.useState(initialValues?.planCode ?? "");
   const [name, setName] = React.useState(initialValues?.name ?? "");
   const [description, setDescription] = React.useState(initialValues?.description ?? "");
@@ -84,7 +89,10 @@ export function PlanForm({
   const [defaultDiscountAmount, setDefaultDiscountAmount] = React.useState(
     initialValues?.defaultDiscountAmount ?? 0,
   );
-  const [currencyCode, setCurrencyCode] = React.useState(initialValues?.currencyCode ?? "EGP");
+  const [currencyCode, setCurrencyCode] = React.useState(
+    initialValues?.currencyCode ?? defaultCurrencyCode ?? "",
+  );
+  const effectiveCurrencyCode = currencyCode || defaultCurrencyCode || orgCurrency || "";
   const [taxRatePercent, setTaxRatePercent] = React.useState(initialValues?.taxRatePercent ?? 0);
   const [durationValue, setDurationValue] = React.useState(initialValues?.durationValue ?? 1);
   const [durationUnit, setDurationUnit] = React.useState<PlanFormValues["durationUnit"]>(
@@ -154,7 +162,7 @@ export function PlanForm({
       basePrice: Number(basePrice),
       minAllowedPrice: Number(minAllowedPrice),
       defaultDiscountAmount: Number(defaultDiscountAmount),
-      currencyCode: currencyCode.trim().toUpperCase(),
+      currencyCode: effectiveCurrencyCode.trim().toUpperCase(),
       taxRatePercent: Number(taxRatePercent),
       durationValue: Number(durationValue),
       durationUnit,
@@ -249,12 +257,10 @@ export function PlanForm({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
               <Label htmlFor="p-curr">{t("plans.form.currency")}</Label>
-              <Input
+              <CurrencySelect
                 id="p-curr"
-                dir="ltr"
-                maxLength={3}
-                value={currencyCode}
-                onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
+                value={effectiveCurrencyCode}
+                onValueChange={setCurrencyCode}
               />
             </div>
             <div className="space-y-1.5">
