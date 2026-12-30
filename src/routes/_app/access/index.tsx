@@ -41,6 +41,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CameraQrScanner } from "@/features/access/components/camera-qr-scanner";
+import type { AccessDecisionResult } from "@/features/access/types";
 import { getLocalizedDenialMessage } from "@/features/attendance/denial-reasons";
 import { membersListQueryOptions } from "@/features/members/queries";
 import { useAttendanceRealtime } from "@/hooks/use-attendance-realtime";
@@ -103,6 +104,7 @@ function AccessScannerPage() {
   const [overrideMemberId, setOverrideMemberId] = React.useState("");
   const [overrideReason, setOverrideReason] = React.useState("");
   const [networkError, setNetworkError] = React.useState<string | null>(null);
+  const [cameraDecision, setCameraDecision] = React.useState<AccessDecisionResult | null>(null);
 
   const effectiveBranchId = branchId || auth.accessibleBranches[0]?.id || "";
   useAttendanceRealtime(auth.organizationId, effectiveBranchId, Boolean(effectiveBranchId));
@@ -160,6 +162,7 @@ function AccessScannerPage() {
     onMutate: () => setNetworkError(null),
     onSuccess: async (res) => {
       setQrInput("");
+      setCameraDecision(res);
       await refreshLogs();
       if (res.result === "allowed") {
         if (res.actionPerformed === "check_out") {
@@ -203,8 +206,19 @@ function AccessScannerPage() {
 
   const checkInMutation = useMutation({
     mutationFn: checkInFn,
-    onSuccess: async () => {
+    onSuccess: async (_res, variables) => {
       toast.success(t("access.scanner.toastMemberCheckedIn"));
+      const checkedAttemptId =
+        variables?.data && typeof variables.data === "object" && "attemptId" in variables.data
+          ? String((variables.data as { attemptId?: unknown }).attemptId ?? "")
+          : "";
+      if (checkedAttemptId) {
+        setCameraDecision((prev) =>
+          prev && prev.attemptId === checkedAttemptId
+            ? { ...prev, actionPerformed: "check_in" }
+            : prev,
+        );
+      }
       await refreshLogs();
     },
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
@@ -494,7 +508,29 @@ function AccessScannerPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <CameraQrScanner
-                disabled={!effectiveBranchId || validateMutation.isPending}
+                disabled={!effectiveBranchId}
+                isValidating={validateMutation.isPending}
+                lastDecision={cameraDecision}
+                onClearDecision={() => setCameraDecision(null)}
+                onCheckInNow={(attemptId) =>
+                  checkInMutation.mutate({ data: { attemptId } })
+                }
+                canCheckIn={canCheckIn}
+                isCheckingIn={checkInMutation.isPending}
+                resolveDenialText={(res) =>
+                  locale === "ar"
+                    ? (res.denialReasonMessageAr ??
+                      getLocalizedDenialMessage(
+                        res.denialReasonCode,
+                        "ar",
+                        res.denialReasonMessage,
+                      ))
+                    : (getLocalizedDenialMessage(
+                        res.denialReasonCode,
+                        "en",
+                        res.denialReasonMessage,
+                      ) ?? res.denialReasonMessage)
+                }
                 onScan={submitQr}
               />
               <form

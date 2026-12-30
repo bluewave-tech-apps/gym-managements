@@ -148,6 +148,24 @@ const en = {
   "access.camera.accessFailed": "Unable to access camera. Check browser permissions.",
   "access.camera.fallbackHint":
     "Fallback: enter the member code or token manually below, or use a USB barcode/QR scanner.",
+  "access.camera.modalTitle": "Live QR Camera Scanner",
+  "access.camera.modalDescription":
+    "Position the member's QR code inside the frame. The modal stays open for continuous check-ins.",
+  "access.camera.liveBadge": "Live",
+  "access.camera.startingBadge": "Starting…",
+  "access.camera.errorBadge": "Camera Error",
+  "access.camera.validatingBadge": "Checking…",
+  "access.camera.selectCamera": "Select camera",
+  "access.camera.cameraOptionFallback": "Camera {index}",
+  "access.camera.mirrorLabel": "Mirror",
+  "access.camera.mirrorOn": "Mirror preview enabled (click to turn off)",
+  "access.camera.mirrorOff": "Mirror preview disabled (click to reflect)",
+  "access.camera.soundLabel": "Sound",
+  "access.camera.soundOn": "Scan sound enabled (click to mute)",
+  "access.camera.soundOff": "Scan sound muted (click to unmute)",
+  "access.camera.retry": "Retry Camera",
+  "access.camera.dismissResult": "Dismiss scan result",
+  "access.camera.closeAndStop": "Stop & Close",
 
   // Access Policies
   "access.policies.title": "Access Policies",
@@ -517,6 +535,24 @@ const ar: Record<keyof typeof en, string> = {
   "access.camera.accessFailed": "تعذر الوصول إلى الكاميرا. تحقق من أذونات المتصفح.",
   "access.camera.fallbackHint":
     "بديل: أدخل كود العضو أو الرمز يدويًا أدناه، أو استخدم قارئ باركود / QR عبر USB.",
+  "access.camera.modalTitle": "ماسح QR المباشر بالكاميرا",
+  "access.camera.modalDescription":
+    "ضع رمز QR الخاص بالعضو داخل الإطار. تظل النافذة مفتوحة لمسح متواصل وسريع.",
+  "access.camera.liveBadge": "مباشر",
+  "access.camera.startingBadge": "جارٍ التشغيل…",
+  "access.camera.errorBadge": "خطأ بالكاميرا",
+  "access.camera.validatingBadge": "جارٍ التحقق…",
+  "access.camera.selectCamera": "اختر الكاميرا",
+  "access.camera.cameraOptionFallback": "كاميرا {index}",
+  "access.camera.mirrorLabel": "انعكاس",
+  "access.camera.mirrorOn": "تم تفعيل انعكاس الكاميرا (اضغط للإيقاف)",
+  "access.camera.mirrorOff": "تم إيقاف انعكاس الكاميرا (اضغط للتفعيل)",
+  "access.camera.soundLabel": "الصوت",
+  "access.camera.soundOn": "صوت المسح مفعّل (اضغط للكتم)",
+  "access.camera.soundOff": "صوت المسح مكتوم (اضغط للتفعيل)",
+  "access.camera.retry": "إعادة المحاولة",
+  "access.camera.dismissResult": "إغلاق نتيجة المسح",
+  "access.camera.closeAndStop": "إيقاف وإغلاق",
 
   // Access Policies
   "access.policies.title": "سياسات الدخول",
