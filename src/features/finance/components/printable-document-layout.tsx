@@ -67,7 +67,7 @@ export function PrintableDocumentLayout({
 
       <article
         className={cn(
-          "mx-auto rounded-lg border bg-card p-6 text-card-foreground shadow-sm print:border-0 print:shadow-none print:p-0",
+          "print-doc-root mx-auto rounded-lg border bg-white p-6 text-black shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none",
           isReceipt ? "max-w-lg" : "max-w-4xl",
         )}
       >

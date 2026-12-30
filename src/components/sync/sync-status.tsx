@@ -99,7 +99,7 @@ export function SyncStatusBanner() {
       role="status"
       aria-live="polite"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6",
+        "flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6 print:hidden",
         isDanger
           ? "border-destructive/30 bg-destructive/10 text-destructive"
           : isOffline

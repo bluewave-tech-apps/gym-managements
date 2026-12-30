@@ -8,14 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { sessionQueryOptions } from "@/features/auth/queries";
 import { CurrencySelect } from "@/features/finance/components/currency-select";
+import { organizationCurrencyImpactQueryOptions } from "@/features/organization/queries";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
 import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
-import { financeKeys } from "@/lib/query-keys";
+import { financeKeys, organizationKeys } from "@/lib/query-keys";
+import type { SessionContext } from "@/server/auth/types";
 import {
-  getOrganizationCurrencyChangeImpactFn,
+  type getOrganizationDetailsFn,
   updateOrganizationCurrencyFn,
 } from "@/server/functions/organization";
+import type { getFinancialSettingsFn } from "@/server/functions/financial-settings";
+import { useOrganizationStore } from "@/stores/organization-store";
+
+type OrgDetails = Awaited<ReturnType<typeof getOrganizationDetailsFn>>;
+type FinancialSettings = Awaited<ReturnType<typeof getFinancialSettingsFn>>;
 
 export interface OrgCurrencyControlProps {
   currentCurrencyCode: string;
@@ -26,8 +33,9 @@ export interface OrgCurrencyControlProps {
 /**
  * Reusable control to view or update `organizations.currency_code` with:
  * - V1-supported CurrencySelect dropdown
+ * - Lazy impact check fetched only when selecting a different currency
  * - Inline blocker alert when cash shifts are open
- * - Confirmation dialog warning that historical records stay in their original currency
+ * - Synchronous Zustand store + Query cache update on save to prevent stale flashes
  */
 export function OrgCurrencyControl({
   currentCurrencyCode,
@@ -38,6 +46,12 @@ export function OrgCurrencyControl({
   const { hasAnyPermission } = useAuthorization();
   const { t, locale } = useI18n();
   const canUpdate = hasAnyPermission(["organization.manage", "financial_settings.update"]);
+  const storeOrgId = useOrganizationStore((s) => s.organizationId);
+  const { data: session } = useQuery({
+    ...sessionQueryOptions,
+    enabled: !storeOrgId,
+  });
+  const activeOrgId = storeOrgId ?? session?.activeOrganizationId ?? null;
 
   const [selected, setSelected] = React.useState(currentCurrencyCode);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
@@ -46,22 +60,40 @@ export function OrgCurrencyControl({
     setSelected(currentCurrencyCode);
   }, [currentCurrencyCode]);
 
-  const impactQuery = useQuery({
-    queryKey: ["organization", "currency-impact"],
-    queryFn: () => getOrganizationCurrencyChangeImpactFn({ data: {} }),
-    enabled: canUpdate,
-    staleTime: 10_000,
-  });
+  const isDirty = selected !== currentCurrencyCode;
+
+  const impactQuery = useQuery(
+    organizationCurrencyImpactQueryOptions(activeOrgId, canUpdate && isDirty),
+  );
 
   const openShiftsCount = impactQuery.data?.openShiftsCount ?? 0;
   const hasFinancialRecords = impactQuery.data?.hasFinancialRecords ?? false;
-  const isDirty = selected !== currentCurrencyCode;
   const isBlocked = openShiftsCount > 0 && isDirty;
 
   const updateMutation = useMutation({
     mutationFn: () => updateOrganizationCurrencyFn({ data: { currencyCode: selected } }),
     onSuccess: async (res) => {
       setConfirmOpen(false);
+      // Eagerly synchronize Zustand store and active query caches before background refetch.
+      useOrganizationStore.getState().setCurrencyCode(res.currencyCode);
+      queryClient.setQueryData<SessionContext | null>(sessionQueryOptions.queryKey, (prev) => {
+        if (!prev || !prev.activeOrganizationId) return prev;
+        return {
+          ...prev,
+          memberships: prev.memberships.map((m) =>
+            m.organizationId === prev.activeOrganizationId
+              ? { ...m, currencyCode: res.currencyCode }
+              : m,
+          ),
+        };
+      });
+      queryClient.setQueryData<OrgDetails>(organizationKeys.details(activeOrgId), (prev) =>
+        prev ? { ...prev, currency_code: res.currencyCode } : prev,
+      );
+      queryClient.setQueryData<FinancialSettings>(financeKeys.settings(activeOrgId), (prev) =>
+        prev ? { ...prev, defaultCurrencyCode: res.currencyCode } : prev,
+      );
+
       toast.success(
         t(
           "organization.currency.savedToast",
@@ -70,10 +102,11 @@ export function OrgCurrencyControl({
         ),
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["organization"] }),
+        queryClient.invalidateQueries({ queryKey: organizationKeys.all() }),
         queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey }),
-        queryClient.invalidateQueries({ queryKey: financeKeys.settings() }),
+        queryClient.invalidateQueries({ queryKey: ["financial_settings"] }),
         queryClient.invalidateQueries({ queryKey: ["finance", "overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["financial_reports"] }),
       ]);
     },
     onError: (err) => {

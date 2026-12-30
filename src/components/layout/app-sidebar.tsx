@@ -411,7 +411,7 @@ export function AppSidebar() {
     <>
       <aside
         className={cn(
-          "sticky top-0 hidden h-svh shrink-0 border-e border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:block",
+          "sticky top-0 hidden h-svh shrink-0 border-e border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:block print:hidden",
           sidebarCollapsed ? "w-16" : "w-64",
         )}
       >

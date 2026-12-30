@@ -20,13 +20,13 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { financialSettingsQueryOptions } from "@/features/finance/queries";
+import { financialSettingsQueryOptionsForOrg } from "@/features/finance/queries";
 import { OrgCurrencyControl } from "@/features/organization/components/org-currency-control";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
-import { financeKeys } from "@/lib/query-keys";
 import { getFinancialSettingsFn, updateFinancialSettingsFn } from "@/server/functions/financial-settings";
+import { useOrganizationStore } from "@/stores/organization-store";
 
 export const Route = createFileRoute("/_app/settings/financial")({
   head: () => ({ meta: [{ title: `Financial Settings · ${APP_NAME}` }] }),
@@ -40,8 +40,14 @@ function FinancialSettingsPage() {
   useDocumentTitle("finance.settings.title", "Financial Settings");
 
   const qc = useQueryClient();
-  const q = useQuery(financialSettingsQueryOptions);
+  const activeOrgId = useOrganizationStore((s) => s.organizationId);
+  const q = useQuery(financialSettingsQueryOptionsForOrg(activeOrgId));
   const [draft, setDraft] = React.useState<SettingsState | null>(null);
+
+  React.useEffect(() => {
+    setDraft(null);
+  }, [activeOrgId]);
+
   const form = draft ?? q.data ?? null;
 
   const setForm = (
@@ -62,7 +68,7 @@ function FinancialSettingsPage() {
     onSuccess: async () => {
       toast.success(t("finance.settings.savedToast", "Financial settings saved."));
       setDraft(null);
-      await qc.invalidateQueries({ queryKey: financeKeys.settings() });
+      await qc.invalidateQueries({ queryKey: ["financial_settings"] });
     },
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });

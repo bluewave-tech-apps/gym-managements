@@ -24,65 +24,108 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { sessionQueryOptions } from "@/features/auth/queries";
 import { membershipSettingsQueryOptions } from "@/features/members/queries";
 import { membershipSettingsSchema } from "@/features/members/schemas";
 import { OrgCurrencyControl } from "@/features/organization/components/org-currency-control";
+import { organizationDetailsQueryOptions } from "@/features/organization/queries";
 import { updateOrgSettingsSchema } from "@/features/organization/schemas";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { translateValidationError } from "@/lib/i18n/validation";
-import { membershipKeys } from "@/lib/query-keys";
+import { membershipKeys, organizationKeys } from "@/lib/query-keys";
 import { updateMembershipSettingsFn } from "@/server/functions/members";
-import {
-  getOrganizationDetailsFn,
-  updateOrganizationSettingsFn,
-} from "@/server/functions/organization";
+import { updateOrganizationSettingsFn } from "@/server/functions/organization";
+import { useOrganizationStore } from "@/stores/organization-store";
 
 export const Route = createFileRoute("/_app/settings/organization")({
   head: () => ({ meta: [{ title: `Settings · ${APP_NAME}` }] }),
   component: SettingsOrganizationPage,
 });
 
+interface OrgSecurityDraft {
+  allowEmployeeSelfRegistration: boolean;
+  requireMfaForPrivileged: boolean;
+  requireMfaForAllStaff: boolean;
+  passwordMinLength: number;
+  passwordRequireComplexity: boolean;
+  invitationTtlHours: number;
+  sessionIdleTimeoutMinutes: number;
+  auditRetentionDays: number;
+  defaultLocale: "en" | "ar";
+}
+
 function SettingsOrganizationPage() {
   useDocumentTitle("org.settings.pageTitle");
   const { locale, t } = useI18n();
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: ["organization", "details"],
-    queryFn: () => getOrganizationDetailsFn({ data: {} }),
-  });
+  const activeOrgId = useOrganizationStore((s) => s.organizationId);
+  const query = useQuery(organizationDetailsQueryOptions(activeOrgId));
+
+  React.useEffect(() => {
+    if (query.data) {
+      useOrganizationStore.getState().syncFromDetails(query.data);
+    }
+  }, [query.data]);
+
+  const [draft, setDraft] = React.useState<OrgSecurityDraft | null>(null);
+
+  React.useEffect(() => {
+    setDraft(null);
+  }, [activeOrgId]);
 
   const s = query.data?.organization_settings;
-  const [selfReg, setSelfReg] = React.useState(false);
-  const [mfaPriv, setMfaPriv] = React.useState(true);
-  const [mfaStaff, setMfaStaff] = React.useState(false);
-  const [pwMin, setPwMin] = React.useState(10);
-  const [pwComplex, setPwComplex] = React.useState(true);
-  const [inviteTtl, setInviteTtl] = React.useState(168);
-  const [idleMin, setIdleMin] = React.useState(60);
-  const [retentionDays, setRetentionDays] = React.useState(2555);
-  const [defaultLocale, setDefaultLocale] = React.useState<"en" | "ar">("en");
-  const [hydrated, setHydrated] = React.useState(false);
+  const baseValues: OrgSecurityDraft = {
+    allowEmployeeSelfRegistration: s?.allow_employee_self_registration ?? false,
+    requireMfaForPrivileged: s?.require_mfa_for_privileged ?? true,
+    requireMfaForAllStaff: s?.require_mfa_for_all_staff ?? false,
+    passwordMinLength: s?.password_min_length ?? 10,
+    passwordRequireComplexity: s?.password_require_complexity ?? true,
+    invitationTtlHours: s?.invitation_ttl_hours ?? 168,
+    sessionIdleTimeoutMinutes: s?.session_idle_timeout_minutes ?? 60,
+    auditRetentionDays: s?.audit_retention_days ?? 2555,
+    defaultLocale: s?.default_locale === "ar" ? "ar" : "en",
+  };
+  const form = draft ?? baseValues;
+  const patchDraft = (patch: Partial<OrgSecurityDraft>) => {
+    setDraft((prev) => ({ ...(prev ?? baseValues), ...patch }));
+  };
 
-  if (s && !hydrated) {
-    setSelfReg(s.allow_employee_self_registration);
-    setMfaPriv(s.require_mfa_for_privileged);
-    setMfaStaff(s.require_mfa_for_all_staff);
-    setPwMin(s.password_min_length);
-    setPwComplex(s.password_require_complexity);
-    setInviteTtl(s.invitation_ttl_hours);
-    setIdleMin(s.session_idle_timeout_minutes);
-    setRetentionDays(s.audit_retention_days);
-    setDefaultLocale(s.default_locale === "ar" ? "ar" : "en");
-    setHydrated(true);
-  }
+  const selfReg = form.allowEmployeeSelfRegistration;
+  const mfaPriv = form.requireMfaForPrivileged;
+  const mfaStaff = form.requireMfaForAllStaff;
+  const pwMin = form.passwordMinLength;
+  const pwComplex = form.passwordRequireComplexity;
+  const inviteTtl = form.invitationTtlHours;
+  const idleMin = form.sessionIdleTimeoutMinutes;
+  const retentionDays = form.auditRetentionDays;
+  const defaultLocale = form.defaultLocale;
+
+  const setSelfReg = (v: boolean) => patchDraft({ allowEmployeeSelfRegistration: v });
+  const setMfaPriv = (v: boolean) => patchDraft({ requireMfaForPrivileged: v });
+  const setMfaStaff = (v: boolean) => patchDraft({ requireMfaForAllStaff: v });
+  const setPwMin = (v: number) => patchDraft({ passwordMinLength: v });
+  const setPwComplex = (v: boolean) => patchDraft({ passwordRequireComplexity: v });
+  const setInviteTtl = (v: number) => patchDraft({ invitationTtlHours: v });
+  const setIdleMin = (v: number) => patchDraft({ sessionIdleTimeoutMinutes: v });
+  const setRetentionDays = (v: number) => patchDraft({ auditRetentionDays: v });
 
   const saveMutation = useMutation({
     mutationFn: updateOrganizationSettingsFn,
-    onSuccess: async () => {
+    onSuccess: async (updated) => {
+      setDraft(null);
+      if (query.data) {
+        useOrganizationStore.getState().syncFromDetails({
+          ...query.data,
+          organization_settings: updated,
+        });
+      }
       toast.success(t("org.settings.savedToast"));
-      await queryClient.invalidateQueries({ queryKey: ["organization"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: organizationKeys.details(activeOrgId) }),
+        queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey }),
+      ]);
     },
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });

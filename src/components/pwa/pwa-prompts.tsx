@@ -25,7 +25,7 @@ export function PwaUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6"
+      className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6 print:hidden"
     >
       <div className="flex min-w-0 items-center gap-2">
         <RefreshCw className="text-primary size-4 shrink-0" aria-hidden="true" />
@@ -63,7 +63,7 @@ export function PwaInstallPrompt() {
     <div
       role="region"
       aria-label={t("pwa.installTitle")}
-      className="bg-muted/60 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6"
+      className="bg-muted/60 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6 print:hidden"
     >
       <div className="flex min-w-0 items-center gap-2">
         {installPromptAvailable ? (

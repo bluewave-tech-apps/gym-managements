@@ -8,6 +8,7 @@ import {
   saveOfflineSessionEnvelope,
 } from "@/lib/offline/offline-session";
 import { syncEngine } from "@/lib/offline/sync-engine";
+import { useOrganizationStore } from "@/stores/organization-store";
 import { patchSyncState } from "@/stores/sync-store";
 
 /**
@@ -116,6 +117,16 @@ function AppLayout() {
   const queryClient = useQueryClient();
   const { data: session } = useQuery(sessionQueryOptions);
   const { data: authCtx } = useQuery(authorizationQueryOptions(null));
+
+  const activeMembership = React.useMemo(
+    () =>
+      session?.memberships.find((m) => m.organizationId === session.activeOrganizationId) ?? null,
+    [session],
+  );
+
+  React.useEffect(() => {
+    useOrganizationStore.getState().syncFromSession(activeMembership);
+  }, [activeMembership]);
 
   React.useEffect(() => {
     const userId = session?.userId;

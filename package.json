@@ -82,7 +82,8 @@
     "sonner": "^2.0.8",
     "srvx": "^1.0.10",
     "tailwind-merge": "^3.7.3",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

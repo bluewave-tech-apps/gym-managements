@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { APP_NAME } from "@/config/app";
@@ -13,10 +14,11 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrgCurrencyControl } from "@/features/organization/components/org-currency-control";
+import { organizationDetailsQueryOptions } from "@/features/organization/queries";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleNumber, formatStatusLabel } from "@/lib/i18n-utils";
-import { getOrganizationDetailsFn } from "@/server/functions/organization";
+import { useOrganizationStore } from "@/stores/organization-store";
 
 export const Route = createFileRoute("/_app/organization/")({
   head: () => ({ meta: [{ title: `Organization · ${APP_NAME}` }] }),
@@ -26,10 +28,14 @@ export const Route = createFileRoute("/_app/organization/")({
 function OrganizationPage() {
   useDocumentTitle("org.pageTitle");
   const { locale, t } = useI18n();
-  const query = useQuery({
-    queryKey: ["organization", "details"],
-    queryFn: () => getOrganizationDetailsFn({ data: {} }),
-  });
+  const activeOrgId = useOrganizationStore((s) => s.organizationId);
+  const query = useQuery(organizationDetailsQueryOptions(activeOrgId));
+
+  React.useEffect(() => {
+    if (query.data) {
+      useOrganizationStore.getState().syncFromDetails(query.data);
+    }
+  }, [query.data]);
 
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   if (query.isError) {

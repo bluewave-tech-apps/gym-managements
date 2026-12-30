@@ -36,6 +36,7 @@ import { useI18n } from "@/lib/i18n";
 import { clearUserCachesOnLogout } from "@/lib/offline/db";
 import { syncEngine } from "@/lib/offline/sync-engine";
 import { logoutFn } from "@/server/functions/auth";
+import { useOrganizationStore } from "@/stores/organization-store";
 import { useSyncState } from "@/stores/sync-store";
 
 function getInitials(name: string): string {
@@ -73,6 +74,7 @@ export function UserMenu() {
       // Ignore SW messaging failures
     }
     syncEngine.stop();
+    useOrganizationStore.getState().reset();
     queryClient.clear();
     setConfirmLogoutOpen(false);
     toast.success(t("userMenu.signedOut"));

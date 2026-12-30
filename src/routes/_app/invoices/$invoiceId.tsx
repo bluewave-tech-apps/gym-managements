@@ -20,10 +20,20 @@ import {
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { DocumentToolbar } from "@/features/finance/components/document-toolbar";
+import { InvoiceDocumentTemplate } from "@/features/finance/components/invoice-document-template";
 import { MoneyDisplay } from "@/features/finance/components/money-display";
-import { PrintableDocumentLayout } from "@/features/finance/components/printable-document-layout";
+import { printElementIsolated } from "@/features/finance/components/print-utils";
+import { SendDocumentDialog } from "@/features/finance/components/send-document-dialog";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
+import {
+  getDefaultPaperSize,
+  getSavedPaperSize,
+  savePaperSize,
+  type PrintableInvoiceData,
+} from "@/features/finance/document-format";
 import { invoiceDetailsQueryOptions } from "@/features/finance/queries";
+import type { DocumentLocale, DocumentPaperSize } from "@/features/finance/schemas";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -46,8 +56,28 @@ function InvoiceDetailPage() {
 
   const { invoiceId } = Route.useParams();
   const queryClient = useQueryClient();
+  const printRef = React.useRef<HTMLElement | null>(null);
+
   const [voidOpen, setVoidOpen] = React.useState(false);
   const [voidReason, setVoidReason] = React.useState("");
+  const [paperSize, setPaperSize] = React.useState<DocumentPaperSize>(() =>
+    getDefaultPaperSize("invoice"),
+  );
+  const [docLocaleOverride, setDocLocaleOverride] = React.useState<DocumentLocale | null>(null);
+  const [isPrinting, setIsPrinting] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false);
+  const [shareChannel, setShareChannel] = React.useState<"email" | "whatsapp">("email");
+
+  React.useEffect(() => {
+    setPaperSize(getSavedPaperSize("invoice"));
+  }, []);
+
+  const docLocale: DocumentLocale = docLocaleOverride ?? locale;
+
+  const handlePaperSizeChange = (next: DocumentPaperSize) => {
+    setPaperSize(next);
+    savePaperSize("invoice", next);
+  };
 
   const query = useQuery(invoiceDetailsQueryOptions(invoiceId));
 
@@ -72,12 +102,52 @@ function InvoiceDetailPage() {
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   const inv = query.data;
-  const taxColMode = inv.taxInclusive
-    ? t("finance.invoices.detail.taxIncl", "Incl.")
-    : t("finance.invoices.detail.taxExcl", "Excl.");
-  const taxSummaryMode = inv.taxInclusive
-    ? t("finance.invoices.detail.taxIncluded", "included")
-    : t("finance.invoices.detail.taxAdded", "added");
+  const printableInvoice: PrintableInvoiceData = {
+    id: inv.id,
+    invoiceNumber: inv.invoiceNumber,
+    status: inv.status,
+    issueDate: inv.issueDate,
+    currencyCode: inv.currencyCode,
+    subtotalAmount: inv.subtotalAmount,
+    discountAmount: inv.discountAmount,
+    taxAmount: inv.taxAmount,
+    totalAmount: inv.totalAmount,
+    taxInclusive: inv.taxInclusive,
+    notes: inv.notes,
+    seller: inv.seller,
+    buyer: inv.buyer,
+    subscription: inv.subscription,
+    payment: inv.payment,
+    receipt: inv.receipt,
+    issuedByName: inv.issuedByName,
+    voidedByName: inv.voidedByName,
+    voidedAt: inv.voidedAt,
+    voidReason: inv.voidReason,
+    items: inv.items,
+    creditNotes: inv.creditNotes,
+    einvoiceQrData: inv.einvoiceQrData,
+  };
+
+  const handlePrint = async () => {
+    const el = printRef.current;
+    if (!el) return;
+    setIsPrinting(true);
+    try {
+      await printElementIsolated({
+        element: el,
+        paperSize,
+        locale: docLocale,
+        title: inv.invoiceNumber,
+      });
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
+  const openShare = (channel: "email" | "whatsapp") => {
+    setShareChannel(channel);
+    setShareOpen(true);
+  };
 
   return (
     <ProtectedRoute permission="invoices.view_details" screenCode="SCR-INV-02">
@@ -130,156 +200,26 @@ function InvoiceDetailPage() {
           />
         </div>
 
-        <PrintableDocumentLayout
-          kind="invoice"
-          documentNumber={inv.invoiceNumber}
-          status={inv.status}
-          issuedAt={inv.issueDate}
-          sellerSnapshot={inv.sellerSnapshot}
-          buyerSnapshot={inv.buyerSnapshot}
-          footerNote={t(
-            "finance.invoices.detail.footerNote",
-            "Official immutable invoice. Corrections are recorded strictly via Credit Notes.",
-          )}
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr className="border-b text-start text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="py-2 text-start">
-                    {t("finance.invoices.detail.col.lineNumber", "#")}
-                  </th>
-                  <th className="py-2 text-start">
-                    {t("finance.invoices.detail.col.description", "Description")}
-                  </th>
-                  <th className="py-2 text-end">
-                    {t("finance.invoices.detail.col.qty", "Qty")}
-                  </th>
-                  <th className="py-2 text-end">
-                    {t("finance.invoices.detail.col.unitPrice", "Unit Price")}
-                  </th>
-                  <th className="py-2 text-end">
-                    {t("finance.invoices.detail.col.discount", "Discount")}
-                  </th>
-                  <th className="py-2 text-end">
-                    {t(
-                      "finance.invoices.detail.col.tax",
-                      { mode: taxColMode },
-                      `Tax (${taxColMode})`,
-                    )}
-                  </th>
-                  <th className="py-2 text-end">
-                    {t("finance.invoices.detail.col.lineTotal", "Line Total")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {inv.items.map((item) => (
-                  <tr key={item.id} className="border-b">
-                    <td dir="ltr" className="py-2 font-mono text-xs text-start">
-                      {formatLocaleNumber(item.lineNumber, locale)}
-                    </td>
-                    <td className="py-2">{item.description}</td>
-                    <td dir="ltr" className="py-2 text-end font-mono text-xs">
-                      {formatLocaleNumber(item.quantity, locale)}
-                    </td>
-                    <td className="py-2 text-end">
-                      <MoneyDisplay
-                        amount={item.unitPrice}
-                        currencyCode={inv.currencyCode}
-                        className="text-xs"
-                      />
-                    </td>
-                    <td className="py-2 text-end">
-                      <MoneyDisplay
-                        amount={item.discountAmount}
-                        currencyCode={inv.currencyCode}
-                        className="text-xs"
-                      />
-                    </td>
-                    <td className="py-2 text-end">
-                      <MoneyDisplay
-                        amount={item.taxAmount}
-                        currencyCode={inv.currencyCode}
-                        className="text-xs"
-                      />
-                      <span dir="ltr" className="block text-[11px] text-muted-foreground">
-                        {formatLocaleNumber(item.taxRatePercent, locale)}%
-                      </span>
-                    </td>
-                    <td className="py-2 text-end">
-                      <MoneyDisplay
-                        amount={item.lineTotal}
-                        currencyCode={inv.currencyCode}
-                        className="text-xs font-medium"
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <DocumentToolbar
+          paperSize={paperSize}
+          onPaperSizeChange={handlePaperSizeChange}
+          docLocale={docLocale}
+          onDocLocaleChange={setDocLocaleOverride}
+          onPrint={() => void handlePrint()}
+          isPrinting={isPrinting}
+          onShareWhatsApp={() => openShare("whatsapp")}
+          onShareEmail={() => openShare("email")}
+        />
 
-          <div className="flex flex-col items-end space-y-1 text-sm pt-2">
-            <div className="flex w-64 justify-between">
-              <span className="text-muted-foreground">
-                {t("finance.invoices.detail.subtotal", "Subtotal:")}
-              </span>
-              <MoneyDisplay amount={inv.subtotalAmount} currencyCode={inv.currencyCode} />
-            </div>
-            <div className="flex w-64 justify-between">
-              <span className="text-muted-foreground">
-                {t("finance.invoices.detail.discount", "Discount:")}
-              </span>
-              <MoneyDisplay amount={`-${inv.discountAmount}`} currencyCode={inv.currencyCode} />
-            </div>
-            <div className="flex w-64 justify-between">
-              <span className="text-muted-foreground">
-                {t(
-                  "finance.invoices.detail.taxSummary",
-                  { mode: taxSummaryMode },
-                  `Tax (${taxSummaryMode}):`,
-                )}
-              </span>
-              <MoneyDisplay amount={inv.taxAmount} currencyCode={inv.currencyCode} />
-            </div>
-            <div className="flex w-64 justify-between border-t pt-2 text-base font-bold">
-              <span>{t("finance.invoices.detail.total", "Total:")}</span>
-              <MoneyDisplay amount={inv.totalAmount} currencyCode={inv.currencyCode} />
-            </div>
-          </div>
-
-          <div className="rounded-md border p-3 text-xs grid gap-2 sm:grid-cols-3">
-            <div>
-              <span className="text-muted-foreground">
-                {t("finance.invoices.detail.paymentRef", "Payment Ref:")}
-              </span>{" "}
-              <strong dir="ltr" className="font-mono inline-block">
-                {inv.payment.paymentNumber}
-              </strong>
-            </div>
-            <div>
-              <span className="text-muted-foreground">
-                {t("finance.invoices.detail.method", "Method:")}
-              </span>{" "}
-              {String(inv.paymentSnapshot.methodName ?? "—")}
-            </div>
-            <div>
-              <span className="text-muted-foreground">
-                {t("finance.invoices.detail.issuedBy", "Issued By:")}
-              </span>{" "}
-              {inv.issuedByName}
-            </div>
-          </div>
-
-          {inv.voidReason ? (
-            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              <strong>{t("finance.invoices.detail.voidedLabel", "Voided:")}</strong>{" "}
-              {inv.voidReason} ({inv.voidedByName ?? ""} ·{" "}
-              {inv.voidedAt ? formatLocaleDateTime(inv.voidedAt, locale) : ""})
-            </div>
-          ) : null}
-        </PrintableDocumentLayout>
+        {/* Live paper preview desk (chrome excluded from isolated iframe print) */}
+        <div className="overflow-x-auto rounded-lg border bg-muted/30 p-4 sm:p-6 print:border-0 print:bg-white print:p-0">
+          <InvoiceDocumentTemplate
+            ref={printRef}
+            invoice={printableInvoice}
+            paperSize={paperSize}
+            locale={docLocale}
+          />
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2 print:hidden">
           <Card>
@@ -306,7 +246,7 @@ function InvoiceDetailPage() {
                     className="flex items-center justify-between rounded-md border p-3 text-sm"
                   >
                     <div>
-                      <p dir="ltr" className="font-mono text-xs font-medium w-fit">
+                      <p dir="ltr" className="w-fit font-mono text-xs font-medium">
                         {cn.creditNoteNumber}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -349,7 +289,7 @@ function InvoiceDetailPage() {
                     className="flex items-center justify-between rounded-md border p-3 text-sm"
                   >
                     <div>
-                      <p dir="ltr" className="font-mono text-xs w-fit">
+                      <p dir="ltr" className="w-fit font-mono text-xs">
                         {eii.providerCode}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -367,6 +307,18 @@ function InvoiceDetailPage() {
             </CardContent>
           </Card>
         </div>
+
+        <SendDocumentDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          initialChannel={shareChannel}
+          sourceType="invoice"
+          documentId={inv.id}
+          defaultLocale={docLocale}
+          memberContacts={inv.memberContacts}
+          invoice={printableInvoice}
+          hasLinkedReceipt={Boolean(inv.receipt)}
+        />
 
         <Dialog open={voidOpen} onOpenChange={setVoidOpen}>
           <DialogContent>

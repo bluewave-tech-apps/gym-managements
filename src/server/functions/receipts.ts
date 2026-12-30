@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
 import { requireActiveSession, requirePermission } from "@/server/auth/authorization";
 import { resolveActiveOrgId } from "@/server/auth/context";
+import { loadPrintableReceipt } from "@/server/finance/document-loaders";
 import { listReceiptsSchema } from "@/features/finance/schemas";
 import type { PaginatedResult } from "@/types/api";
 
@@ -109,31 +110,33 @@ export const getReceiptDetailsFn = createServerFn({ method: "GET" })
     const orgId = resolveActiveOrgId(session, data.organizationId);
     const prisma = getPrisma();
 
-    const r = await prisma.payment_receipts.findFirst({
-      where: { id: data.receiptId, organization_id: orgId },
-      include: {
-        invoices: { select: { id: true, invoice_number: true } },
-        payments: { select: { id: true, payment_number: true, status: true } },
-      },
-    });
-    if (!r) throw AppError.notFound("Payment receipt");
-    await requirePermission(session, orgId, "receipts.view_details", r.branch_id);
+    const loaded = await loadPrintableReceipt(prisma, orgId, data.receiptId);
+    if (!loaded) throw AppError.notFound("Payment receipt");
+    await requirePermission(session, orgId, "receipts.view_details", loaded.branchId);
+
+    const { printable, sellerSnapshot, buyerSnapshot, memberContacts } = loaded;
 
     return {
-      id: r.id,
-      receiptNumber: r.receipt_number,
-      amount: r.amount.toFixed(2),
-      currencyCode: r.currency_code,
-      paymentMethodCode: r.payment_method_code,
-      paymentMethodName: r.payment_method_name,
-      transactionReference: r.transaction_reference,
-      paymentDate: r.payment_date.toISOString(),
-      issuedAt: r.issued_at.toISOString(),
-      receivedByName: r.received_by_name,
-      confirmedByName: r.confirmed_by_name,
-      sellerSnapshot: r.seller_snapshot as Record<string, string | number | boolean | null>,
-      buyerSnapshot: r.buyer_snapshot as Record<string, string | number | boolean | null>,
-      invoice: { id: r.invoices.id, invoiceNumber: r.invoices.invoice_number },
-      payment: { id: r.payments.id, paymentNumber: r.payments.payment_number, status: r.payments.status },
+      id: printable.id,
+      receiptNumber: printable.receiptNumber,
+      status: printable.status,
+      amount: printable.amount,
+      currencyCode: printable.currencyCode,
+      paymentMethodCode: printable.paymentMethodCode,
+      paymentMethodName: printable.paymentMethodName,
+      transactionReference: printable.transactionReference,
+      paymentDate: printable.paymentDate,
+      issuedAt: printable.issuedAt,
+      receivedByName: printable.receivedByName,
+      confirmedByName: printable.confirmedByName,
+      sellerSnapshot,
+      buyerSnapshot,
+      seller: printable.seller,
+      buyer: printable.buyer,
+      memberContacts,
+      subscription: printable.subscription,
+      einvoiceQrData: printable.einvoiceQrData,
+      invoice: printable.invoice,
+      payment: printable.payment,
     };
   });

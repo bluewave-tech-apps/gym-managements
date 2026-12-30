@@ -23,6 +23,8 @@ const serverEnvSchema = z
     SUPABASE_URL: z.string().url().optional(),
     SUPABASE_SECRET_KEY: z.string().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    EMAIL_FUNCTION_URL: z.string().url().optional(),
+    EMAIL_FUNCTION_SECRET: z.string().optional(),
     VITE_SUPABASE_URL: z.string().url().optional(),
     VITE_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
     REDIS_URL: z.string().url().optional(),
@@ -113,4 +115,28 @@ export function getSupabasePublishableKey(): string {
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!key) throw new Error("VITE_SUPABASE_PUBLISHABLE_KEY is not configured.");
   return key;
+}
+
+/**
+ * Resolves URL and server-to-server auth headers for the self-hosted
+ * `send-email` Supabase Edge Function (`x-email-secret` preferred, falling
+ * back to `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`).
+ */
+export function getEmailFunctionConfig(): { url: string; headers: Record<string, string> } {
+  const env = getServerEnv();
+  const url = env.EMAIL_FUNCTION_URL
+    ? env.EMAIL_FUNCTION_URL.replace(/\/$/, "")
+    : `${getSupabaseServerUrl()}/functions/v1/send-email`;
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+
+  if (env.EMAIL_FUNCTION_SECRET?.trim()) {
+    headers["x-email-secret"] = env.EMAIL_FUNCTION_SECRET.trim();
+  } else {
+    headers.Authorization = `Bearer ${getSupabaseSecretKey()}`;
+  }
+
+  return { url, headers };
 }

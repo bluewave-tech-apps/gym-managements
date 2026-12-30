@@ -88,7 +88,7 @@ export function AppHeader() {
   const { t } = useI18n();
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4 md:px-6">
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4 md:px-6 print:hidden">
       <Button
         variant="ghost"
         size="icon"

@@ -9,6 +9,7 @@ import { getRequestMeta } from "@/server/auth/cookies";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
 import { buildCsvDocument } from "@/server/finance/money";
+import { loadPrintableInvoice } from "@/server/finance/document-loaders";
 import { listInvoicesSchema, voidInvoiceSchema } from "@/features/finance/schemas";
 import type { PaginatedResult } from "@/types/api";
 
@@ -126,88 +127,42 @@ export const getInvoiceDetailsFn = createServerFn({ method: "GET" })
     const orgId = resolveActiveOrgId(session, data.organizationId);
     const prisma = getPrisma();
 
-    const inv = await prisma.invoices.findFirst({
-      where: { id: data.invoiceId, organization_id: orgId },
-      include: {
-        invoice_items: { orderBy: { line_number: "asc" } },
-        credit_notes: { orderBy: { issued_at: "desc" } },
-        external_invoice_integrations: { orderBy: { created_at: "desc" } },
-        payments: {
-          select: {
-            id: true,
-            payment_number: true,
-            status: true,
-            payment_receipts: { select: { id: true, receipt_number: true }, take: 1 },
-          },
-        },
-        app_users_invoices_issued_byToapp_users: { select: { full_name: true } },
-        app_users_invoices_voided_byToapp_users: { select: { full_name: true } },
-      },
-    });
-    if (!inv) throw AppError.notFound("Invoice");
-    await requirePermission(session, orgId, "invoices.view_details", inv.branch_id);
+    const loaded = await loadPrintableInvoice(prisma, orgId, data.invoiceId);
+    if (!loaded) throw AppError.notFound("Invoice");
+    await requirePermission(session, orgId, "invoices.view_details", loaded.branchId);
+
+    const { printable, sellerSnapshot, buyerSnapshot, paymentSnapshot, integrations, memberContacts } =
+      loaded;
 
     return {
-      id: inv.id,
-      invoiceNumber: inv.invoice_number,
-      status: inv.status,
-      issueDate: inv.issue_date.toISOString(),
-      currencyCode: inv.currency_code,
-      subtotalAmount: inv.subtotal_amount.toFixed(2),
-      discountAmount: inv.discount_amount.toFixed(2),
-      taxAmount: inv.tax_amount.toFixed(2),
-      totalAmount: inv.total_amount.toFixed(2),
-      taxInclusive: inv.tax_inclusive,
-      sellerSnapshot: inv.seller_snapshot as Record<string, string | number | boolean | null>,
-      buyerSnapshot: inv.buyer_snapshot as Record<string, string | number | boolean | null>,
-      paymentSnapshot: inv.payment_snapshot as Record<string, string | number | boolean | null>,
-      issuedByName: inv.app_users_invoices_issued_byToapp_users.full_name,
-      voidedByName: inv.app_users_invoices_voided_byToapp_users?.full_name ?? null,
-      voidedAt: inv.voided_at?.toISOString() ?? null,
-      voidReason: inv.void_reason,
-      payment: {
-        id: inv.payments.id,
-        paymentNumber: inv.payments.payment_number,
-        status: inv.payments.status,
-      },
-      receipt: inv.payments.payment_receipts[0]
-        ? {
-            id: inv.payments.payment_receipts[0].id,
-            receiptNumber: inv.payments.payment_receipts[0].receipt_number,
-          }
-        : null,
-      items: inv.invoice_items.map((item) => ({
-        id: item.id,
-        lineNumber: item.line_number,
-        itemType: item.item_type,
-        description: item.description,
-        quantity: item.quantity.toFixed(2),
-        unitPrice: item.unit_price.toFixed(2),
-        discountAmount: item.discount_amount.toFixed(2),
-        taxRatePercent: item.tax_rate_percent.toFixed(2),
-        taxAmount: item.tax_amount.toFixed(2),
-        lineTotal: item.line_total.toFixed(2),
-      })),
-      creditNotes: inv.credit_notes.map((cn) => ({
-        id: cn.id,
-        creditNoteNumber: cn.credit_note_number,
-        noteType: cn.note_type,
-        amount: cn.amount.toFixed(2),
-        taxAmount: cn.tax_amount.toFixed(2),
-        currencyCode: cn.currency_code,
-        reason: cn.reason,
-        issuedAt: cn.issued_at.toISOString(),
-      })),
-      integrations: inv.external_invoice_integrations.map((eii) => ({
-        id: eii.id,
-        providerCode: eii.provider_code,
-        submissionStatus: eii.submission_status,
-        externalDocumentId: eii.external_document_id,
-        externalUuid: eii.external_uuid,
-        attemptCount: eii.attempt_count,
-        lastErrorMessage: eii.last_error_message,
-        verificationQrData: eii.verification_qr_data,
-      })),
+      id: printable.id,
+      invoiceNumber: printable.invoiceNumber,
+      status: printable.status,
+      issueDate: printable.issueDate,
+      currencyCode: printable.currencyCode,
+      subtotalAmount: printable.subtotalAmount,
+      discountAmount: printable.discountAmount,
+      taxAmount: printable.taxAmount,
+      totalAmount: printable.totalAmount,
+      taxInclusive: printable.taxInclusive,
+      notes: printable.notes ?? null,
+      sellerSnapshot,
+      buyerSnapshot,
+      paymentSnapshot,
+      seller: printable.seller,
+      buyer: printable.buyer,
+      memberContacts,
+      subscription: printable.subscription,
+      einvoiceQrData: printable.einvoiceQrData,
+      issuedByName: printable.issuedByName,
+      voidedByName: printable.voidedByName,
+      voidedAt: printable.voidedAt,
+      voidReason: printable.voidReason,
+      payment: printable.payment,
+      receipt: printable.receipt,
+      items: printable.items,
+      creditNotes: printable.creditNotes,
+      integrations,
     };
   });
 

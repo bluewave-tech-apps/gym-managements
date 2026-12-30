@@ -32,6 +32,15 @@ export function summaryKey(resource: string): QueryKey {
   return [resource, "summary"];
 }
 
+/** Canonical query keys for organization profile, settings, and currency impact. */
+export const organizationKeys = {
+  all: () => entityKey("organization"),
+  details: (orgId?: string | null) =>
+    ["organization", "details", orgId ?? "active"] as const,
+  currencyImpact: (orgId?: string | null) =>
+    ["organization", "currency-impact", orgId ?? "active"] as const,
+} as const;
+
 /** Canonical query keys for authorization & Membership Lifecycle domains. */
 export const membershipKeys = {
   authorization: (orgId?: string | null, branchId?: string | null) =>
@@ -156,7 +165,7 @@ export const financeKeys = {
     list: (params?: unknown) => listKey("discounts", params),
     usage: (id: string) => ["discounts", "detail", id, "usage"] as const,
   },
-  settings: () => ["financial_settings"] as const,
+  settings: (orgId?: string | null) => ["financial_settings", orgId ?? "active"] as const,
   reports: (reportType: string, params?: unknown) => ["financial_reports", reportType, params ?? {}] as const,
   integrations: (params?: unknown) => ["financial_integrations", params ?? {}] as const,
 } as const;

@@ -17,7 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-svh w-full overflow-x-clip bg-background">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-sm"
+        className="sr-only print:hidden focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-sm"
       >
         {t("a11y.skipToContent")}
       </a>
@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 p-4 pb-24 focus:outline-none sm:p-6 sm:pb-24 md:pb-8 lg:p-8"
+          className="mx-auto w-full max-w-7xl flex-1 p-4 pb-24 focus:outline-none sm:p-6 sm:pb-24 md:pb-8 lg:p-8 print:m-0 print:max-w-none print:overflow-visible print:p-0"
         >
           {children}
         </main>

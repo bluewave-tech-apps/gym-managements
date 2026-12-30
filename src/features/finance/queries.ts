@@ -144,11 +144,16 @@ export function discountUsageQueryOptions(discountId: string) {
   });
 }
 
-export const financialSettingsQueryOptions = queryOptions({
-  queryKey: financeKeys.settings(),
-  queryFn: () => getFinancialSettingsFn({ data: {} }),
-  staleTime: 30_000,
-});
+export function financialSettingsQueryOptionsForOrg(orgId?: string | null) {
+  return queryOptions({
+    queryKey: financeKeys.settings(orgId),
+    queryFn: () => getFinancialSettingsFn({ data: {} }),
+    staleTime: 5 * 60_000,
+    gcTime: 10 * 60_000,
+  });
+}
+
+export const financialSettingsQueryOptions = financialSettingsQueryOptionsForOrg();
 
 export function financialReportQueryOptions(params: {
   reportType:

@@ -288,3 +288,26 @@ export const financialReportQuerySchema = financialFilterSchema
     reportType: financialReportTypeEnum,
   })
   .strict();
+
+// Printable documents & sharing (WhatsApp / Email)
+export const documentPaperSizeSchema = z.enum(["80mm", "a5", "a4"]);
+export type DocumentPaperSize = z.infer<typeof documentPaperSizeSchema>;
+
+export const documentLocaleSchema = z.enum(["en", "ar"]);
+export type DocumentLocale = z.infer<typeof documentLocaleSchema>;
+
+export const documentShareScopeSchema = z.enum(["invoice", "receipt", "both"]);
+export type DocumentShareScope = z.infer<typeof documentShareScopeSchema>;
+
+export const sendDocumentEmailSchema = z
+  .object({
+    organizationId: z.string().uuid().optional(),
+    sourceType: z.enum(["invoice", "receipt"]),
+    documentId: z.string().uuid(),
+    scope: documentShareScopeSchema,
+    toEmail: z.string().trim().email().max(320),
+    locale: documentLocaleSchema,
+    customNote: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type SendDocumentEmailInput = z.infer<typeof sendDocumentEmailSchema>;

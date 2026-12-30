@@ -118,6 +118,11 @@ export const RATE_LIMITS = {
     tier: "sensitive",
   },
   registrationRequest: { capacity: 5, windowMs: 60 * 60_000, tier: "sensitive" },
+  documentEmail: {
+    capacity: envInt("RL_DOC_EMAIL_CAPACITY", 15),
+    windowMs: 15 * 60_000,
+    tier: "sensitive",
+  },
 
   // Sensitive business & access operations
   qrValidate: { capacity: 120, windowMs: 60_000, tier: "sensitive" },

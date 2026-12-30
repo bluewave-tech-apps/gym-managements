@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, FileText } from "lucide-react";
@@ -7,12 +8,20 @@ import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MoneyDisplay } from "@/features/finance/components/money-display";
-import { PrintableDocumentLayout } from "@/features/finance/components/printable-document-layout";
+import { DocumentToolbar } from "@/features/finance/components/document-toolbar";
+import { printElementIsolated } from "@/features/finance/components/print-utils";
+import { ReceiptDocumentTemplate } from "@/features/finance/components/receipt-document-template";
+import { SendDocumentDialog } from "@/features/finance/components/send-document-dialog";
+import {
+  getDefaultPaperSize,
+  getSavedPaperSize,
+  savePaperSize,
+  type PrintableReceiptData,
+} from "@/features/finance/document-format";
 import { receiptDetailsQueryOptions } from "@/features/finance/queries";
+import type { DocumentLocale, DocumentPaperSize } from "@/features/finance/schemas";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
-import { formatLocaleDateTime } from "@/lib/i18n-utils";
 
 export const Route = createFileRoute("/_app/receipts/$receiptId")({
   head: () => ({ meta: [{ title: `Receipt Details · ${APP_NAME}` }] }),
@@ -24,12 +33,74 @@ function ReceiptDetailPage() {
   useDocumentTitle("finance.receipts.detail.pageTitle", "Receipt Details");
 
   const { receiptId } = Route.useParams();
+  const printRef = React.useRef<HTMLElement | null>(null);
+
+  const [paperSize, setPaperSize] = React.useState<DocumentPaperSize>(() =>
+    getDefaultPaperSize("receipt"),
+  );
+  const [docLocaleOverride, setDocLocaleOverride] = React.useState<DocumentLocale | null>(null);
+  const [isPrinting, setIsPrinting] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false);
+  const [shareChannel, setShareChannel] = React.useState<"email" | "whatsapp">("email");
+
+  React.useEffect(() => {
+    setPaperSize(getSavedPaperSize("receipt"));
+  }, []);
+
+  const docLocale: DocumentLocale = docLocaleOverride ?? locale;
+
+  const handlePaperSizeChange = (next: DocumentPaperSize) => {
+    setPaperSize(next);
+    savePaperSize("receipt", next);
+  };
+
   const query = useQuery(receiptDetailsQueryOptions(receiptId));
 
   if (query.isPending) return <Skeleton className="h-96 w-full" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   const r = query.data;
+  const printableReceipt: PrintableReceiptData = {
+    id: r.id,
+    receiptNumber: r.receiptNumber,
+    status: r.status,
+    amount: r.amount,
+    currencyCode: r.currencyCode,
+    paymentMethodCode: r.paymentMethodCode,
+    paymentMethodName: r.paymentMethodName,
+    transactionReference: r.transactionReference,
+    paymentDate: r.paymentDate,
+    issuedAt: r.issuedAt,
+    receivedByName: r.receivedByName,
+    confirmedByName: r.confirmedByName,
+    seller: r.seller,
+    buyer: r.buyer,
+    subscription: r.subscription,
+    payment: r.payment,
+    invoice: r.invoice,
+    einvoiceQrData: r.einvoiceQrData,
+  };
+
+  const handlePrint = async () => {
+    const el = printRef.current;
+    if (!el) return;
+    setIsPrinting(true);
+    try {
+      await printElementIsolated({
+        element: el,
+        paperSize,
+        locale: docLocale,
+        title: r.receiptNumber,
+      });
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
+  const openShare = (channel: "email" | "whatsapp") => {
+    setShareChannel(channel);
+    setShareOpen(true);
+  };
 
   return (
     <ProtectedRoute permission="receipts.view_details" screenCode="SCR-RCP-02">
@@ -47,7 +118,7 @@ function ReceiptDetailPage() {
               `Proof of payment for ${r.payment.paymentNumber}`,
             )}
             actions={
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="outline">
                   <Link to="/invoices/$invoiceId" params={{ invoiceId: r.invoice.id }}>
                     <FileText className="size-4" aria-hidden="true" />
@@ -69,78 +140,38 @@ function ReceiptDetailPage() {
           />
         </div>
 
-        <PrintableDocumentLayout
-          kind="receipt"
-          documentNumber={r.receiptNumber}
-          status={r.payment.status}
-          issuedAt={r.issuedAt}
-          sellerSnapshot={r.sellerSnapshot}
-          buyerSnapshot={r.buyerSnapshot}
-          footerNote={t(
-            "finance.receipts.detail.footerNote",
-            "This receipt confirms payment received. For itemized charges and tax details, refer to the linked Official Invoice.",
-          )}
-        >
-          <div className="rounded-lg border border-emerald-600/30 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 text-center space-y-1">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">
-              {t("finance.receipts.detail.amountReceived", "Amount Received")}
-            </p>
-            <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-              <MoneyDisplay amount={r.amount} currencyCode={r.currencyCode} />
-            </p>
-          </div>
+        <DocumentToolbar
+          paperSize={paperSize}
+          onPaperSizeChange={handlePaperSizeChange}
+          docLocale={docLocale}
+          onDocLocaleChange={setDocLocaleOverride}
+          onPrint={() => void handlePrint()}
+          isPrinting={isPrinting}
+          onShareWhatsApp={() => openShare("whatsapp")}
+          onShareEmail={() => openShare("email")}
+        />
 
-          <dl className="grid gap-3 text-sm sm:grid-cols-2 border-t pt-4">
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.paymentNumber", "Payment Number")}
-              </dt>
-              <dd dir="ltr" className="font-mono font-medium w-fit">
-                {r.payment.paymentNumber}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.relatedInvoice", "Related Invoice")}
-              </dt>
-              <dd dir="ltr" className="font-mono font-medium w-fit">
-                {r.invoice.invoiceNumber}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.paymentMethod", "Payment Method")}
-              </dt>
-              <dd>{r.paymentMethodName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.transactionRef", "Transaction Reference")}
-              </dt>
-              <dd dir="ltr" className="font-mono w-fit">
-                {r.transactionReference ?? "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.receivedBy", "Received By")}
-              </dt>
-              <dd>{r.receivedByName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.confirmedBy", "Confirmed By")}
-              </dt>
-              <dd>{r.confirmedByName ?? "—"}</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-xs text-muted-foreground">
-                {t("finance.receipts.detail.paymentDate", "Payment Date")}
-              </dt>
-              <dd>{formatLocaleDateTime(r.paymentDate, locale)}</dd>
-            </div>
-          </dl>
-        </PrintableDocumentLayout>
+        {/* Live paper preview desk (chrome excluded from isolated iframe print) */}
+        <div className="overflow-x-auto rounded-lg border bg-muted/30 p-4 sm:p-6 print:border-0 print:bg-white print:p-0">
+          <ReceiptDocumentTemplate
+            ref={printRef}
+            receipt={printableReceipt}
+            paperSize={paperSize}
+            locale={docLocale}
+          />
+        </div>
+
+        <SendDocumentDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          initialChannel={shareChannel}
+          sourceType="receipt"
+          documentId={r.id}
+          defaultLocale={docLocale}
+          memberContacts={r.memberContacts}
+          receipt={printableReceipt}
+          hasLinkedInvoice={Boolean(r.invoice.id)}
+        />
       </div>
     </ProtectedRoute>
   );
