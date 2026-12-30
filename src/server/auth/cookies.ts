@@ -11,10 +11,12 @@ import { getConfiguredTrustProxyHops, resolveClientIpFromHeaders } from "@/serve
 export const ACCESS_TOKEN_COOKIE = "gym_sb_access_token";
 export const REFRESH_TOKEN_COOKIE = "gym_sb_refresh_token";
 export const ACTIVE_ORG_COOKIE = "gym_active_org_id";
+export const LOCALE_COOKIE = "gym_app_locale";
 
 const ACCESS_MAX_AGE_SECONDS = 60 * 60; // 1 hour (matches GoTrue JWT_EXPIRY)
 const REFRESH_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const ACTIVE_ORG_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+const LOCALE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365; // 1 year
 
 function isProd(): boolean {
   return process.env.NODE_ENV === "production";
@@ -55,6 +57,24 @@ export function getActiveOrgCookie(): string | null {
 
 export function setActiveOrgCookie(orgId: string): void {
   setCookie(ACTIVE_ORG_COOKIE, orgId, getSecureCookieOptions(isProd(), ACTIVE_ORG_MAX_AGE_SECONDS));
+}
+
+export function getLocaleCookie(): string | null {
+  return getCookie(LOCALE_COOKIE) ?? null;
+}
+
+/**
+ * Non-HttpOnly UI preference cookie so client-side locale switches apply
+ * immediately (including offline) and match SSR on reload.
+ */
+export function setLocaleCookie(locale: "en" | "ar"): void {
+  setCookie(LOCALE_COOKIE, locale, {
+    path: "/",
+    httpOnly: false,
+    sameSite: "lax",
+    secure: isProd(),
+    maxAge: LOCALE_MAX_AGE_SECONDS,
+  });
 }
 
 /** Decode the `aal` claim from a verified Supabase JWT payload (no trust until verified via GoTrue). */

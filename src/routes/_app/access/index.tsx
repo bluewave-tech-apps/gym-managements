@@ -80,7 +80,7 @@ interface AttemptRow {
 
 function AccessScannerPage() {
   const auth = useAuthorization();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const syncState = useSyncState();
 
@@ -284,7 +284,7 @@ function AccessScannerPage() {
     },
     {
       accessorKey: "denialReasonMessage",
-      header: "Reason",
+      header: t("common.reason"),
       cell: ({ row }) =>
         (locale === "ar"
           ? row.original.denialReasonMessageAr ?? row.original.denialReasonMessage
@@ -298,26 +298,26 @@ function AccessScannerPage() {
     <ProtectedRoute permission="membership_access.validate" screenCode="SCR-ACC-01">
       <div className="space-y-6">
         <PageHeader
-          title="QR Attendance Scanner"
-          description="Live camera, USB scanner, and manual member validation backed by the atomic Access Eligibility Engine."
+          title={t("access.title")}
+          description={t("access.subtitle")}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link to="/access/devices">
                   <Cpu className="size-4" aria-hidden="true" />
-                  Devices
+                  {t("access.devices.title")}
                 </Link>
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <Link to="/access/logs">
                   <History className="size-4" aria-hidden="true" />
-                  Scan Logs
+                  {t("access.logs.title")}
                 </Link>
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <Link to="/access/policies">
                   <Settings2 className="size-4" aria-hidden="true" />
-                  Policies
+                  {t("access.policies.title")}
                 </Link>
               </Button>
             </div>

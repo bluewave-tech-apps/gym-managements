@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { freezeRequestsQueryOptions } from "@/features/subscriptions/queries";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/subscriptions/freezes/")({
   head: () => ({ meta: [{ title: `Freeze Requests · ${APP_NAME}` }] }),
@@ -56,6 +57,7 @@ const columns: ColumnDef<FreezeRow>[] = [
 ];
 
 function FreezeRequestsPage() {
+  const { t } = useI18n();
   const [status, setStatus] = React.useState("all");
   const query = useQuery(
     freezeRequestsQueryOptions({
@@ -71,19 +73,19 @@ function FreezeRequestsPage() {
     <ProtectedRoute permission="freezes.view" screenCode="SCR-FRZ-01">
       <div className="space-y-6">
         <PageHeader
-          title="Freeze Requests"
-          description="Review, approve, reject, and track subscription freeze requests."
+          title={t("subscriptions.freezes.title")}
+          description={t("subscriptions.freezes.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
-              <Link to="/subscriptions"><ArrowLeft className="size-4" aria-hidden="true" />Subscriptions</Link>
+              <Link to="/subscriptions"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t("subscriptions.title")}</Link>
             </Button>
           }
         />
         <div className="flex items-center gap-3">
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-48"><SelectValue placeholder="All statuses" /></SelectTrigger>
+            <SelectTrigger className="w-48"><SelectValue placeholder={t("subscriptions.status.all")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="all">{t("subscriptions.status.all")}</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="approved">Approved</SelectItem>
               <SelectItem value="active">Active</SelectItem>
@@ -93,7 +95,7 @@ function FreezeRequestsPage() {
             </SelectContent>
           </Select>
         </div>
-        <DataTable columns={columns} data={query.data?.items ?? []} isLoading={query.isPending} />
+        <DataTable columns={columns} data={query.data?.items ?? []} isLoading={query.isPending} emptyMessage={t("subscriptions.freezes.empty")} />
       </div>
     </ProtectedRoute>
   );

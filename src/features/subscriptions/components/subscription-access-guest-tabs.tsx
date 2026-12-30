@@ -98,27 +98,27 @@ export function SubscriptionBranchAccessTab({ subscriptionId }: { subscriptionId
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3">Branch</th>
-                  <th className="py-2 pr-3">Access</th>
-                  <th className="py-2 pr-3">Source</th>
-                  <th className="py-2 pr-3">Valid Window</th>
+                <tr className="border-b text-start text-xs text-muted-foreground">
+                  <th className="py-2 pe-3">Branch</th>
+                  <th className="py-2 pe-3">Access</th>
+                  <th className="py-2 pe-3">Source</th>
+                  <th className="py-2 pe-3">Valid Window</th>
                   <th className="py-2">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.map((row) => (
                   <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-2 pr-3 font-medium">{row.branchName} ({row.branchCode})</td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3 font-medium">{row.branchName} ({row.branchCode})</td>
+                    <td className="py-2 pe-3">
                       <Badge variant={row.accessType === "allowed" ? "default" : "destructive"} className="capitalize">
                         {row.accessType}
                       </Badge>
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3">
                       <Badge variant="outline" className="capitalize">{row.sourceType.replace(/_/g, " ")}</Badge>
                     </td>
-                    <td className="py-2 pr-3 text-xs">{row.validFrom} → {row.validUntilExclusive}</td>
+                    <td className="py-2 pe-3 text-xs">{row.validFrom} → {row.validUntilExclusive}</td>
                     <td className="py-2">
                       <PermissionGuard permission="subscription_branch_access.override">
                         <Button
@@ -297,24 +297,24 @@ export function SubscriptionGuestPassesTab({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3">Guest</th>
-                  <th className="py-2 pr-3">Prefix</th>
-                  <th className="py-2 pr-3">Validity</th>
-                  <th className="py-2 pr-3">Status</th>
+                <tr className="border-b text-start text-xs text-muted-foreground">
+                  <th className="py-2 pe-3">Guest</th>
+                  <th className="py-2 pe-3">Prefix</th>
+                  <th className="py-2 pe-3">Validity</th>
+                  <th className="py-2 pe-3">Status</th>
                   <th className="py-2">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((p) => (
                   <tr key={p.id} className="border-b last:border-0">
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3">
                       <div className="font-medium">{p.guestName}</div>
                       {p.guestPhone ? <div className="text-xs text-muted-foreground">{p.guestPhone}</div> : null}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-xs">{p.passCodePrefix}…</td>
-                    <td className="py-2 pr-3 text-xs">{p.validFrom} → {p.validUntilExclusive}</td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3 font-mono text-xs">{p.passCodePrefix}…</td>
+                    <td className="py-2 pe-3 text-xs">{p.validFrom} → {p.validUntilExclusive}</td>
+                    <td className="py-2 pe-3">
                       <Badge variant={p.status === "issued" ? "default" : "outline"} className="capitalize">{p.status}</Badge>
                     </td>
                     <td className="py-2">

@@ -10,6 +10,7 @@ import { ScheduleCalendarView } from "@/features/scheduling/components/schedule-
 import { schedulingKeys, trainerKeys } from "@/lib/query-keys";
 import { listTrainersDetailedFn } from "@/server/functions/trainers-admin";
 import { listClassSessionsFn } from "@/server/functions/class-sessions";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/scheduling/trainers")({
   head: () => ({ meta: [{ title: `Trainer Schedules · ${APP_NAME}` }] }),
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_app/scheduling/trainers")({
 });
 
 function TrainerScheduleCalendarPage() {
+  const { t } = useI18n();
   const [mode, setMode] = React.useState<"day" | "week" | "month">("week");
   const [anchorDate, setAnchorDate] = React.useState(() => new Date());
   const [trainerId, setTrainerId] = React.useState("all");
@@ -36,13 +38,13 @@ function TrainerScheduleCalendarPage() {
     <ProtectedRoute permission="class_scheduling.view" screenCode="SCR-SCH-09">
       <div className="space-y-6">
         <PageHeader
-          title="Trainer Schedule Calendar"
-          description="Inspect sessions assigned to each trainer (automatically restricted to own sessions for trainer accounts)."
+          title={t("scheduling.trainers.title")}
+          description={t("scheduling.trainers.subtitle")}
           actions={
             <Select value={trainerId} onValueChange={setTrainerId}>
-              <SelectTrigger className="w-56"><SelectValue placeholder="All trainers" /></SelectTrigger>
+              <SelectTrigger className="w-56"><SelectValue placeholder={t("common.all")} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All authorized trainers</SelectItem>
+                <SelectItem value="all">{t("common.all")}</SelectItem>
                 {(trainersQ.data ?? []).map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
               </SelectContent>
             </Select>

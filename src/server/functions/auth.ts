@@ -12,6 +12,7 @@ import {
   getRequestMeta,
   setActiveOrgCookie,
   setAuthCookies,
+  setLocaleCookie,
 } from "@/server/auth/cookies";
 import { getCurrentSession } from "@/server/auth/session";
 import { requireActiveSession, requireAuthenticatedSession } from "@/server/auth/authorization";
@@ -110,7 +111,7 @@ export const loginFn = createServerFn({ method: "POST" })
     const prisma = getPrisma();
     const appUser = await prisma.app_users.findUnique({
       where: { id: authData.user.id },
-      select: { id: true, status: true },
+      select: { id: true, status: true, preferred_locale: true },
     });
 
     if (appUser && (appUser.status === "suspended" || appUser.status === "deactivated")) {
@@ -132,6 +133,9 @@ export const loginFn = createServerFn({ method: "POST" })
     }
 
     setAuthCookies(authData.session.access_token, authData.session.refresh_token);
+    if (appUser?.preferred_locale === "ar" || appUser?.preferred_locale === "en") {
+      setLocaleCookie(appUser.preferred_locale);
+    }
 
     if (appUser) {
       await prisma.app_users.update({

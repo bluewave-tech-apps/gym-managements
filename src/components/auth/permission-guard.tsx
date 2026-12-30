@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthorization } from "@/hooks/use-permission";
+import { useI18n } from "@/lib/i18n";
 
 interface GuardProps {
   permission?: string;
@@ -25,6 +26,7 @@ function checkAllowed(auth: ReturnType<typeof useAuthorization>, props: GuardPro
 }
 
 export function UnauthorizedView({ message }: { message?: string }) {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-6">
       <Card className="w-full max-w-md text-center">
@@ -32,14 +34,14 @@ export function UnauthorizedView({ message }: { message?: string }) {
           <span className="mb-2 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <ShieldAlert className="size-6" aria-hidden="true" />
           </span>
-          <CardTitle>Access Denied</CardTitle>
+          <CardTitle>{t("guard.accessDeniedTitle")}</CardTitle>
           <CardDescription>
-            {message ?? "You do not have permission to view this page or perform this action."}
+            {message ?? t("guard.accessDeniedDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
-            <Link to="/">Return to Dashboard</Link>
+            <Link to="/">{t("guard.returnToDashboard")}</Link>
           </Button>
         </CardContent>
       </Card>

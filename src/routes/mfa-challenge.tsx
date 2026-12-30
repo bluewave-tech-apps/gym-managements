@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { logoutFn, verifyMfaTotpFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/mfa-challenge")({
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/mfa-challenge")({
 });
 
 function MfaChallengePage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data, isPending } = useQuery(mfaFactorsQueryOptions);
@@ -62,15 +64,15 @@ function MfaChallengePage() {
 
   return (
     <AuthLayout
-      title="Two-factor verification"
-      description="Enter the 6-digit code from your authenticator app."
+      title={t("auth.mfa.title")}
+      description={t("auth.mfa.description")}
       footer={
         <button
           type="button"
           className="underline underline-offset-4 hover:text-foreground"
           onClick={() => logout.mutate()}
         >
-          Sign out instead
+          {t("auth.mfa.signOut")}
         </button>
       }
     >
@@ -97,13 +99,14 @@ function MfaChallengePage() {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="mfa-code">Authentication code</Label>
+            <Label htmlFor="mfa-code">{t("auth.mfa.code")}</Label>
             <Input
               id="mfa-code"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
               placeholder="000000"
+              dir="ltr"
               className="text-center font-mono text-lg tracking-widest"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -114,10 +117,10 @@ function MfaChallengePage() {
             {verify.isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Verifying…
+                {t("auth.mfa.submitting")}
               </>
             ) : (
-              "Verify code"
+              t("auth.mfa.submit")
             )}
           </Button>
         </form>

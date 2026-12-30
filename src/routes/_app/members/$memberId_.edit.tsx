@@ -11,7 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MemberForm, type MemberFormValues } from "@/features/members/components/member-form";
 import { memberProfileQueryOptions } from "@/features/members/queries";
 import { useAuthorization } from "@/hooks/use-permission";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n/index";
 import { membershipKeys } from "@/lib/query-keys";
 import { updateMemberFn } from "@/server/functions/members";
 
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_app/members/$memberId_/edit")({
 function EditMemberPage() {
   const { memberId } = Route.useParams();
   const auth = useAuthorization();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const profileQ = useQuery(memberProfileQueryOptions(memberId));
@@ -31,10 +33,10 @@ function EditMemberPage() {
     mutationFn: updateMemberFn,
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: membershipKeys.members.all() });
-      toast.success("Member profile updated");
+      toast.success(t("common.updated"));
       await navigate({ to: "/members/$memberId", params: { memberId } });
     },
-    onError: (err) => toast.error(getErrorMessage(err)),
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
   if (profileQ.isLoading) return <Skeleton className="h-96 w-full" />;
@@ -69,13 +71,13 @@ function EditMemberPage() {
     <ProtectedRoute permission="members.update" screenCode="SCR-MEM-04">
       <div className="space-y-6">
         <PageHeader
-          title={`Edit ${m.fullName}`}
+          title={`${t("members.edit")} — ${m.fullName}`}
           description={m.memberNumber}
           actions={
             <Button variant="outline" size="sm" asChild>
               <Link to="/members/$memberId" params={{ memberId }}>
                 <ArrowLeft className="size-4 rtl:rotate-180" />
-                Back to Profile
+                {t("common.back")}
               </Link>
             </Button>
           }

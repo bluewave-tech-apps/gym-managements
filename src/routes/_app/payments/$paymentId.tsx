@@ -25,6 +25,8 @@ import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { paymentDetailsQueryOptions } from "@/features/payments/queries";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime } from "@/lib/i18n/index";
 import { financeKeys, membershipKeys } from "@/lib/query-keys";
 import { cancelPendingPaymentFn, verifyPaymentFn } from "@/server/functions/payments";
 import { createRefundRequestFn } from "@/server/functions/refunds";
@@ -35,6 +37,7 @@ export const Route = createFileRoute("/_app/payments/$paymentId")({
 });
 
 function PaymentDetailPage() {
+  const { t, locale } = useI18n();
   const { paymentId } = Route.useParams();
   const queryClient = useQueryClient();
 
@@ -121,15 +124,15 @@ function PaymentDetailPage() {
     <ProtectedRoute permission="payments.view" screenCode="SCR-PAY-02">
       <div className="space-y-6 max-w-4xl">
         <PageHeader
-          title={`Payment ${p.paymentNumber}`}
-          description={`${p.branch.name} · ${new Date(p.paymentDate).toLocaleString()}`}
+          title={`${t("payments.detail.title")} — ${p.paymentNumber}`}
+          description={`${p.branch.name} · ${formatLocaleDateTime(p.paymentDate, locale)}`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {p.invoice ? (
                 <Button asChild size="sm" variant="outline">
                   <Link to="/invoices/$invoiceId" params={{ invoiceId: p.invoice.id }}>
                     <FileText className="size-4" aria-hidden="true" />
-                    Invoice {p.invoice.invoiceNumber}
+                    {t("nav.segment.invoices")} {p.invoice.invoiceNumber}
                   </Link>
                 </Button>
               ) : null}
@@ -137,14 +140,14 @@ function PaymentDetailPage() {
                 <Button asChild size="sm" variant="outline">
                   <Link to="/receipts/$receiptId" params={{ receiptId: p.receipt.id }}>
                     <ReceiptText className="size-4" aria-hidden="true" />
-                    Receipt {p.receipt.receiptNumber}
+                    {t("nav.segment.receipts")} {p.receipt.receiptNumber}
                   </Link>
                 </Button>
               ) : null}
               <Button asChild variant="outline" size="sm">
                 <Link to="/payments">
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  Payments
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                  {t("payments.title")}
                 </Link>
               </Button>
             </div>

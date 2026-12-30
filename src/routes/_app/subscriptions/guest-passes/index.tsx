@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { guestPassesQueryOptions } from "@/features/subscriptions/queries";
 import { useAuthorization } from "@/hooks/use-permission";
+import { useI18n } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import { verifyAndConsumeGuestPassFn } from "@/server/functions/guest-passes";
@@ -48,6 +49,7 @@ const columns: ColumnDef<GuestPassRow>[] = [
 ];
 
 function GuestPassesPage() {
+  const { t } = useI18n();
   const auth = useAuthorization();
   const queryClient = useQueryClient();
   const [passCode, setPassCode] = React.useState("");
@@ -76,11 +78,11 @@ function GuestPassesPage() {
     <ProtectedRoute permission="guest_passes.view" screenCode="SCR-GPS-01">
       <div className="space-y-6">
         <PageHeader
-          title="Guest Passes"
-          description="Verify and redeem single-use guest passes and inspect issuance history."
+          title={t("subscriptions.guestPasses.title")}
+          description={t("subscriptions.guestPasses.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
-              <Link to="/subscriptions"><ArrowLeft className="size-4" aria-hidden="true" />Subscriptions</Link>
+              <Link to="/subscriptions"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t("subscriptions.title")}</Link>
             </Button>
           }
         />

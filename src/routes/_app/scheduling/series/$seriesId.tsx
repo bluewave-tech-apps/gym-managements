@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SessionStatusBadge } from "@/features/scheduling/components/status-badges";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   generateSeriesSessionsFn,
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/_app/scheduling/series/$seriesId")({
 });
 
 function ManageSeriesPage() {
+  const { t } = useI18n();
   const { seriesId } = Route.useParams();
   const qc = useQueryClient();
 
@@ -59,7 +61,7 @@ function ManageSeriesPage() {
     <ProtectedRoute anyOf={["class_scheduling.view_series", "class_scheduling.view"]} screenCode="SCR-SCH-08">
       <div className="space-y-6">
         <PageHeader
-          title={s?.title ?? "Schedule Series"}
+          title={s?.title ?? t("scheduling.series.detail")}
           description={s ? `${s.seriesCode ?? ""} · ${s.className} · ${s.branchName} (${s.timezone})` : ""}
           actions={
             s && (

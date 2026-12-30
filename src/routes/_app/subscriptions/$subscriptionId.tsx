@@ -45,6 +45,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requestCancellationFn } from "@/server/functions/cancellations";
 import { subscriptionDetailsQueryOptions } from "@/features/subscriptions/queries";
 import { useAuthorization } from "@/hooks/use-permission";
+import { useI18n } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import { addDays } from "@/server/memberships/dates";
@@ -61,6 +62,7 @@ export const Route = createFileRoute("/_app/subscriptions/$subscriptionId")({
 });
 
 function SubscriptionDetailPage() {
+  const { t } = useI18n();
   const { subscriptionId } = Route.useParams();
   const auth = useAuthorization();
   const queryClient = useQueryClient();
@@ -150,8 +152,8 @@ function SubscriptionDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline" size="sm">
                 <Link to="/subscriptions">
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  Subscriptions
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+                  {t("subscriptions.title")}
                 </Link>
               </Button>
               {sub.status === "pending_payment" && sub.pricing ? (

@@ -39,6 +39,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber } from "@/lib/i18n/index";
 import { cn } from "@/lib/utils";
 
 /** Sortable header cell content (icon reflects current direction). */
@@ -51,6 +53,7 @@ export function DataTableColumnHeader<TData, TValue>({
   title: string;
   className?: string;
 }) {
+  const { t } = useI18n();
   if (!column.getCanSort()) {
     return <div className={cn(className)}>{title}</div>;
   }
@@ -62,7 +65,7 @@ export function DataTableColumnHeader<TData, TValue>({
       size="sm"
       className="-ms-3 h-8 data-[state=open]:bg-accent"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      aria-label={`Sort by ${title}`}
+      aria-label={t("table.sortBy", { title })}
     >
       <span>{title}</span>
       {sorted === "desc" ? (
@@ -130,10 +133,13 @@ export function DataTable<TData>({
   onSortingChange,
   globalFilter,
   onGlobalFilterChange,
-  searchPlaceholder = "Filter…",
-  emptyMessage = "No results found.",
+  searchPlaceholder,
+  emptyMessage,
   renderMobileCard,
 }: DataTableProps<TData>) {
+  const { t, locale } = useI18n();
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t("common.search");
+  const resolvedEmptyMessage = emptyMessage ?? t("table.empty");
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [internalSorting, setInternalSorting] = React.useState<SortingState>([]);
   const [internalPagination, setInternalPagination] = React.useState<PaginationState>({
@@ -181,11 +187,11 @@ export function DataTable<TData>({
         <div className="flex items-center gap-2">
           {showSearch ? (
             <Input
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={table.getState().globalFilter ?? ""}
               onChange={(event) => table.setGlobalFilter(event.target.value)}
               className="max-w-sm"
-              aria-label="Filter table rows"
+              aria-label={t("table.filterAria")}
             />
           ) : (
             <div className="flex-1" />
@@ -194,11 +200,11 @@ export function DataTable<TData>({
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="ms-auto">
                 <Settings2 className="size-4" aria-hidden="true" />
-                Columns
+                {t("table.columns")}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+              <DropdownMenuLabel>{t("table.toggleColumns")}</DropdownMenuLabel>
               {table
                 .getAllColumns()
                 .filter((column) => column.getCanHide())
@@ -259,7 +265,7 @@ export function DataTable<TData>({
           )
         ) : (
           <div className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-            {emptyMessage}
+            {resolvedEmptyMessage}
           </div>
         )}
       </div>
@@ -308,7 +314,7 @@ export function DataTable<TData>({
                     {isLoading ? (
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                     ) : null}
-                    {emptyMessage}
+                    {resolvedEmptyMessage}
                   </span>
                 </TableCell>
               </TableRow>
@@ -318,10 +324,15 @@ export function DataTable<TData>({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p className="text-muted-foreground" aria-live="polite">
-          Page {table.getState().pagination.pageIndex + 1} of{" "}
-          {manualPagination ? Math.max(1, pageCount ?? 1) : Math.max(1, table.getPageCount())} ·{" "}
-          {totalRows} result{totalRows === 1 ? "" : "s"}
+        <p className="text-muted-foreground tabular-nums" aria-live="polite">
+          {t(totalRows === 1 ? "table.pageSummaryOne" : "table.pageSummary", {
+            page: formatLocaleNumber(table.getState().pagination.pageIndex + 1, locale),
+            total: formatLocaleNumber(
+              manualPagination ? Math.max(1, pageCount ?? 1) : Math.max(1, table.getPageCount()),
+              locale,
+            ),
+            count: formatLocaleNumber(totalRows, locale),
+          })}
         </p>
         <div className="flex items-center gap-2">
           <Button
@@ -331,7 +342,7 @@ export function DataTable<TData>({
             disabled={!canPrevious || isLoading}
           >
             <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-            Previous
+            {t("common.previous")}
           </Button>
           <Button
             variant="outline"
@@ -339,7 +350,7 @@ export function DataTable<TData>({
             onClick={() => table.nextPage()}
             disabled={!canNext || isLoading}
           >
-            Next
+            {t("common.next")}
             <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
         </div>

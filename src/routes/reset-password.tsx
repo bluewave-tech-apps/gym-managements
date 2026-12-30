@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { resetPasswordFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/reset-password")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function ResetPasswordPage() {
+  const { t } = useI18n();
   const [tokens] = React.useState<{ accessToken?: string; refreshToken?: string }>(() => {
     if (typeof window === "undefined") return {};
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -65,11 +67,11 @@ function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      title="Set new password"
-      description="Choose a strong password with at least 10 characters, upper/lowercase letters, a number, and a symbol."
+      title={t("auth.reset.title")}
+      description={t("auth.reset.description")}
       footer={
         <Link to="/login" className="underline underline-offset-4 hover:text-foreground">
-          Back to sign in
+          {t("auth.forgot.backToLogin")}
         </Link>
       }
     >
@@ -85,18 +87,18 @@ function ResetPasswordPage() {
 
       {done ? (
         <div className="space-y-4 text-center">
-          <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-left text-sm text-emerald-700 dark:text-emerald-400">
+          <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-start text-sm text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>Your password has been reset. You can now sign in with your new password.</span>
+            <span>{t("auth.reset.success")}</span>
           </div>
           <Button asChild className="w-full">
-            <Link to="/login">Go to sign in</Link>
+            <Link to="/login">{t("auth.login.submit")}</Link>
           </Button>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="reset-password">New password</Label>
+            <Label htmlFor="reset-password">{t("auth.reset.newPassword")}</Label>
             <Input
               id="reset-password"
               type="password"
@@ -107,7 +109,7 @@ function ResetPasswordPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="reset-confirm">Confirm password</Label>
+            <Label htmlFor="reset-confirm">{t("auth.reset.confirmPassword")}</Label>
             <Input
               id="reset-confirm"
               type="password"
@@ -121,10 +123,10 @@ function ResetPasswordPage() {
             {mutation.isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Updating password…
+                {t("auth.reset.submitting")}
               </>
             ) : (
-              "Update password"
+              t("auth.reset.submit")
             )}
           </Button>
         </form>

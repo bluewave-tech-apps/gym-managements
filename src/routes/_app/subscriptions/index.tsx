@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { subscriptionsListQueryOptions } from "@/features/subscriptions/queries";
+import { useI18n } from "@/lib/i18n";
 import type { SubscriptionSummaryRow } from "@/server/functions/subscriptions";
 
 export const Route = createFileRoute("/_app/subscriptions/")({
@@ -87,6 +88,7 @@ const columns: ColumnDef<SubscriptionSummaryRow>[] = [
 ];
 
 function SubscriptionsPage() {
+  const { t } = useI18n();
   const [status, setStatus] = React.useState<string>("all");
   const query = useQuery(
     subscriptionsListQueryOptions({
@@ -102,19 +104,19 @@ function SubscriptionsPage() {
     <ProtectedRoute permission="subscriptions.view" screenCode="SCR-SUB-01">
       <div className="space-y-6">
         <PageHeader
-          title="Subscriptions"
-          description="Track member subscriptions, full-payment gates, freezes, renewals, and lifecycle status."
+          title={t("subscriptions.title")}
+          description={t("subscriptions.subtitle")}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/dashboard">Dashboard</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/freezes">Freezes</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/cancellations">Cancellations</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/guest-passes">Guest Passes</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/dashboard">{t("nav.dashboard")}</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/freezes">{t("subscriptions.freezes.title")}</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/cancellations">{t("subscriptions.cancellations.title")}</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/guest-passes">{t("subscriptions.guestPasses.title")}</Link></Button>
               <PermissionGuard permission="subscriptions.create">
                 <Button asChild size="sm">
                   <Link to="/subscriptions/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    New Subscription
+                    {t("subscriptions.new")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -125,10 +127,10 @@ function SubscriptionsPage() {
         <div className="flex items-center gap-3">
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger className="w-48">
-              <SelectValue placeholder="All statuses" />
+              <SelectValue placeholder={t("subscriptions.status.all")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="all">{t("subscriptions.status.all")}</SelectItem>
               <SelectItem value="draft">Draft</SelectItem>
               <SelectItem value="pending_approval">Pending Approval</SelectItem>
               <SelectItem value="pending_payment">Pending Payment</SelectItem>

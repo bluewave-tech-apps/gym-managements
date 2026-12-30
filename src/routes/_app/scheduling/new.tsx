@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ConflictSeverityBadge } from "@/features/scheduling/components/status-badges";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { classKeys, facilityKeys, schedulingKeys, trainerKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import { listClassesFn } from "@/server/functions/classes";
@@ -54,6 +55,7 @@ const WEEKDAYS = [
 ];
 
 function CreateScheduleWizardPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [step, setStep] = React.useState(0);
@@ -160,8 +162,8 @@ function CreateScheduleWizardPage() {
     >
       <div className="mx-auto max-w-4xl space-y-6">
         <PageHeader
-          title="Create Schedule Wizard"
-          description="Guided 8-step workflow creating a Schedule Series and independent Class Sessions with full conflict validation."
+          title={t("scheduling.new.title")}
+          description={t("scheduling.new.subtitle")}
         />
 
         <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-8">

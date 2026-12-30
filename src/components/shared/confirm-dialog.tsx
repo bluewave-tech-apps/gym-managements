@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Reusable confirmation dialog for destructive/important actions.
@@ -17,8 +18,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   pending = false,
   onConfirm,
@@ -33,6 +34,8 @@ export function ConfirmDialog({
   pending?: boolean;
   onConfirm: () => void | Promise<void>;
 }) {
+  const { t } = useI18n();
+
   async function handleConfirm() {
     await onConfirm();
   }
@@ -46,14 +49,14 @@ export function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            {cancelLabel}
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button
             variant={destructive ? "destructive" : "default"}
             onClick={() => void handleConfirm()}
             disabled={pending}
           >
-            {pending ? "Please wait…" : confirmLabel}
+            {pending ? t("common.pleaseWait") : (confirmLabel ?? t("common.confirm"))}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber } from "@/lib/i18n/index";
 import { cn } from "@/lib/utils";
 import type { DashboardStat } from "@/server/functions/dashboard";
 
@@ -12,10 +13,19 @@ const DELTA_KEY_MAP: Record<string, string> = {
 
 /** Single KPI tile used across dashboards. Container-aware with aligned tabular numerals. */
 export function StatCard({ stat }: { stat: DashboardStat }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const label = t(`dashboard.kpi.${stat.id}`, stat.label);
   const deltaKey = DELTA_KEY_MAP[stat.delta];
   const deltaText = deltaKey ? t(deltaKey, stat.delta) : stat.delta;
+  const displayValue =
+    stat.rawValue !== undefined
+      ? stat.id === "revenue-month"
+        ? formatLocaleNumber(stat.rawValue, locale, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : formatLocaleNumber(stat.rawValue, locale)
+      : stat.value;
 
   return (
     <Card className="@container gap-1.5 border-border/80 py-4 shadow-none transition-colors hover:border-border">
@@ -26,7 +36,7 @@ export function StatCard({ stat }: { stat: DashboardStat }) {
       </CardHeader>
       <CardContent className="px-4 sm:px-5">
         <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums @[200px]:text-3xl">
-          {stat.value}
+          {displayValue}
         </p>
         <p
           className={cn(

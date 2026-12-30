@@ -15,6 +15,14 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
     },
+    dedupe: [
+      "react",
+      "react-dom",
+      "@tanstack/react-router",
+      "@tanstack/react-start",
+      "@tanstack/react-router-ssr-query",
+      "@tanstack/react-query",
+    ],
   },
   plugins: [tanstackStart(), viteReact(), tailwindcss()],
 });

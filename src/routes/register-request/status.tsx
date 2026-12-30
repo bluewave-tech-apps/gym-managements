@@ -8,6 +8,7 @@ import { myRegistrationRequestsQueryOptions } from "@/features/auth/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { cancelRegistrationRequestFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/register-request/status")({
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/register-request/status")({
 });
 
 function RegistrationRequestStatusPage() {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const { data, isPending, isError, error } = useQuery(myRegistrationRequestsQueryOptions);
 
@@ -32,15 +34,15 @@ function RegistrationRequestStatusPage() {
 
   return (
     <AuthLayout
-      title="Your registration requests"
-      description="Track the review status of your staff access requests."
+      title={t("auth.registerReq.statusTitle")}
+      description={t("auth.registerReq.statusDescription")}
       footer={
         <div className="flex justify-center gap-4">
           <Link to="/register-request" className="underline underline-offset-4 hover:text-foreground">
-            New request
+            {t("auth.registerReq.submit")}
           </Link>
           <Link to="/" className="underline underline-offset-4 hover:text-foreground">
-            Dashboard
+            {t("nav.dashboard")}
           </Link>
         </div>
       }

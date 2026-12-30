@@ -249,29 +249,29 @@ export function SubscriptionUsageTab({ subscriptionId }: { subscriptionId: strin
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3">When</th>
-                  <th className="py-2 pr-3">Entitlement</th>
-                  <th className="py-2 pr-3">Operation</th>
-                  <th className="py-2 pr-3">Delta</th>
-                  <th className="py-2 pr-3">Branch</th>
-                  <th className="py-2 pr-3">Actor</th>
-                  <th className="py-2 pr-3">Reason</th>
+                <tr className="border-b text-start text-xs text-muted-foreground">
+                  <th className="py-2 pe-3">When</th>
+                  <th className="py-2 pe-3">Entitlement</th>
+                  <th className="py-2 pe-3">Operation</th>
+                  <th className="py-2 pe-3">Delta</th>
+                  <th className="py-2 pe-3">Branch</th>
+                  <th className="py-2 pe-3">Actor</th>
+                  <th className="py-2 pe-3">Reason</th>
                   <th className="py-2">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((row) => (
                   <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-2 pr-3 text-xs">{new Date(row.createdAt).toLocaleString()}</td>
-                    <td className="py-2 pr-3 font-mono text-xs">{row.benefitCode}</td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2 pe-3 text-xs">{new Date(row.createdAt).toLocaleString()}</td>
+                    <td className="py-2 pe-3 font-mono text-xs">{row.benefitCode}</td>
+                    <td className="py-2 pe-3">
                       <Badge variant="outline" className="capitalize">{row.operationType ?? row.sourceType}</Badge>
                     </td>
-                    <td className="py-2 pr-3 font-mono text-xs">{row.delta > 0 ? `+${row.delta}` : row.delta}</td>
-                    <td className="py-2 pr-3 text-xs">{row.branchName}</td>
-                    <td className="py-2 pr-3 text-xs">{row.actorName}</td>
-                    <td className="py-2 pr-3 text-xs text-muted-foreground">{row.reason ?? "—"}</td>
+                    <td className="py-2 pe-3 font-mono text-xs">{row.delta > 0 ? `+${row.delta}` : row.delta}</td>
+                    <td className="py-2 pe-3 text-xs">{row.branchName}</td>
+                    <td className="py-2 pe-3 text-xs">{row.actorName}</td>
+                    <td className="py-2 pe-3 text-xs text-muted-foreground">{row.reason ?? "—"}</td>
                     <td className="py-2">
                       {row.operationType === "consume" ? (
                         <PermissionGuard permission="entitlements.reverse_usage">

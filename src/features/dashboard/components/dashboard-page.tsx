@@ -28,13 +28,14 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleTime } from "@/lib/i18n/index";
 import { cn } from "@/lib/utils";
 
 /** Live operational dashboard powered by SSR-prefetched TanStack Query data. */
 export function DashboardPage() {
   const query = useQuery(dashboardSummaryQueryOptions);
   const auth = useAuthorization();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const canScanCheckIn = auth.hasAnyPermission([
     "membership_access.validate",
@@ -219,15 +220,21 @@ export function DashboardPage() {
                     className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-1"
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <p className="truncate text-sm font-medium capitalize text-foreground">
-                        {activity.label}
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {activity.action
+                          ? t(`dashboard.audit.action.${activity.action}`, activity.label)
+                          : activity.label}
                       </p>
-                      <p className="truncate text-xs capitalize text-muted-foreground">
-                        {activity.detail}
+                      <p className="truncate text-xs text-muted-foreground">
+                        {activity.entityType
+                          ? t(`dashboard.audit.entity.${activity.entityType}`, activity.detail)
+                          : activity.detail}
                       </p>
                     </div>
                     <time className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {activity.time}
+                      {activity.createdAtIso
+                        ? formatLocaleTime(activity.createdAtIso, locale)
+                        : activity.time}
                     </time>
                   </li>
                 ))}

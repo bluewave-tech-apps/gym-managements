@@ -23,6 +23,7 @@ import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { paymentMethodsQueryOptions, paymentsListQueryOptions } from "@/features/payments/queries";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { exportPaymentsCsvFn, type PaymentSummaryRow } from "@/server/functions/payments";
 
 export const Route = createFileRoute("/_app/payments/")({
@@ -100,6 +101,7 @@ const columns: ColumnDef<PaymentSummaryRow>[] = [
 ];
 
 function PaymentsPage() {
+  const { t } = useI18n();
   const [status, setStatus] = React.useState<string>("all");
   const [methodId, setMethodId] = React.useState<string>("all");
   const [search, setSearch] = React.useState("");
@@ -143,21 +145,21 @@ function PaymentsPage() {
     <ProtectedRoute permission="payments.view" screenCode="SCR-PAY-01">
       <div className="space-y-6">
         <PageHeader
-          title="Payments"
-          description="Immutable full-amount payment ledger with cash shift enforcement, bank transfer verification, and document links."
+          title={t("payments.title")}
+          description={t("payments.subtitle")}
           actions={
             <div className="flex flex-wrap gap-2">
               <PermissionGuard permission="payments.export">
                 <Button variant="outline" size="sm" disabled={exportMutation.isPending} onClick={() => exportMutation.mutate()}>
                   <Download className="size-4" aria-hidden="true" />
-                  Export CSV
+                  {t("common.export")}
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="payments.create">
                 <Button asChild size="sm">
                   <Link to="/payments/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    Record Payment
+                    {t("payments.new")}
                   </Link>
                 </Button>
               </PermissionGuard>
@@ -167,7 +169,7 @@ function PaymentsPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Input
-            placeholder="Search payment #, ref, member, subscription…"
+            placeholder={t("payments.searchPlaceholder")}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

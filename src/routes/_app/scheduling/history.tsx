@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { schedulingKeys } from "@/lib/query-keys";
 import { listScheduleChangeLogsFn } from "@/server/functions/class-schedules";
+import { useI18n } from "@/lib/i18n";
+import { formatLocaleDateTime } from "@/lib/i18n/index";
 
 export const Route = createFileRoute("/_app/scheduling/history")({
   head: () => ({ meta: [{ title: `Schedule Audit History · ${APP_NAME}` }] }),
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/_app/scheduling/history")({
 });
 
 function ScheduleHistoryPage() {
+  const { t, locale } = useI18n();
   const [entityType, setEntityType] = React.useState("all");
   const q = useQuery({
     queryKey: schedulingKeys.history({ entityType }),
@@ -36,8 +39,8 @@ function ScheduleHistoryPage() {
     <ProtectedRoute permission="class_scheduling.view_audit" screenCode="SCR-SCH-13">
       <div className="space-y-6">
         <PageHeader
-          title="Schedule History & Audit"
-          description="Immutable log of all schedule series, session, exception, conflict, and settings changes."
+          title={t("scheduling.history.title")}
+          description={t("scheduling.history.subtitle")}
           actions={
             <Select value={entityType} onValueChange={setEntityType}>
               <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
@@ -56,9 +59,9 @@ function ScheduleHistoryPage() {
         <DataTable
           data={q.data?.items ?? []}
           isLoading={q.isPending}
-          emptyMessage="No scheduling audit entries yet."
+          emptyMessage={t("scheduling.history.empty")}
           columns={[
-            { accessorKey: "createdAt", header: "Timestamp", cell: ({ row }) => new Date(row.original.createdAt).toLocaleString() },
+            { accessorKey: "createdAt", header: t("common.date"), cell: ({ row }) => formatLocaleDateTime(row.original.createdAt, locale) },
             { accessorKey: "actorName", header: "User" },
             { accessorKey: "branchName", header: "Branch" },
             { accessorKey: "action", header: "Action", cell: ({ row }) => <span className="font-mono text-xs">{row.original.action}</span> },

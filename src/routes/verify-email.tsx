@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { exchangeAuthCodeFn, resendVerificationFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/verify-email")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/verify-email")({
 });
 
 function VerifyEmailPage() {
+  const { t } = useI18n();
   const [email, setEmail] = React.useState("");
   const [verified, setVerified] = React.useState(false);
   const [statusMsg, setStatusMsg] = React.useState<string | null>(null);
@@ -68,15 +70,11 @@ function VerifyEmailPage() {
 
   return (
     <AuthLayout
-      title={verified ? "Email verified" : "Verify your email"}
-      description={
-        verified
-          ? "Your account is verified and ready to use."
-          : "Check your inbox for a verification link, or request a fresh one below."
-      }
+      title={t("auth.verify.title")}
+      description={t("auth.verify.description")}
       footer={
         <Link to="/login" className="underline underline-offset-4 hover:text-foreground">
-          Back to sign in
+          {t("auth.verify.backToLogin")}
         </Link>
       }
     >
@@ -99,7 +97,7 @@ function VerifyEmailPage() {
 
       {verified ? (
         <Button asChild className="w-full">
-          <Link to="/">Continue to dashboard</Link>
+          <Link to="/">{t("guard.returnToDashboard")}</Link>
         </Button>
       ) : (
         <form onSubmit={handleResend} className="space-y-4">
@@ -109,7 +107,7 @@ function VerifyEmailPage() {
             </span>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="verify-email-input">Email</Label>
+            <Label htmlFor="verify-email-input">{t("auth.login.email")}</Label>
             <Input
               id="verify-email-input"
               type="email"
@@ -123,10 +121,10 @@ function VerifyEmailPage() {
             {resend.isPending || exchange.isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Please wait…
+                {t("auth.verify.resending")}
               </>
             ) : (
-              "Resend verification email"
+              t("auth.verify.resend")
             )}
           </Button>
         </form>

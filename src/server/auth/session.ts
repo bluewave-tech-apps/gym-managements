@@ -101,6 +101,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
               select: {
                 require_mfa_for_privileged: true,
                 require_mfa_for_all_staff: true,
+                default_locale: true,
               },
             },
           },
@@ -150,6 +151,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
     requireMfaForPrivileged:
       m.organizations.organization_settings?.require_mfa_for_privileged ?? true,
     requireMfaForAllStaff: m.organizations.organization_settings?.require_mfa_for_all_staff ?? false,
+    defaultLocale: m.organizations.organization_settings?.default_locale === "ar" ? "ar" : "en",
     roles: rolesByOrg.get(m.organization_id) ?? [],
   }));
 

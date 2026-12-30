@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { schedulingKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import { getSchedulingDashboardFn } from "@/server/functions/class-sessions";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/scheduling/dashboard")({
   head: () => ({ meta: [{ title: `Scheduling Dashboard · ${APP_NAME}` }] }),
@@ -45,6 +46,7 @@ function BarList({ title, items }: { title: string; items: Array<{ label: string
 }
 
 function SchedulingDashboardPage() {
+  const { t } = useI18n();
   const [branchId, setBranchId] = React.useState<string>("all");
   const branchesQ = useQuery({
     queryKey: ["branches", "list"],
@@ -73,14 +75,14 @@ function SchedulingDashboardPage() {
     <ProtectedRoute permission="class_scheduling.view" screenCode="SCR-SCH-04">
       <div className="space-y-6">
         <PageHeader
-          title="Schedule Dashboard"
-          description="Live overview of class sessions, conflicts, and capacity utilization."
+          title={t("scheduling.dashboard.title")}
+          description={t("scheduling.dashboard.subtitle")}
           actions={
             <div className="flex items-center gap-2">
               <Select value={branchId} onValueChange={setBranchId}>
-                <SelectTrigger className="w-44"><SelectValue placeholder="All branches" /></SelectTrigger>
+                <SelectTrigger className="w-44"><SelectValue placeholder={t("common.allBranches")} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All branches</SelectItem>
+                  <SelectItem value="all">{t("common.allBranches")}</SelectItem>
                   {(branchesQ.data?.items ?? []).map((b) => (
                     <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
                   ))}
@@ -89,7 +91,7 @@ function SchedulingDashboardPage() {
               <Button asChild size="sm" variant="outline">
                 <Link to="/scheduling">
                   <CalendarDays className="size-4" aria-hidden="true" />
-                  Calendar
+                  {t("scheduling.title")}
                 </Link>
               </Button>
               <PermissionGuard anyOf={["class_scheduling.create_series", "class_scheduling.create"]}>

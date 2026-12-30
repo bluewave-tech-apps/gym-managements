@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { forgotPasswordFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/forgot-password")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/forgot-password")({
 });
 
 function ForgotPasswordPage() {
+  const { t } = useI18n();
   const [email, setEmail] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
@@ -47,11 +49,11 @@ function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Reset your password"
-      description="Enter your email address and we will send a recovery link."
+      title={t("auth.forgot.title")}
+      description={t("auth.forgot.description")}
       footer={
         <Link to="/login" className="underline underline-offset-4 hover:text-foreground">
-          Back to sign in
+          {t("auth.forgot.backToLogin")}
         </Link>
       }
     >
@@ -73,7 +75,7 @@ function ForgotPasswordPage() {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="forgot-email">Email</Label>
+            <Label htmlFor="forgot-email">{t("auth.forgot.email")}</Label>
             <Input
               id="forgot-email"
               type="email"
@@ -88,10 +90,10 @@ function ForgotPasswordPage() {
             {mutation.isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Sending link…
+                {t("auth.forgot.submitting")}
               </>
             ) : (
-              "Send reset link"
+              t("auth.forgot.submit")
             )}
           </Button>
         </form>

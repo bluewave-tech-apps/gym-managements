@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cancellationRequestsQueryOptions } from "@/features/subscriptions/queries";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/subscriptions/cancellations/")({
   head: () => ({ meta: [{ title: `Cancellation Requests · ${APP_NAME}` }] }),
@@ -59,6 +60,7 @@ const columns: ColumnDef<CancellationRow>[] = [
 ];
 
 function CancellationRequestsPage() {
+  const { t } = useI18n();
   const [status, setStatus] = React.useState("all");
   const query = useQuery(
     cancellationRequestsQueryOptions({
@@ -74,19 +76,19 @@ function CancellationRequestsPage() {
     <ProtectedRoute permission="subscription_cancellations.view" screenCode="SCR-CAN-01">
       <div className="space-y-6">
         <PageHeader
-          title="Cancellation Requests"
-          description="Approval- and refund-gated subscription cancellation workflow."
+          title={t("subscriptions.cancellations.title")}
+          description={t("subscriptions.cancellations.subtitle")}
           actions={
             <Button asChild variant="outline" size="sm">
-              <Link to="/subscriptions"><ArrowLeft className="size-4" aria-hidden="true" />Subscriptions</Link>
+              <Link to="/subscriptions"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t("subscriptions.title")}</Link>
             </Button>
           }
         />
         <div className="flex items-center gap-3">
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-56"><SelectValue placeholder="All statuses" /></SelectTrigger>
+            <SelectTrigger className="w-56"><SelectValue placeholder={t("subscriptions.status.all")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="all">{t("subscriptions.status.all")}</SelectItem>
               <SelectItem value="requested">Requested</SelectItem>
               <SelectItem value="under_review">Under Review</SelectItem>
               <SelectItem value="refund_pending">Refund Pending</SelectItem>
@@ -96,7 +98,7 @@ function CancellationRequestsPage() {
             </SelectContent>
           </Select>
         </div>
-        <DataTable columns={columns} data={query.data?.items ?? []} isLoading={query.isPending} />
+        <DataTable columns={columns} data={query.data?.items ?? []} isLoading={query.isPending} emptyMessage={t("subscriptions.cancellations.empty")} />
       </div>
     </ProtectedRoute>
   );

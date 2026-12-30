@@ -21,6 +21,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAuthorization } from "@/hooks/use-permission";
+import { useI18n } from "@/lib/i18n";
 import { accessPolicyUpdateSchema } from "@/features/access/schemas";
 import { AppError, getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
@@ -64,6 +65,7 @@ function parseNumericInput(raw: string): number | "" {
 
 function AccessPoliciesPage() {
   const auth = useAuthorization();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [branchScope, setBranchScope] = React.useState<string>("org_default");
   const branchId = branchScope === "org_default" ? null : branchScope;
@@ -167,14 +169,14 @@ function AccessPoliciesPage() {
     <ProtectedRoute permission="settings.manage" screenCode="SCR-ACC-05">
       <div className="space-y-6">
         <PageHeader
-          title="Attendance & QR Access Policies"
-          description="Single source of truth for QR credentials, check-in/out rules, duplicate prevention, and scanner security."
+          title={t("access.policies.title")}
+          description={t("access.policies.subtitle")}
           actions={
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link to="/settings/organization">
                   <ArrowLeft className="size-4 rtl:rotate-180" />
-                  Settings
+                  {t("nav.segment.settings")}
                 </Link>
               </Button>
               {branchId && form.isBranchOverride ? (
@@ -190,7 +192,7 @@ function AccessPoliciesPage() {
               ) : null}
               <Button size="sm" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
                 <Save className="size-4" aria-hidden="true" />
-                {saveMutation.isPending ? "Saving…" : "Save Policy"}
+                {saveMutation.isPending ? t("common.saving") : t("access.policies.save")}
               </Button>
             </div>
           }

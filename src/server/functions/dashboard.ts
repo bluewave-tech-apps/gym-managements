@@ -8,6 +8,7 @@ export interface DashboardStat {
   id: string;
   label: string;
   value: string;
+  rawValue?: number;
   delta: string;
   deltaTone: "positive" | "negative" | "neutral";
 }
@@ -15,7 +16,15 @@ export interface DashboardStat {
 export interface DashboardSummary {
   stats: DashboardStat[];
   weeklyCheckIns: { day: string; checkIns: number }[];
-  recentActivity: { id: string; label: string; detail: string; time: string }[];
+  recentActivity: {
+    id: string;
+    label: string;
+    detail: string;
+    time: string;
+    action?: string;
+    entityType?: string;
+    createdAtIso?: string;
+  }[];
 }
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -104,6 +113,7 @@ export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
         id: "active-members",
         label: "Active members",
         value: activeMembersCount.toLocaleString(),
+        rawValue: activeMembersCount,
         delta: "Live",
         deltaTone: "neutral",
       });
@@ -113,18 +123,21 @@ export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
         id: "checkins-today",
         label: "Check-ins today",
         value: checkInsTodayCount.toLocaleString(),
+        rawValue: checkInsTodayCount,
         delta: "Live",
         deltaTone: "positive",
       });
     }
     if (revenueMonthAgg !== null) {
+      const revenueNum = Number(revenueMonthAgg._sum.amount ?? 0);
       stats.push({
         id: "revenue-month",
         label: "Revenue (month)",
-        value: Number(revenueMonthAgg._sum.amount ?? 0).toLocaleString(undefined, {
+        value: revenueNum.toLocaleString(undefined, {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }),
+        rawValue: revenueNum,
         delta: "Completed",
         deltaTone: "positive",
       });
@@ -134,6 +147,7 @@ export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
         id: "expiring",
         label: "Expiring in 7 days",
         value: expiringCount.toLocaleString(),
+        rawValue: expiringCount,
         delta: expiringCount > 0 ? "Needs follow-up" : "All clear",
         deltaTone: expiringCount > 0 ? "neutral" : "positive",
       });
@@ -160,6 +174,9 @@ export const getDashboardSummary = createServerFn({ method: "GET" }).handler(
       label: a.action.replace(/[._]/g, " "),
       detail: a.entity_type.replace(/_/g, " "),
       time: a.created_at.toLocaleTimeString(),
+      action: a.action,
+      entityType: a.entity_type,
+      createdAtIso: a.created_at.toISOString(),
     }));
 
     return { stats, weeklyCheckIns, recentActivity };

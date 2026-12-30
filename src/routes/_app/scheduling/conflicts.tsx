@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ConflictSeverityBadge } from "@/features/scheduling/components/status-badges";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import {
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/_app/scheduling/conflicts")({
 });
 
 function SchedulingConflictsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [status, setStatus] = React.useState("open");
   const [severity, setSeverity] = React.useState("all");
@@ -84,8 +86,8 @@ function SchedulingConflictsPage() {
     <ProtectedRoute permission="class_scheduling.view_conflicts" screenCode="SCR-SCH-11">
       <div className="space-y-6">
         <PageHeader
-          title="Conflict Management"
-          description="Monitor trainer, facility, branch, equipment, capacity, and DST conflicts with persistent resolution history."
+          title={t("scheduling.conflicts.title")}
+          description={t("scheduling.conflicts.subtitle")}
           actions={
             <div className="flex gap-2">
               <Select value={scanBranchId} onValueChange={setScanBranchId}>

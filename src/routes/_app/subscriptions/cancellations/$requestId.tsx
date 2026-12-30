@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cancellationDetailsQueryOptions } from "@/features/subscriptions/queries";
+import { useI18n } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import { completeCancellationFn, decideCancellationFn } from "@/server/functions/cancellations";
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/_app/subscriptions/cancellations/$request
 });
 
 function CancellationApprovalPage() {
+  const { t } = useI18n();
   const { requestId } = Route.useParams();
   const queryClient = useQueryClient();
   const query = useQuery(cancellationDetailsQueryOptions(requestId));
@@ -89,11 +91,11 @@ function CancellationApprovalPage() {
     <ProtectedRoute permission="subscription_cancellations.view" screenCode="SCR-CAN-02">
       <div className="space-y-6">
         <PageHeader
-          title={`Cancellation — ${c.subscription.subscriptionNumber}`}
+          title={`${t("subscriptions.cancellations.detail")} — ${c.subscription.subscriptionNumber}`}
           description={`${c.subscription.memberName} · ${c.branch.name}`}
           actions={
             <Button asChild variant="outline" size="sm">
-              <Link to="/subscriptions/cancellations"><ArrowLeft className="size-4" aria-hidden="true" />All Requests</Link>
+              <Link to="/subscriptions/cancellations"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t("subscriptions.cancellations.title")}</Link>
             </Button>
           }
         />

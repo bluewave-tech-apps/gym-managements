@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { facilityKeys, schedulingKeys } from "@/lib/query-keys";
 import { listFacilitiesFn } from "@/server/functions/facilities";
 import { getClassSessionFn, updateClassSessionFn } from "@/server/functions/class-sessions";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_app/scheduling/$sessionId_/edit")({
 });
 
 function EditSessionPage() {
+  const { t } = useI18n();
   const { sessionId } = Route.useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -74,11 +76,11 @@ function EditSessionPage() {
     <ProtectedRoute anyOf={["class_scheduling.update_session", "class_scheduling.update"]} screenCode="SCR-SCH-06">
       <div className="mx-auto max-w-2xl space-y-6">
         <PageHeader
-          title="Edit Class Session"
+          title={t("scheduling.edit.title")}
           description={
             isSeries
-              ? "This session belongs to a recurring series. Explicitly choose the modification scope below."
-              : "Changes affect only this standalone session."
+              ? t("scheduling.edit.subtitle")
+              : t("scheduling.edit.subtitle")
           }
         />
         <Card>

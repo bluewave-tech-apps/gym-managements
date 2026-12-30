@@ -10,6 +10,7 @@ import { ScheduleCalendarView } from "@/features/scheduling/components/schedule-
 import { facilityKeys, schedulingKeys } from "@/lib/query-keys";
 import { listFacilitiesFn } from "@/server/functions/facilities";
 import { listClassSessionsFn } from "@/server/functions/class-sessions";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/scheduling/facilities")({
   head: () => ({ meta: [{ title: `Facility Schedules · ${APP_NAME}` }] }),
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_app/scheduling/facilities")({
 });
 
 function FacilityScheduleCalendarPage() {
+  const { t } = useI18n();
   const [mode, setMode] = React.useState<"day" | "week" | "month">("week");
   const [anchorDate, setAnchorDate] = React.useState(() => new Date());
   const [facilityId, setFacilityId] = React.useState("all");
@@ -36,13 +38,13 @@ function FacilityScheduleCalendarPage() {
     <ProtectedRoute permission="class_scheduling.view" screenCode="SCR-SCH-10">
       <div className="space-y-6">
         <PageHeader
-          title="Facility Schedule Calendar"
-          description="Monitor room reservations and availability across branches."
+          title={t("scheduling.facilities.title")}
+          description={t("scheduling.facilities.subtitle")}
           actions={
             <Select value={facilityId} onValueChange={setFacilityId}>
-              <SelectTrigger className="w-56"><SelectValue placeholder="All facilities" /></SelectTrigger>
+              <SelectTrigger className="w-56"><SelectValue placeholder={t("common.all")} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All facilities</SelectItem>
+                <SelectItem value="all">{t("common.all")}</SelectItem>
                 {(facilitiesQ.data ?? []).map((f) => <SelectItem key={f.id} value={f.id}>{f.name} ({f.branchName})</SelectItem>)}
               </SelectContent>
             </Select>

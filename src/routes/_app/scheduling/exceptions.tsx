@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   createScheduleExceptionFn,
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/_app/scheduling/exceptions")({
 });
 
 function ScheduleExceptionsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [scheduleId, setScheduleId] = React.useState("");
@@ -74,8 +76,8 @@ function ScheduleExceptionsPage() {
     <ProtectedRoute anyOf={["class_scheduling.manage_exceptions", "class_scheduling.manage_sessions"]} screenCode="SCR-SCH-12">
       <div className="space-y-6">
         <PageHeader
-          title="Schedule Exceptions"
-          description="Manage skipped occurrences, reschedules, trainer/facility overrides, and replacement sessions."
+          title={t("scheduling.exceptions.title")}
+          description={t("scheduling.exceptions.subtitle")}
           actions={
             <PermissionGuard anyOf={["class_scheduling.manage_exceptions", "class_scheduling.manage_sessions"]}>
               <Dialog open={open} onOpenChange={setOpen}>

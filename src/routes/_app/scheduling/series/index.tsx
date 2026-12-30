@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import { listScheduleSeriesFn, runDueGenerationsFn } from "@/server/functions/class-schedules";
 
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/_app/scheduling/series/")({
 });
 
 function ScheduleSeriesListPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: schedulingKeys.series.list(),
@@ -40,8 +42,8 @@ function ScheduleSeriesListPage() {
     <ProtectedRoute anyOf={["class_scheduling.view_series", "class_scheduling.view"]} screenCode="SCR-SCH-07">
       <div className="space-y-6">
         <PageHeader
-          title="Schedule Series"
-          description="Recurring schedule rules that idempotently generate independent class sessions."
+          title={t("scheduling.series.title")}
+          description={t("scheduling.series.subtitle")}
           actions={
             <div className="flex gap-2">
               <PermissionGuard anyOf={["class_scheduling.generate_sessions", "class_scheduling.create"]}>

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { acceptInvitationFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/invitations/accept")({
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/invitations/accept")({
 });
 
 function AcceptInvitationPage() {
+  const { t } = useI18n();
   const { token: urlToken } = Route.useSearch();
   const [token] = React.useState(urlToken);
   const navigate = useNavigate();
@@ -67,9 +69,9 @@ function AcceptInvitationPage() {
 
   if (!token || token.length < 20) {
     return (
-      <AuthLayout title="Invalid invitation" description="This invitation link is missing a valid token.">
+      <AuthLayout title={t("auth.invite.title")} description={t("auth.invite.invalid")}>
         <Button asChild className="w-full">
-          <Link to="/login">Go to sign in</Link>
+          <Link to="/login">{t("auth.login.submit")}</Link>
         </Button>
       </AuthLayout>
     );
@@ -77,15 +79,15 @@ function AcceptInvitationPage() {
 
   return (
     <AuthLayout
-      title="Accept invitation"
+      title={t("auth.invite.title")}
       description={
         preview.data
-          ? `Join ${preview.data.organizationName}`
-          : "Validating your invitation…"
+          ? preview.data.organizationName
+          : t("auth.invite.description")
       }
       footer={
         <Link to="/login" className="underline underline-offset-4 hover:text-foreground">
-          Already have an account? Sign in
+          {t("auth.forgot.backToLogin")}
         </Link>
       }
     >
@@ -131,17 +133,17 @@ function AcceptInvitationPage() {
           {preview.data.requiresAccountCreation ? (
             <>
               <div className="space-y-1.5">
-                <Label htmlFor="invite-name">Full name</Label>
+                <Label htmlFor="invite-name">{t("auth.invite.fullName")}</Label>
                 <Input
                   id="invite-name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Your full name"
+                  placeholder={t("auth.invite.fullName")}
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="invite-password">Create password</Label>
+                <Label htmlFor="invite-password">{t("auth.invite.password")}</Label>
                 <Input
                   id="invite-password"
                   type="password"
@@ -163,10 +165,10 @@ function AcceptInvitationPage() {
             {accept.isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Activating…
+                {t("auth.invite.submitting")}
               </>
             ) : (
-              "Accept invitation"
+              t("auth.invite.submit")
             )}
           </Button>
         </form>

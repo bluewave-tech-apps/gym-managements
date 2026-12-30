@@ -1,7 +1,7 @@
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getErrorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n/index";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,7 +18,7 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   return (
     <div
@@ -32,7 +32,9 @@ export function ErrorState({
         <AlertCircle className="size-5 text-destructive" aria-hidden="true" />
       </div>
       <p className="text-sm font-medium text-foreground">{t("error.title")}</p>
-      <p className="max-w-sm text-xs text-muted-foreground sm:text-sm">{getErrorMessage(error)}</p>
+      <p className="max-w-sm text-xs text-muted-foreground sm:text-sm">
+        {getLocalizedErrorMessage(error, locale)}
+      </p>
       {onRetry ? (
         <Button
           variant="outline"

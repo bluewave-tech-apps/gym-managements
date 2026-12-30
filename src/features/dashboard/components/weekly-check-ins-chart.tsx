@@ -11,6 +11,7 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { formatLocaleNumber, type AppLocale } from "@/lib/i18n/index";
 
 export interface WeeklyCheckInPoint {
   day: string;
@@ -24,7 +25,13 @@ interface CustomTooltipProps {
   seriesLabel: string;
 }
 
-function ChartTooltip({ active, payload, label, seriesLabel }: CustomTooltipProps) {
+function ChartTooltip({
+  active,
+  payload,
+  label,
+  seriesLabel,
+  locale,
+}: CustomTooltipProps & { locale: AppLocale }) {
   if (!active || !payload || payload.length === 0) return null;
   const value = payload[0]?.value ?? 0;
 
@@ -32,7 +39,8 @@ function ChartTooltip({ active, payload, label, seriesLabel }: CustomTooltipProp
     <div className="rounded-md border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-sm">
       <p className="font-medium">{label}</p>
       <p className="mt-0.5 tabular-nums text-muted-foreground">
-        {seriesLabel}: <span className="font-semibold text-foreground">{value.toLocaleString()}</span>
+        {seriesLabel}:{" "}
+        <span className="font-semibold text-foreground">{formatLocaleNumber(value, locale)}</span>
       </p>
     </div>
   );
@@ -43,7 +51,7 @@ function ChartTooltip({ active, payload, label, seriesLabel }: CustomTooltipProp
  * clean hairline horizontal gridlines, empty state, and sr-only data table.
  */
 export function WeeklyCheckInsChart({ data }: { data: WeeklyCheckInPoint[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const hasActivity = data.length > 0 && data.some((d) => d.checkIns > 0);
 
   const chartData = data.map((point) => ({
@@ -62,7 +70,7 @@ export function WeeklyCheckInsChart({ data }: { data: WeeklyCheckInPoint[] }) {
         </div>
         {hasActivity ? (
           <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs font-medium text-foreground tabular-nums">
-            {totalCheckIns.toLocaleString()}
+            {formatLocaleNumber(totalCheckIns, locale)}
           </span>
         ) : null}
       </CardHeader>
@@ -99,7 +107,9 @@ export function WeeklyCheckInsChart({ data }: { data: WeeklyCheckInPoint[] }) {
                   />
                   <Tooltip
                     cursor={{ fill: "var(--muted)", opacity: 0.5 }}
-                    content={<ChartTooltip seriesLabel={t("dashboard.chart.seriesLabel")} />}
+                    content={
+                      <ChartTooltip seriesLabel={t("dashboard.chart.seriesLabel")} locale={locale} />
+                    }
                   />
                   <Bar
                     dataKey="checkIns"

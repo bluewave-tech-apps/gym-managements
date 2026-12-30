@@ -45,7 +45,7 @@ interface AttemptRow {
 
 function AccessLogsPage() {
   const auth = useAuthorization();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const [branchId, setBranchId] = React.useState("all");
   const [resultFilter, setResultFilter] = React.useState("all");
   const [dateFrom, setDateFrom] = React.useState("");
@@ -101,7 +101,7 @@ function AccessLogsPage() {
     },
     {
       accessorKey: "denialReasonMessage",
-      header: "Message",
+      header: t("common.reason"),
       cell: ({ row }) =>
         (locale === "ar"
           ? row.original.denialReasonMessageAr ?? row.original.denialReasonMessage
@@ -113,29 +113,29 @@ function AccessLogsPage() {
     <ProtectedRoute permission="membership_access.view_logs" screenCode="SCR-ACC-04">
       <div className="space-y-6">
         <PageHeader
-          title="Access Scan Attempts Log"
-          description="Immutable append-only history of every accepted and rejected access evaluation."
+          title={t("access.logs.title")}
+          description={t("access.logs.subtitle")}
           actions={
             <Button variant="outline" size="sm" asChild>
-              <Link to="/access"><ArrowLeft className="size-4 rtl:rotate-180" />Back to Scanner</Link>
+              <Link to="/access"><ArrowLeft className="size-4 rtl:rotate-180" />{t("common.back")}</Link>
             </Button>
           }
         />
 
         <div className="flex flex-wrap items-center gap-3">
           <Select value={branchId} onValueChange={setBranchId}>
-            <SelectTrigger className="w-48"><SelectValue placeholder="All branches" /></SelectTrigger>
+            <SelectTrigger className="w-48"><SelectValue placeholder={t("common.allBranches")} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Permitted Branches</SelectItem>
+              <SelectItem value="all">{t("common.allBranches")}</SelectItem>
               {auth.accessibleBranches.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={resultFilter} onValueChange={setResultFilter}>
             <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Results</SelectItem>
-              <SelectItem value="allowed">Allowed</SelectItem>
-              <SelectItem value="denied">Denied</SelectItem>
+              <SelectItem value="all">{t("common.all")}</SelectItem>
+              <SelectItem value="allowed">{t("access.logs.allowed")}</SelectItem>
+              <SelectItem value="denied">{t("access.logs.denied")}</SelectItem>
             </SelectContent>
           </Select>
           <Input type="date" className="w-40" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />

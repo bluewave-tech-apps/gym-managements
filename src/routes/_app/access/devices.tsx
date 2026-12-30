@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuthorization } from "@/hooks/use-permission";
+import { useI18n } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import {
@@ -59,6 +60,7 @@ interface DeviceRow {
 
 function AccessDevicesPage() {
   const auth = useAuthorization();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [branchId, setBranchId] = React.useState(auth.accessibleBranches[0]?.id ?? "");
@@ -197,16 +199,16 @@ function AccessDevicesPage() {
     <ProtectedRoute permission="membership_access.manage_devices" screenCode="SCR-ACC-03">
       <div className="space-y-6">
         <PageHeader
-          title="Scanner Devices"
-          description="Register hardware scanners, tablets, and turnstile controllers with branch-bound API keys."
+          title={t("access.devices.title")}
+          description={t("access.devices.subtitle")}
           actions={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" asChild>
-                <Link to="/access/points">Access Points</Link>
+                <Link to="/access/points">{t("access.points.title")}</Link>
               </Button>
               <Button size="sm" onClick={() => setOpen(true)}>
                 <Plus className="size-4" aria-hidden="true" />
-                Register Device
+                {t("access.devices.register")}
               </Button>
             </div>
           }
@@ -216,7 +218,7 @@ function AccessDevicesPage() {
           columns={columns}
           data={devicesQuery.data ?? []}
           isLoading={devicesQuery.isPending}
-          emptyMessage="No scanner devices registered yet."
+          emptyMessage={t("access.devices.empty")}
         />
 
         <Dialog open={open} onOpenChange={setOpen}>

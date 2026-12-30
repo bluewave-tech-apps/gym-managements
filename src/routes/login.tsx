@@ -10,7 +10,8 @@ import { loginSchema } from "@/features/auth/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
+import { getLocalizedErrorMessage } from "@/lib/i18n/index";
 import { loginFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/login")({
@@ -27,6 +28,7 @@ function LoginPage() {
   const { returnTo } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t, locale } = useI18n();
   const [serverError, setServerError] = React.useState<string | null>(null);
 
   const mutation = useMutation({
@@ -36,7 +38,7 @@ function LoginPage() {
       await navigate({ to: res.redirectTo as "/" });
     },
     onError: (err) => {
-      setServerError(getErrorMessage(err, "Invalid email or password."));
+      setServerError(getLocalizedErrorMessage(err, locale) || t("auth.login.errorDefault"));
     },
   });
 
@@ -46,7 +48,7 @@ function LoginPage() {
       setServerError(null);
       const parsed = loginSchema.safeParse({ ...value, returnTo });
       if (!parsed.success) {
-        setServerError(parsed.error.issues[0]?.message ?? "Check your input and try again.");
+        setServerError(parsed.error.issues[0]?.message ?? t("auth.login.checkInput"));
         return;
       }
       await mutation.mutateAsync({ data: parsed.data });
@@ -55,17 +57,17 @@ function LoginPage() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      description="Sign in to access your gym workspace."
+      title={t("auth.login.title")}
+      description={t("auth.login.description")}
       footer={
         <div className="flex flex-col gap-2">
           <Link to="/forgot-password" className="underline underline-offset-4 hover:text-foreground">
-            Forgot your password?
+            {t("auth.login.forgotPassword")}
           </Link>
           <p>
-            Need staff access?{" "}
+            {t("auth.login.needAccess")}{" "}
             <Link to="/register-request" className="underline underline-offset-4 hover:text-foreground">
-              Request to join an organization
+              {t("auth.login.requestJoin")}
             </Link>
           </p>
         </div>
@@ -91,7 +93,7 @@ function LoginPage() {
         <form.Field name="email">
           {(field) => (
             <div className="space-y-1.5">
-              <Label htmlFor="login-email">Email</Label>
+              <Label htmlFor="login-email">{t("auth.login.email")}</Label>
               <Input
                 id="login-email"
                 type="email"
@@ -109,7 +111,7 @@ function LoginPage() {
         <form.Field name="password">
           {(field) => (
             <div className="space-y-1.5">
-              <Label htmlFor="login-password">Password</Label>
+              <Label htmlFor="login-password">{t("auth.login.password")}</Label>
               <Input
                 id="login-password"
                 type="password"
@@ -128,10 +130,10 @@ function LoginPage() {
           {mutation.isPending ? (
             <>
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Signing in…
+              {t("auth.login.submitting")}
             </>
           ) : (
-            "Sign in"
+            t("auth.login.submit")
           )}
         </Button>
       </form>

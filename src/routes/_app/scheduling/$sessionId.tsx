@@ -27,6 +27,7 @@ import {
   SessionStatusBadge,
 } from "@/features/scheduling/components/status-badges";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import {
   cancelClassSessionFn,
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_app/scheduling/$sessionId")({
 });
 
 function SessionDetailPage() {
+  const { t } = useI18n();
   const { sessionId } = Route.useParams();
   const qc = useQueryClient();
   const [cancelOpen, setCancelOpen] = React.useState(false);
@@ -99,7 +101,7 @@ function SessionDetailPage() {
     <ProtectedRoute anyOf={["class_scheduling.view_details", "class_scheduling.view"]} screenCode="SCR-SCH-03">
       <div className="space-y-6">
         <PageHeader
-          title={s ? s.cls.name : "Session Details"}
+          title={s ? s.cls.name : t("scheduling.detail.title")}
           description={s ? `${s.branch.name} · ${s.localStartDate} ${s.localStartTime} (${s.timezone}) · ${s.durationMinutes} min` : ""}
           actions={
             s && (

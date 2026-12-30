@@ -10,12 +10,19 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { APP_NAME } from "@/config/app";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, useI18n } from "@/lib/i18n";
+import {
+  LOCALE_COOKIE,
+  LOCALE_STORAGE_KEY,
+  readClientLocaleFallback,
+  type AppLocale,
+} from "@/lib/i18n/index";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { registerServiceWorker } from "@/lib/pwa/register-sw";
 import { syncEngine } from "@/lib/offline/sync-engine";
+import { getInitialLocaleFn, updateMyLocaleFn } from "@/server/functions/preferences";
 import appCss from "@/styles/globals.css?url";
 
 interface RouterContext {
@@ -40,6 +47,14 @@ const QueryDevtools = import.meta.env.DEV
   : null;
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+  loader: async (): Promise<{ locale: AppLocale }> => {
+    try {
+      const locale = await getInitialLocaleFn();
+      return { locale };
+    } catch {
+      return { locale: readClientLocaleFallback() };
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -67,12 +82,26 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: RootNotFoundComponent,
 });
 
-/** HTML document shell (server + client). */
+/**
+ * Tiny synchronous pre-paint script that sets `<html lang dir>` from cookie or
+ * localStorage before React hydrates (same pattern as `next-themes`), avoiding
+ * any flash of LTR without calling router hooks inside `shellComponent`.
+ */
+const LOCALE_INIT_SCRIPT = `(function(){try{var c=document.cookie.match(/(?:^|;\\s*)${LOCALE_COOKIE}=([^;]+)/);var v=c?decodeURIComponent(c[1]):localStorage.getItem('${LOCALE_STORAGE_KEY}');if(v==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}else if(v==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}})();`;
+
+/**
+ * HTML document shell (server + client).
+ * NOTE: `shellComponent` may render outside the router match context (e.g.
+ * during error/boundary recovery), so it must NOT call `useLoaderData()` or
+ * `useMatch()`. Locale is synced before first paint via `LOCALE_INIT_SCRIPT`
+ * and kept authoritative inside `RootComponent` via `I18nProvider`.
+ */
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: LOCALE_INIT_SCRIPT }} />
       </head>
       <body>
         {children}
@@ -82,20 +111,34 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   );
 }
 
+function LocalizedToaster() {
+  const { dir } = useI18n();
+  return <Toaster richColors dir={dir} position={dir === "rtl" ? "top-left" : "top-right"} />;
+}
+
 /** App providers + router outlet. */
 function RootComponent() {
+  const loaderData = Route.useLoaderData();
+  const initialLocale: AppLocale = loaderData?.locale ?? "en";
+
   React.useEffect(() => {
     return registerServiceWorker(() => {
       void syncEngine.syncNow("background_sync");
     });
   }, []);
 
+  const handleLocaleChange = React.useCallback((next: AppLocale) => {
+    void updateMyLocaleFn({ data: { locale: next } }).catch(() => {
+      // Offline or unauthenticated: cookie + localStorage already persisted.
+    });
+  }, []);
+
   return (
-    <I18nProvider>
+    <I18nProvider initialLocale={initialLocale} onLocaleChange={handleLocaleChange}>
       <ThemeProvider>
         <TooltipProvider>
           <Outlet />
-          <Toaster richColors position="top-right" />
+          <LocalizedToaster />
           {RouterDevtools ? (
             <React.Suspense fallback={null}>
               <RouterDevtools position="bottom-right" />
@@ -112,47 +155,64 @@ function RootComponent() {
   );
 }
 
-function RootErrorComponent({ error, reset }: ErrorComponentProps) {
-  const message = error instanceof Error ? error.message : "Unknown error";
+function ErrorBody({ error, reset }: ErrorComponentProps) {
+  const { t } = useI18n();
+  const message = error instanceof Error ? error.message : t("error.code.INTERNAL_ERROR");
   return (
-    <ThemeProvider>
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
-        <h1 className="text-xl font-semibold">Something went wrong</h1>
-        <p className="max-w-md text-sm text-muted-foreground">
-          An unexpected error occurred. Please try again — if the problem persists, contact support
-          with the details below.
-        </p>
-        {import.meta.env.DEV ? (
-          <pre className="max-w-full overflow-auto rounded-md bg-muted p-3 text-left text-xs">
-            {message}
-          </pre>
-        ) : null}
-        <Button
-          onClick={() => {
-            reset?.();
-            window.location.reload();
-          }}
-        >
-          Reload
-        </Button>
-      </div>
-    </ThemeProvider>
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
+      <h1 className="text-xl font-semibold">{t("error.title")}</h1>
+      <p className="max-w-md text-sm text-muted-foreground">
+        {t("error.unexpectedDescription")}
+      </p>
+      {import.meta.env.DEV ? (
+        <pre className="max-w-full overflow-auto rounded-md bg-muted p-3 text-start text-xs">
+          {message}
+        </pre>
+      ) : null}
+      <Button
+        onClick={() => {
+          reset?.();
+          window.location.reload();
+        }}
+      >
+        {t("error.reload")}
+      </Button>
+    </div>
+  );
+}
+
+function RootErrorComponent(props: ErrorComponentProps) {
+  return (
+    <I18nProvider initialLocale={readClientLocaleFallback()}>
+      <ThemeProvider>
+        <ErrorBody {...props} />
+      </ThemeProvider>
+    </I18nProvider>
+  );
+}
+
+function NotFoundBody() {
+  const { t } = useI18n();
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="text-sm font-medium text-muted-foreground">404</p>
+      <h1 className="text-xl font-semibold">{t("error.notFound.title")}</h1>
+      <p className="max-w-md text-sm text-muted-foreground">
+        {t("error.notFound.description")}
+      </p>
+      <Button asChild>
+        <a href="/">{t("error.notFound.goHome")}</a>
+      </Button>
+    </div>
   );
 }
 
 function RootNotFoundComponent() {
   return (
-    <ThemeProvider>
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-sm font-medium text-muted-foreground">404</p>
-        <h1 className="text-xl font-semibold">Page not found</h1>
-        <p className="max-w-md text-sm text-muted-foreground">
-          The page you are looking for does not exist or may have moved.
-        </p>
-        <Button asChild>
-          <a href="/">Go to dashboard</a>
-        </Button>
-      </div>
-    </ThemeProvider>
+    <I18nProvider initialLocale={readClientLocaleFallback()}>
+      <ThemeProvider>
+        <NotFoundBody />
+      </ThemeProvider>
+    </I18nProvider>
   );
 }

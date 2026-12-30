@@ -226,7 +226,9 @@ function MembersListPage() {
           ) : row.original.currentSubscriptionStatus === "none" ? (
             <span className="text-xs text-muted-foreground">{t("members.noSubscription", "No subscription")}</span>
           ) : (
-            <Badge variant="outline">{row.original.currentSubscriptionStatus}</Badge>
+            <Badge variant="outline">
+              {t(`members.subStatus.${row.original.currentSubscriptionStatus}`, row.original.currentSubscriptionStatus)}
+            </Badge>
           ),
       },
       {
@@ -236,13 +238,13 @@ function MembersListPage() {
         header: t("common.actions", "Actions"),
         cell: ({ row }) => (
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon-sm" asChild aria-label="View profile">
+            <Button variant="ghost" size="icon-sm" asChild aria-label={t("members.viewProfile")}>
               <Link to="/members/$memberId" params={{ memberId: row.original.id }}>
                 <Eye className="size-4" />
               </Link>
             </Button>
             <PermissionGuard permission="members.update">
-              <Button variant="ghost" size="icon-sm" asChild aria-label="Edit member">
+              <Button variant="ghost" size="icon-sm" asChild aria-label={t("members.edit")}>
                 <Link to="/members/$memberId/edit" params={{ memberId: row.original.id }}>
                   <Edit className="size-4" />
                 </Link>
@@ -300,7 +302,7 @@ function MembersListPage() {
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="settings.view">
-                <Button variant="outline" size="icon-sm" asChild aria-label="Members settings">
+                <Button variant="outline" size="icon-sm" asChild aria-label={t("members.settings")}>
                   <Link to="/members/settings">
                     <Settings className="size-4" />
                   </Link>

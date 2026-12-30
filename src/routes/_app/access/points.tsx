@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuthorization } from "@/hooks/use-permission";
+import { useI18n } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import {
@@ -54,6 +55,7 @@ interface PointRow {
 
 function AccessPointsPage() {
   const auth = useAuthorization();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
   const [branchId, setBranchId] = React.useState(auth.accessibleBranches[0]?.id ?? "");
@@ -89,15 +91,15 @@ function AccessPointsPage() {
   });
 
   const columns: ColumnDef<PointRow>[] = [
-    { accessorKey: "name", header: "Name" },
-    { accessorKey: "code", header: "Code", cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span> },
-    { accessorKey: "branchName", header: "Branch" },
-    { accessorKey: "pointType", header: "Type", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.pointType.replace("_", " ")}</Badge> },
-    { accessorKey: "direction", header: "Direction", cell: ({ row }) => <Badge variant="secondary" className="capitalize">{row.original.direction}</Badge> },
-    { accessorKey: "deviceCount", header: "Devices" },
+    { accessorKey: "name", header: t("access.points.name") },
+    { accessorKey: "code", header: t("access.points.code"), cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span> },
+    { accessorKey: "branchName", header: t("common.branch") },
+    { accessorKey: "pointType", header: t("access.points.type"), cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.pointType.replace("_", " ")}</Badge> },
+    { accessorKey: "direction", header: t("access.points.direction"), cell: ({ row }) => <Badge variant="secondary" className="capitalize">{row.original.direction}</Badge> },
+    { accessorKey: "deviceCount", header: t("access.devices.title") },
     {
       accessorKey: "status",
-      header: "Status",
+      header: t("common.status"),
       cell: ({ row }) => (
         <Badge variant={row.original.status === "active" ? "default" : "destructive"} className="capitalize">
           {row.original.status}
@@ -131,8 +133,8 @@ function AccessPointsPage() {
     <ProtectedRoute permission="membership_access.manage_devices" screenCode="SCR-ACC-02">
       <div className="space-y-6">
         <PageHeader
-          title="Access Points"
-          description="Physical entry/exit gates, turnstiles, studio doors, and front-desk check-in stations."
+          title={t("access.points.title")}
+          description={t("access.points.subtitle")}
           actions={
             <div className="flex gap-2">
               <Button variant="outline" size="sm" asChild>

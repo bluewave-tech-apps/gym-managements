@@ -17,6 +17,7 @@ import {
   SessionStatusBadge,
 } from "@/features/scheduling/components/status-badges";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import { exportSessionsCsvFn, listClassSessionsFn } from "@/server/functions/class-sessions";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/_app/scheduling/list")({
 });
 
 function ScheduleListPage() {
+  const { t } = useI18n();
   const [branchId, setBranchId] = React.useState("all");
   const [status, setStatus] = React.useState("all");
   const [sessionType, setSessionType] = React.useState("all");
@@ -73,8 +75,8 @@ function ScheduleListPage() {
     <ProtectedRoute permission="class_scheduling.view" screenCode="SCR-SCH-05">
       <div className="space-y-6">
         <PageHeader
-          title="Schedule List"
-          description="Search, filter, sort, and export scheduled class sessions."
+          title={t("scheduling.list.title")}
+          description={t("scheduling.list.subtitle")}
           actions={
             <div className="flex gap-2">
               <PermissionGuard permission="class_scheduling.export">

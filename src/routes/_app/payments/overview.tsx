@@ -15,6 +15,7 @@ import { StatCard } from "@/features/dashboard/components/stat-card";
 import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { FinanceStatusBadge } from "@/features/finance/components/status-badges";
 import { financeOverviewQueryOptions } from "@/features/finance/queries";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/payments/overview")({
   head: () => ({ meta: [{ title: `Finance Overview · ${APP_NAME}` }] }),
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_app/payments/overview")({
 });
 
 function FinanceOverviewPage() {
+  const { t } = useI18n();
   const today = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = React.useState(today);
   const [dateTo, setDateTo] = React.useState(today);
@@ -35,21 +37,21 @@ function FinanceOverviewPage() {
     <ProtectedRoute permission="financial_reports.view" screenCode="SCR-PAY-00">
       <div className="space-y-6">
         <PageHeader
-          title="Payments & Invoices Overview"
-          description="Live collections, pending bank transfer verifications, refunds, and cash drawer health."
+          title={t("payments.overview.title")}
+          description={t("payments.overview.subtitle")}
           actions={
             <div className="flex flex-wrap gap-2">
               <PermissionGuard permission="payments.create">
                 <Button asChild size="sm">
                   <Link to="/payments/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    Record Payment
+                    {t("payments.new")}
                   </Link>
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="payments.verify_bank_transfer">
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/payments/verifications">Transfer Queue</Link>
+                  <Link to="/payments/verifications">{t("payments.verifications.title")}</Link>
                 </Button>
               </PermissionGuard>
             </div>

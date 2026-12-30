@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { subscriptionsDashboardQueryOptions } from "@/features/subscriptions/queries";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/subscriptions/dashboard")({
   head: () => ({ meta: [{ title: `Subscriptions Dashboard · ${APP_NAME}` }] }),
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/_app/subscriptions/dashboard")({
 });
 
 function SubscriptionsDashboardPage() {
+  const { t } = useI18n();
   const query = useQuery(subscriptionsDashboardQueryOptions());
 
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -46,17 +48,17 @@ function SubscriptionsDashboardPage() {
     <ProtectedRoute permission="subscriptions.view" screenCode="SCR-SUB-00">
       <div className="space-y-6">
         <PageHeader
-          title="Subscriptions Dashboard"
-          description="Live lifecycle health, approvals, freezes, cancellations, and guest pass utilization."
+          title={t("subscriptions.dashboard.title")}
+          description={t("subscriptions.dashboard.subtitle")}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions">All Subscriptions</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/freezes">Freezes</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/cancellations">Cancellations</Link></Button>
-              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/guest-passes">Guest Passes</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions">{t("subscriptions.title")}</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/freezes">{t("subscriptions.freezes.title")}</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/cancellations">{t("subscriptions.cancellations.title")}</Link></Button>
+              <Button asChild variant="outline" size="sm"><Link to="/subscriptions/guest-passes">{t("subscriptions.guestPasses.title")}</Link></Button>
               <PermissionGuard permission="subscriptions.create">
                 <Button asChild size="sm">
-                  <Link to="/subscriptions/new"><Plus className="size-4" aria-hidden="true" />New Subscription</Link>
+                  <Link to="/subscriptions/new"><Plus className="size-4" aria-hidden="true" />{t("subscriptions.new")}</Link>
                 </Button>
               </PermissionGuard>
             </div>

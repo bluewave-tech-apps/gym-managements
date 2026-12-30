@@ -162,17 +162,21 @@ const IMPLEMENTED_ROUTES = new Set([
   "/sync",
 ]);
 
-function groupScreens(screens: AllowedNavScreen[]): FilterableNavSection<NavItem>[] {
+function groupScreens(
+  screens: AllowedNavScreen[],
+  t: (key: string, fallback?: string) => string,
+): FilterableNavSection<NavItem>[] {
   const byModule = new Map<string, FilterableNavSection<NavItem>>();
   for (const s of screens) {
     if (!IMPLEMENTED_ROUTES.has(s.route)) continue;
     const existing = byModule.get(s.moduleCode) ?? {
       key: s.moduleCode,
-      label: s.moduleName,
+      label: t(`nav.module.${s.moduleCode}`, s.moduleName),
       items: [],
     };
+    const fallbackLabel = t(`nav.route.${s.route}`, s.name);
     existing.items.push({
-      label: s.name,
+      label: t(`nav.screen.${s.code}`, fallbackLabel),
       to: s.route,
       icon: MODULE_ICONS[s.moduleCode] ?? LayoutDashboard,
       moduleCode: s.moduleCode,
@@ -189,7 +193,7 @@ function SidebarBody({ collapsed }: { collapsed: boolean }) {
   const [filterQuery, setFilterQuery] = React.useState("");
 
   const sections = React.useMemo<FilterableNavSection<NavItem>[]>(() => {
-    const grouped = groupScreens(auth.screens);
+    const grouped = groupScreens(auth.screens, t);
     const hasSyncScreen = grouped.some((g) => g.items.some((i) => i.to === "/sync"));
     return [
       {

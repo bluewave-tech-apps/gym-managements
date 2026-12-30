@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MoneyDisplay } from "@/features/finance/components/money-display";
 import { paymentsListQueryOptions } from "@/features/payments/queries";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { financeKeys, membershipKeys } from "@/lib/query-keys";
 import { verifyPaymentFn, type PaymentSummaryRow } from "@/server/functions/payments";
 
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/_app/payments/verifications")({
 });
 
 function BankTransferVerificationPage() {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selected, setSelected] = React.useState<{ row: PaymentSummaryRow; decision: "confirm" | "reject" } | null>(null);
   const [notes, setNotes] = React.useState("");
@@ -76,16 +78,16 @@ function BankTransferVerificationPage() {
     <ProtectedRoute permission="payments.verify_bank_transfer" screenCode="SCR-PAY-04">
       <div className="space-y-6">
         <PageHeader
-          title="Bank Transfer Verification Queue"
-          description="Verify incoming bank transfers before issuing invoices, receipts, or activating subscriptions. Separation of duties is enforced."
+          title={t("payments.verifications.title")}
+          description={t("payments.verifications.subtitle")}
         />
 
         {query.isPending ? (
           <Skeleton className="h-48 w-full" />
         ) : items.length === 0 ? (
           <EmptyState
-            title="All caught up"
-            description="No bank transfers are currently awaiting verification."
+            title={t("payments.verifications.empty")}
+            description={t("payments.verifications.subtitle")}
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">

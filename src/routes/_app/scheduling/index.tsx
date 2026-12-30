@@ -15,6 +15,7 @@ import { listClassesFn } from "@/server/functions/classes";
 import { listFacilitiesFn } from "@/server/functions/facilities";
 import { listTrainersDetailedFn } from "@/server/functions/trainers-admin";
 import { listClassSessionsFn } from "@/server/functions/class-sessions";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/scheduling/")({
   head: () => ({ meta: [{ title: `Schedule Calendar · ${APP_NAME}` }] }),
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_app/scheduling/")({
 });
 
 function ScheduleCalendarPage() {
+  const { t } = useI18n();
   const [mode, setMode] = React.useState<"day" | "week" | "month">("week");
   const [anchorDate, setAnchorDate] = React.useState(() => new Date());
   const [branchId, setBranchId] = React.useState("all");
@@ -62,21 +64,21 @@ function ScheduleCalendarPage() {
     <ProtectedRoute permission="class_scheduling.view" screenCode="SCR-SCH-01">
       <div className="space-y-6">
         <PageHeader
-          title="Schedule Calendar"
-          description="Day, week, and month view across authorized branches with conflict & recurring indicators."
+          title={t("scheduling.title")}
+          description={t("scheduling.subtitle")}
           actions={
             <div className="flex items-center gap-2">
               <Button asChild size="sm" variant="outline">
                 <Link to="/scheduling/list">
                   <List className="size-4" aria-hidden="true" />
-                  List View
+                  {t("scheduling.list.title")}
                 </Link>
               </Button>
               <PermissionGuard anyOf={["class_scheduling.create_series", "class_scheduling.create"]}>
                 <Button asChild size="sm">
                   <Link to="/scheduling/new">
                     <Plus className="size-4" aria-hidden="true" />
-                    New Schedule
+                    {t("scheduling.action.newSession")}
                   </Link>
                 </Button>
               </PermissionGuard>

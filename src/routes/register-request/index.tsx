@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { submitRegistrationRequestFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/register-request/")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/register-request/")({
 });
 
 function RegisterRequestPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [organizationSlug, setOrganizationSlug] = React.useState("");
@@ -54,15 +56,15 @@ function RegisterRequestPage() {
 
   return (
     <AuthLayout
-      title="Request staff access"
-      description="Submit a registration request for review by an organization administrator."
+      title={t("auth.registerReq.title")}
+      description={t("auth.registerReq.description")}
       footer={
         <div className="flex flex-col gap-2">
           <Link to="/register-request/status" className="underline underline-offset-4 hover:text-foreground">
-            Check existing request status
+            {t("auth.registerReq.checkStatus")}
           </Link>
           <Link to="/login" className="underline underline-offset-4 hover:text-foreground">
-            Back to sign in
+            {t("auth.forgot.backToLogin")}
           </Link>
         </div>
       }
@@ -128,10 +130,10 @@ function RegisterRequestPage() {
           {mutation.isPending ? (
             <>
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Submitting…
+              {t("auth.registerReq.submitting")}
             </>
           ) : (
-            "Submit request"
+            t("auth.registerReq.submit")
           )}
         </Button>
       </form>

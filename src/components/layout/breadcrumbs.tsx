@@ -15,7 +15,7 @@ import { useI18n } from "@/lib/i18n";
 export function Breadcrumbs({ items }: { items?: BreadcrumbItem[] }) {
   const { t } = useI18n();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const crumbs = items ?? breadcrumbsFromPathname(pathname);
+  const crumbs = items ?? breadcrumbsFromPathname(pathname, t);
 
   return (
     <nav aria-label={t("a11y.breadcrumb")} className="min-w-0">

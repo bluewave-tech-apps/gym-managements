@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { getErrorMessage } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n";
 import { schedulingKeys } from "@/lib/query-keys";
 import { listBranchesFn } from "@/server/functions/organization";
 import {
@@ -59,6 +60,7 @@ function ToggleRow({
 }
 
 function SchedulingSettingsPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [branchId, setBranchId] = React.useState<string>("org");
   const isBranchScope = branchId !== "org";
@@ -163,8 +165,8 @@ function SchedulingSettingsPage() {
     <ProtectedRoute permission="class_scheduling.manage_settings" screenCode="SCR-SCH-14">
       <div className="space-y-6">
         <PageHeader
-          title="Class Scheduling Settings"
-          description="Organization defaults with optional per-branch overrides. Cross-branch and audit locks stay org-level."
+          title={t("scheduling.settings.title")}
+          description={t("scheduling.settings.subtitle")}
           actions={
             <div className="flex items-center gap-2">
               <Select value={branchId} onValueChange={setBranchId}>
@@ -182,7 +184,7 @@ function SchedulingSettingsPage() {
               )}
               <Button size="sm" onClick={() => saveM.mutate()} disabled={!form || saveM.isPending}>
                 <Save className="size-4" aria-hidden="true" />
-                Save Settings
+                {saveM.isPending ? t("common.saving") : t("common.save")}
               </Button>
             </div>
           }

@@ -4,6 +4,7 @@ import { Ban } from "lucide-react";
 import { APP_NAME } from "@/config/app";
 import { AuthLayout } from "@/features/auth/components/auth-layout";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 import { logoutFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/account-suspended")({
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/account-suspended")({
 });
 
 function AccountSuspendedPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -27,8 +29,8 @@ function AccountSuspendedPage() {
 
   return (
     <AuthLayout
-      title="Account suspended"
-      description="Your account is currently suspended and cannot access organization resources. Please contact your administrator."
+      title={t("auth.suspended.title")}
+      description={t("auth.suspended.description")}
     >
       <div className="flex justify-center py-2">
         <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
@@ -41,7 +43,7 @@ function AccountSuspendedPage() {
         onClick={() => logout.mutate()}
         disabled={logout.isPending}
       >
-        Sign out
+        {t("auth.suspended.signOut")}
       </Button>
     </AuthLayout>
   );

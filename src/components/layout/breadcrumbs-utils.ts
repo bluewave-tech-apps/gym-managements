@@ -4,6 +4,8 @@ export interface BreadcrumbItem {
   to?: string;
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** "member-profiles" → "Member Profiles" (pure helper). */
 export function humanizeSegment(segment: string): string {
   return segment
@@ -13,16 +15,23 @@ export function humanizeSegment(segment: string): string {
     .join(" ");
 }
 
-/** Derive breadcrumb items from a pathname (pure helper). */
-export function breadcrumbsFromPathname(pathname: string): BreadcrumbItem[] {
+/** Derive breadcrumb items from a pathname (pure helper with optional translator). */
+export function breadcrumbsFromPathname(
+  pathname: string,
+  t?: (key: string, fallback?: string) => string,
+): BreadcrumbItem[] {
   const segments = pathname.split("/").filter(Boolean);
-  const items: BreadcrumbItem[] = [{ label: "Home", to: "/" }];
+  const items: BreadcrumbItem[] = [{ label: t ? t("nav.home", "Home") : "Home", to: "/" }];
   let accumulated = "";
   segments.forEach((segment, index) => {
     accumulated += `/${segment}`;
     const isLast = index === segments.length - 1;
+    const decoded = decodeURIComponent(segment);
+    const isUuid = UUID_REGEX.test(decoded);
+    const fallback = isUuid ? decoded : humanizeSegment(decoded);
+    const label = t && !isUuid ? t(`nav.segment.${decoded}`, fallback) : fallback;
     items.push({
-      label: humanizeSegment(decodeURIComponent(segment)),
+      label,
       to: isLast ? undefined : accumulated,
     });
   });

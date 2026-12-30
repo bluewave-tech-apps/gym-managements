@@ -2,6 +2,7 @@ import * as React from "react";
 import { Dumbbell } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { APP_NAME } from "@/config/app";
+import { LocaleToggle } from "@/components/layout/locale-toggle";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
@@ -25,7 +26,10 @@ export function AuthLayout({
           </span>
           <span className="text-sm font-semibold">{APP_NAME}</span>
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <LocaleToggle />
+          <ThemeToggle />
+        </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center p-4">

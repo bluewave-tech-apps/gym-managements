@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { freezeDetailsQueryOptions } from "@/features/subscriptions/queries";
+import { useI18n } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/errors";
 import { membershipKeys } from "@/lib/query-keys";
 import { cancelFreezeFn, decideFreezeFn } from "@/server/functions/freezes";
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/_app/subscriptions/freezes/$freezeId")({
 });
 
 function FreezeDetailPage() {
+  const { t } = useI18n();
   const { freezeId } = Route.useParams();
   const queryClient = useQueryClient();
   const query = useQuery(freezeDetailsQueryOptions(freezeId));
@@ -63,11 +65,11 @@ function FreezeDetailPage() {
     <ProtectedRoute permission="freezes.view" screenCode="SCR-FRZ-02">
       <div className="space-y-6">
         <PageHeader
-          title={`Freeze — ${f.subscription.subscriptionNumber}`}
+          title={`${t("subscriptions.freezes.detail")} — ${f.subscription.subscriptionNumber}`}
           description={`${f.subscription.memberName} · ${f.branch.name}`}
           actions={
             <Button asChild variant="outline" size="sm">
-              <Link to="/subscriptions/freezes"><ArrowLeft className="size-4" aria-hidden="true" />Freeze Requests</Link>
+              <Link to="/subscriptions/freezes"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t("subscriptions.freezes.title")}</Link>
             </Button>
           }
         />
