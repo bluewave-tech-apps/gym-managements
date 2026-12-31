@@ -28,10 +28,26 @@ $mapping = @{
   "SUPABASE_PUBLISHABLE_KEY" = @("VITE_SUPABASE_PUBLISHABLE_KEY")
   "SUPABASE_SECRET_KEY"      = @("SUPABASE_SECRET_KEY")
   "SERVICE_ROLE_KEY"         = @("SUPABASE_SERVICE_ROLE_KEY")
+  "EMAIL_FUNCTION_SECRET"    = @("EMAIL_FUNCTION_SECRET")
+}
+
+# Seed default email metadata only when unset or blank in app .env (preserves custom overrides)
+$seedIfEmpty = @{
+  "SMTP_SENDER_NAME" = "EMAIL_SENDER_NAME"
+  "SMTP_ADMIN_EMAIL" = "EMAIL_SUPPORT_ADDRESS"
 }
 
 $lines = [System.Collections.Generic.List[string]](Get-Content $appEnv)
 $written = @()
+
+function Get-EnvVar([string]$Key) {
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match "^\s*$([regex]::Escape($Key))=(.*)$") {
+      return $Matches[1].Trim().Trim('"')
+    }
+  }
+  return $null
+}
 
 function Set-EnvVar([string]$Key, [string]$Value) {
   for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -49,6 +65,18 @@ foreach ($src in $mapping.Keys) {
     continue
   }
   foreach ($dest in $mapping[$src]) {
+    Set-EnvVar $dest $backend[$src]
+    $written += $dest
+  }
+}
+
+foreach ($src in $seedIfEmpty.Keys) {
+  $dest = $seedIfEmpty[$src]
+  if (-not $backend.ContainsKey($src) -or [string]::IsNullOrWhiteSpace($backend[$src])) {
+    continue
+  }
+  $current = Get-EnvVar $dest
+  if ([string]::IsNullOrWhiteSpace($current)) {
     Set-EnvVar $dest $backend[$src]
     $written += $dest
   }

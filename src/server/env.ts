@@ -25,6 +25,8 @@ const serverEnvSchema = z
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
     EMAIL_FUNCTION_URL: z.string().url().optional(),
     EMAIL_FUNCTION_SECRET: z.string().optional(),
+    EMAIL_SENDER_NAME: z.string().optional(),
+    EMAIL_SUPPORT_ADDRESS: z.string().optional(),
     VITE_SUPABASE_URL: z.string().url().optional(),
     VITE_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
     REDIS_URL: z.string().url().optional(),
@@ -132,10 +134,13 @@ export function getEmailFunctionConfig(): { url: string; headers: Record<string,
     "Content-Type": "application/json",
   };
 
-  if (env.EMAIL_FUNCTION_SECRET?.trim()) {
-    headers["x-email-secret"] = env.EMAIL_FUNCTION_SECRET.trim();
-  } else {
-    headers.Authorization = `Bearer ${getSupabaseSecretKey()}`;
+  const emailSecret = env.EMAIL_FUNCTION_SECRET?.trim();
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (emailSecret) {
+    headers["x-email-secret"] = emailSecret;
+  } else if (serviceRoleKey) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
   }
 
   return { url, headers };

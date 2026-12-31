@@ -689,6 +689,9 @@ export interface InvitationPreview {
   intendedBranchNames: string[];
   expiresAt: string;
   requiresAccountCreation: boolean;
+  signedInEmail: string | null;
+  sessionEmailMismatch: boolean;
+  sessionEmailUnverified: boolean;
   passwordMinLength: number;
   passwordRequireComplexity: boolean;
 }
@@ -753,6 +756,14 @@ export const getInvitationPreviewFn = createServerFn({ method: "GET" })
       getCurrentSession(),
     ]);
 
+    const signedInEmail = session?.email ?? null;
+    const sessionEmailMismatch = Boolean(
+      session && session.email.toLowerCase() !== invite.email.toLowerCase(),
+    );
+    const sessionEmailUnverified = Boolean(
+      session && !sessionEmailMismatch && !session.emailVerified,
+    );
+
     return {
       organizationName: invite.organizations.name,
       organizationSlug: invite.organizations.slug,
@@ -764,6 +775,9 @@ export const getInvitationPreviewFn = createServerFn({ method: "GET" })
       intendedBranchNames: branches.map((b) => b.name),
       expiresAt: invite.expires_at.toISOString(),
       requiresAccountCreation: !session,
+      signedInEmail,
+      sessionEmailMismatch,
+      sessionEmailUnverified,
       passwordMinLength: invite.organizations.organization_settings?.password_min_length ?? 10,
       passwordRequireComplexity:
         invite.organizations.organization_settings?.password_require_complexity ?? true,

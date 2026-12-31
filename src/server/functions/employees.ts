@@ -1509,10 +1509,23 @@ export const setEmployeeStatusFn = createServerFn({ method: "POST" })
         throw AppError.conflict("Terminated employees cannot be modified.");
       }
 
-      const terminationDate =
-        data.status === "terminated"
-          ? new Date(data.terminationDate ?? new Date().toISOString().slice(0, 10))
-          : null;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const hireDateIso = existing.hire_date ? existing.hire_date.toISOString().slice(0, 10) : null;
+      const previousTerminationDateIso = existing.termination_date
+        ? existing.termination_date.toISOString().slice(0, 10)
+        : null;
+
+      let terminationDate: Date | null = null;
+      let terminationDateIso: string | null = null;
+      if (data.status === "terminated") {
+        terminationDateIso = data.terminationDate ?? todayIso;
+        if (hireDateIso && terminationDateIso < hireDateIso) {
+          throw AppError.validation(
+            `Termination date (${terminationDateIso}) cannot be earlier than hire date (${hireDateIso}).`,
+          );
+        }
+        terminationDate = new Date(terminationDateIso);
+      }
 
       await tx.employees.update({
         where: { id: existing.id },
@@ -1534,43 +1547,91 @@ export const setEmployeeStatusFn = createServerFn({ method: "POST" })
         },
       });
 
-      if (data.status === "terminated" && existing.user_id) {
+      if (data.status === "terminated") {
         const now = new Date();
         await tx.employee_branch_assignments.updateMany({
-          where: { organization_id: orgId, employee_id: existing.id, status: "active" },
+          where: {
+            organization_id: orgId,
+            employee_id: existing.id,
+            status: { in: ["pending", "active"] },
+          },
           data: { status: "inactive", assigned_until: now },
         });
 
-        const memberRole = await tx.roles.findFirst({
-          where: { code: "member", is_system: true, organization_id: null },
-          select: { id: true },
-        });
-        await tx.user_role_assignments.updateMany({
+        const revokedInvitations = await tx.user_invitations.updateMany({
           where: {
             organization_id: orgId,
-            user_id: existing.user_id,
-            is_active: true,
-            ...(memberRole ? { role_id: { not: memberRole.id } } : {}),
+            employee_id: existing.id,
+            status: "pending",
           },
-          data: { is_active: false, revoked_at: now, revoked_by: session.userId },
+          data: {
+            status: "revoked",
+            revoked_at: now,
+            revoked_by: session.userId,
+          },
         });
 
-        const membership = await tx.organization_memberships.findUnique({
-          where: { organization_id_user_id: { organization_id: orgId, user_id: existing.user_id } },
-        });
-        if (membership) {
-          if (membership.membership_type === "both") {
-            await tx.organization_memberships.update({
-              where: { id: membership.id },
-              data: { membership_type: "member" },
-            });
-          } else {
-            await tx.organization_memberships.update({
-              where: { id: membership.id },
-              data: { status: "revoked", status_reason: data.reason },
-            });
+        if (existing.user_id) {
+          const memberRole = await tx.roles.findFirst({
+            where: { code: "member", is_system: true, organization_id: null },
+            select: { id: true },
+          });
+          await tx.user_role_assignments.updateMany({
+            where: {
+              organization_id: orgId,
+              user_id: existing.user_id,
+              is_active: true,
+              ...(memberRole ? { role_id: { not: memberRole.id } } : {}),
+            },
+            data: { is_active: false, revoked_at: now, revoked_by: session.userId },
+          });
+
+          const membership = await tx.organization_memberships.findUnique({
+            where: { organization_id_user_id: { organization_id: orgId, user_id: existing.user_id } },
+          });
+          if (membership) {
+            if (membership.membership_type === "both") {
+              await tx.organization_memberships.update({
+                where: { id: membership.id },
+                data: { membership_type: "member" },
+              });
+            } else {
+              await tx.organization_memberships.update({
+                where: { id: membership.id },
+                data: { status: "revoked", status_reason: data.reason },
+              });
+            }
           }
         }
+
+        if (revokedInvitations.count > 0) {
+          await logSecurityEvent(
+            {
+              organizationId: orgId,
+              actorUserId: session.userId,
+              eventType: "invitation_revoked",
+              severity: "low",
+              metadata: {
+                employeeId: existing.id,
+                reason: "employee_terminated",
+                count: revokedInvitations.count,
+              },
+              ...meta,
+            },
+            { db: tx },
+          );
+        }
+      }
+
+      const auditChanges: Array<{ fieldName: string; oldValue: string | null; newValue: string | null }> = [
+        { fieldName: "status", oldValue: existing.status, newValue: data.status },
+      ];
+      if (data.status === "terminated") {
+        auditChanges.push({
+          fieldName: "termination_date",
+          oldValue: previousTerminationDateIso,
+          newValue: terminationDateIso,
+        });
       }
 
       await logAuditEvent(
@@ -1582,7 +1643,7 @@ export const setEmployeeStatusFn = createServerFn({ method: "POST" })
           entityType: "employee",
           entityId: existing.id,
           ...meta,
-          changes: [{ fieldName: "status", oldValue: existing.status, newValue: data.status }],
+          changes: auditChanges,
         },
         tx,
       );

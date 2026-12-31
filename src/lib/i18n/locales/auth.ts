@@ -79,6 +79,13 @@ const en = {
   "auth.invite.signedInConfirm":
     "You are signed in. Confirm below to link this invitation to your account.",
   "auth.invite.completeFields": "Please complete all required fields.",
+  "auth.invite.mismatchTitle": "Signed in with a different account",
+  "auth.invite.mismatchDesc":
+    "You are currently signed in as {currentEmail}, but this invitation is for {invitedEmail}.",
+  "auth.invite.switchAccount": "Sign out and continue",
+  "auth.invite.switchingAccount": "Signing out…",
+  "auth.invite.emailUnverified":
+    "Please verify your email address before accepting this invitation.",
 
   "auth.registerReq.pageTitle": "Request staff access",
   "auth.registerReq.title": "Request to join",
@@ -184,6 +191,13 @@ const ar: Record<keyof typeof en, string> = {
   "auth.invite.signedInConfirm":
     "أنت مسجّل الدخول حاليًا. أكّد أدناه لربط هذه الدعوة بحسابك.",
   "auth.invite.completeFields": "يرجى استكمال جميع الحقول المطلوبة.",
+  "auth.invite.mismatchTitle": "أنت مسجّل الدخول بحساب مختلف",
+  "auth.invite.mismatchDesc":
+    "أنت مسجّل الدخول حاليًا باسم {currentEmail}، بينما هذه الدعوة مخصصة للبريد {invitedEmail}.",
+  "auth.invite.switchAccount": "تسجيل الخروج والمتابعة",
+  "auth.invite.switchingAccount": "جارٍ تسجيل الخروج…",
+  "auth.invite.emailUnverified":
+    "يرجى تأكيد بريدك الإلكتروني قبل قبول هذه الدعوة.",
 
   "auth.registerReq.pageTitle": "طلب صلاحية موظف",
   "auth.registerReq.title": "طلب الانضمام",

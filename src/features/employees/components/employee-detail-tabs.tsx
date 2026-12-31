@@ -95,6 +95,20 @@ export function EmployeeDetailTabs({
   // Status dialog
   const [statusTarget, setStatusTarget] = React.useState<"active" | "suspended" | "terminated" | null>(null);
   const [statusReason, setStatusReason] = React.useState("");
+  const [terminationDate, setTerminationDate] = React.useState("");
+
+  const openStatusDialog = (target: "active" | "suspended" | "terminated") => {
+    setStatusTarget(target);
+    setStatusReason("");
+    if (target === "terminated") {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      setTerminationDate(
+        profile.hireDate && profile.hireDate > todayIso ? profile.hireDate : todayIso,
+      );
+    } else {
+      setTerminationDate("");
+    }
+  };
 
   // Role assign dialog
   const [roleDialogOpen, setRoleDialogOpen] = React.useState(false);
@@ -149,6 +163,7 @@ export function EmployeeDetailTabs({
       toast.success(locale === "ar" ? "تم تحديث حالة الموظف" : "Employee status updated");
       setStatusTarget(null);
       setStatusReason("");
+      setTerminationDate("");
       await invalidateAll();
     },
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
@@ -240,7 +255,7 @@ export function EmployeeDetailTabs({
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setStatusTarget("suspended")}
+                    onClick={() => openStatusDialog("suspended")}
                   >
                     {t("emp.suspend")}
                   </Button>
@@ -249,7 +264,7 @@ export function EmployeeDetailTabs({
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setStatusTarget("active")}
+                    onClick={() => openStatusDialog("active")}
                   >
                     {t("emp.reinstate")}
                   </Button>
@@ -258,7 +273,7 @@ export function EmployeeDetailTabs({
                   <Button
                     size="sm"
                     variant="destructive"
-                    onClick={() => setStatusTarget("terminated")}
+                    onClick={() => openStatusDialog("terminated")}
                   >
                     {t("emp.terminate")}
                   </Button>
@@ -571,7 +586,17 @@ export function EmployeeDetailTabs({
                           <InvitationStatusBadge status={inv.status} />
                         </TableCell>
                         <TableCell>
-                          <EmailDeliveryBadge status={inv.emailDeliveryStatus} />
+                          <div className="space-y-0.5">
+                            <EmailDeliveryBadge status={inv.emailDeliveryStatus} />
+                            {inv.emailLastError ? (
+                              <div
+                                className="max-w-44 truncate text-[10px] text-destructive"
+                                title={inv.emailLastError}
+                              >
+                                {inv.emailLastError}
+                              </div>
+                            ) : null}
+                          </div>
                         </TableCell>
                         <TableCell>{inv.resendCount}</TableCell>
                         <TableCell>{formatLocaleDateTime(inv.expiresAt, locale)}</TableCell>
@@ -724,7 +749,15 @@ export function EmployeeDetailTabs({
       </Dialog>
 
       {/* Status transition dialog */}
-      <Dialog open={Boolean(statusTarget)} onOpenChange={(o) => !o && setStatusTarget(null)}>
+      <Dialog
+        open={Boolean(statusTarget)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setStatusTarget(null);
+            setTerminationDate("");
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="capitalize">{statusTarget}</DialogTitle>
@@ -734,11 +767,41 @@ export function EmployeeDetailTabs({
             onSubmit={(e) => {
               e.preventDefault();
               if (!statusTarget) return;
+              if (
+                statusTarget === "terminated" &&
+                (!terminationDate || (profile.hireDate && terminationDate < profile.hireDate))
+              ) {
+                return;
+              }
               statusMutation.mutate({
-                data: { employeeId: profile.id, status: statusTarget, reason: statusReason },
+                data: {
+                  employeeId: profile.id,
+                  status: statusTarget,
+                  reason: statusReason,
+                  ...(statusTarget === "terminated" ? { terminationDate } : {}),
+                },
               });
             }}
           >
+            {statusTarget === "terminated" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="emp-term-date">{t("emp.terminationDate")}</Label>
+                <Input
+                  id="emp-term-date"
+                  type="date"
+                  dir="ltr"
+                  value={terminationDate}
+                  min={profile.hireDate ?? undefined}
+                  onChange={(e) => setTerminationDate(e.target.value)}
+                  required
+                />
+                {profile.hireDate ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("emp.terminationDateHint")} ({profile.hireDate})
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label>{locale === "ar" ? "السبب (5 أحرف على الأقل)" : "Reason (min 5 chars)"}</Label>
               <Textarea
@@ -749,13 +812,26 @@ export function EmployeeDetailTabs({
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setStatusTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setStatusTarget(null);
+                  setTerminationDate("");
+                }}
+              >
                 {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
                 variant={statusTarget === "active" ? "default" : "destructive"}
-                disabled={statusMutation.isPending || statusReason.trim().length < 5}
+                disabled={
+                  statusMutation.isPending ||
+                  statusReason.trim().length < 5 ||
+                  (statusTarget === "terminated" &&
+                    (!terminationDate ||
+                      Boolean(profile.hireDate && terminationDate < profile.hireDate)))
+                }
               >
                 {t("common.confirm")}
               </Button>

@@ -1,3 +1,4 @@
+import { getEmailFunctionConfig, getServerEnv } from "@/server/env";
 import { createLogger } from "@/server/lib/logger";
 
 const logger = createLogger("email");
@@ -22,35 +23,36 @@ export type SendEmailResult =
  *   rolling back critical onboarding database transactions.
  */
 export async function sendTransactionalEmail(payload: SendEmailRequest): Promise<SendEmailResult> {
-  const supabaseUrl = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "").trim();
-  const emailSecret = (
-    process.env.EMAIL_FUNCTION_SECRET ??
-    process.env.SUPABASE_SECRET_KEY ??
-    ""
-  ).trim();
-  const defaultSenderName = (process.env.EMAIL_SENDER_NAME ?? "").trim();
+  let endpoint: string;
+  let headers: Record<string, string>;
+  let defaultSenderName = "";
 
-  if (!supabaseUrl) {
-    return { ok: false, error: "SUPABASE_URL is not configured." };
-  }
-  if (!emailSecret) {
-    return { ok: false, error: "EMAIL_FUNCTION_SECRET / SUPABASE_SECRET_KEY is not configured." };
+  try {
+    const config = getEmailFunctionConfig();
+    endpoint = config.url;
+    headers = config.headers;
+    defaultSenderName = (getServerEnv().EMAIL_SENDER_NAME ?? "").trim();
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Email service is not configured.",
+    };
   }
 
-  const endpoint = `${supabaseUrl.replace(/\/$/, "")}/functions/v1/send-email`;
+  if (!headers["x-email-secret"] && !headers.Authorization) {
+    return {
+      ok: false,
+      error: "EMAIL_FUNCTION_SECRET or SUPABASE_SERVICE_ROLE_KEY is not configured.",
+    };
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
 
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-email-secret": emailSecret,
-        ...(process.env.SUPABASE_SECRET_KEY
-          ? { Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY}` }
-          : {}),
-      },
+      headers,
       body: JSON.stringify({
         to: payload.to,
         subject: payload.subject,

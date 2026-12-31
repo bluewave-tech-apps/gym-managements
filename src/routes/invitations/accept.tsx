@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, LogOut, ShieldAlert } from "lucide-react";
 import { z } from "zod";
 import { APP_NAME } from "@/config/app";
 import { AuthLayout } from "@/features/auth/components/auth-layout";
@@ -15,7 +15,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { formatStatusLabel, getLocalizedErrorMessage } from "@/lib/i18n-utils";
 import { translateValidationError } from "@/lib/i18n/validation";
-import { acceptInvitationFn } from "@/server/functions/auth";
+import { acceptInvitationFn, logoutFn } from "@/server/functions/auth";
 
 export const Route = createFileRoute("/invitations/accept")({
   validateSearch: z.object({
@@ -43,15 +43,10 @@ function AcceptInvitationPage() {
     }
   }, []);
 
-  const [fullName, setFullName] = React.useState("");
+  const [fullName, setFullName] = React.useState<string | null>(null);
   const [password, setPassword] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (preview.data?.inviteeFullName && !fullName) {
-      setFullName(preview.data.inviteeFullName);
-    }
-  }, [preview.data?.inviteeFullName, fullName]);
+  const effectiveFullName = fullName ?? preview.data?.inviteeFullName ?? "";
 
   const accept = useMutation({
     mutationFn: acceptInvitationFn,
@@ -62,12 +57,33 @@ function AcceptInvitationPage() {
     onError: (err) => setErrorMsg(getLocalizedErrorMessage(err, locale)),
   });
 
+  const switchAccount = useMutation({
+    mutationFn: () => logoutFn(),
+    onSuccess: async () => {
+      setErrorMsg(null);
+      setPassword("");
+      queryClient.removeQueries({ queryKey: ["authorization"] });
+      queryClient.removeQueries({ queryKey: ["navigation"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["session"] }),
+        queryClient.invalidateQueries({ queryKey: invitationPreviewQueryOptions(token).queryKey }),
+      ]);
+    },
+    onError: (err) => setErrorMsg(getLocalizedErrorMessage(err, locale)),
+  });
+
+  const isEmailMismatch = Boolean(preview.data?.sessionEmailMismatch);
+  const isEmailUnverified = Boolean(preview.data?.sessionEmailUnverified);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (isEmailMismatch || isEmailUnverified) {
+      return;
+    }
     const parsed = acceptInvitationSchema.safeParse({
       token,
-      ...(preview.data?.requiresAccountCreation ? { fullName, password } : {}),
+      ...(preview.data?.requiresAccountCreation ? { fullName: effectiveFullName, password } : {}),
     });
     if (!parsed.success) {
       setErrorMsg(
@@ -167,13 +183,58 @@ function AcceptInvitationPage() {
             </div>
           ) : null}
 
-          {preview.data.requiresAccountCreation ? (
+          {isEmailMismatch ? (
+            <div className="space-y-4">
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200"
+              >
+                <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="font-semibold">{t("auth.invite.mismatchTitle")}</p>
+                  <p className="text-xs opacity-90">
+                    {t("auth.invite.mismatchDesc", {
+                      currentEmail: preview.data.signedInEmail ?? "",
+                      invitedEmail: preview.data.email,
+                    })}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => switchAccount.mutate()}
+                disabled={switchAccount.isPending}
+              >
+                {switchAccount.isPending ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    {t("auth.invite.switchingAccount")}
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="size-4" aria-hidden="true" />
+                    {t("auth.invite.switchAccount")}
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : isEmailUnverified ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{t("auth.invite.emailUnverified")}</span>
+            </div>
+          ) : preview.data.requiresAccountCreation ? (
             <>
               <div className="space-y-1.5">
                 <Label htmlFor="invite-name">{t("auth.invite.fullName")}</Label>
                 <Input
                   id="invite-name"
-                  value={fullName}
+                  value={effectiveFullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={t("auth.invite.fullName")}
                   required
@@ -203,16 +264,22 @@ function AcceptInvitationPage() {
             </div>
           )}
 
-          <Button type="submit" className="w-full" disabled={accept.isPending}>
-            {accept.isPending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                {t("auth.invite.submitting")}
-              </>
-            ) : (
-              t("auth.invite.submit")
-            )}
-          </Button>
+          {!isEmailMismatch ? (
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={accept.isPending || isEmailUnverified}
+            >
+              {accept.isPending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  {t("auth.invite.submitting")}
+                </>
+              ) : (
+                t("auth.invite.submit")
+              )}
+            </Button>
+          ) : null}
         </form>
       )}
     </AuthLayout>

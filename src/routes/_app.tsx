@@ -65,25 +65,24 @@ export const Route = createFileRoute("/_app")({
     if (session.accountStatus === "suspended" || session.accountStatus === "deactivated") {
       throw redirect({ to: "/account-suspended" });
     }
-    if (
-      session.mustChangePassword &&
-      !location.pathname.startsWith("/account/change-password")
-    ) {
-      throw redirect({ to: "/account/change-password" });
-    }
-    if (
-      session.mfaRequired &&
-      !location.pathname.startsWith("/account/mfa") &&
-      !location.pathname.startsWith("/mfa-challenge")
-    ) {
-      throw redirect({ to: "/mfa-challenge" });
-    }
-    if (
-      session.mfaEnrollmentRequired &&
-      !location.pathname.startsWith("/account/mfa") &&
-      !location.pathname.startsWith("/mfa-challenge")
-    ) {
-      throw redirect({ to: "/account/mfa/setup" });
+    if (session.mustChangePassword) {
+      if (!location.pathname.startsWith("/account/change-password")) {
+        throw redirect({ to: "/account/change-password" });
+      }
+    } else if (session.mfaRequired) {
+      if (
+        !location.pathname.startsWith("/account/mfa") &&
+        !location.pathname.startsWith("/mfa-challenge")
+      ) {
+        throw redirect({ to: "/mfa-challenge" });
+      }
+    } else if (session.mfaEnrollmentRequired) {
+      if (
+        !location.pathname.startsWith("/account/mfa") &&
+        !location.pathname.startsWith("/mfa-challenge")
+      ) {
+        throw redirect({ to: "/account/mfa/setup" });
+      }
     }
 
     if (
