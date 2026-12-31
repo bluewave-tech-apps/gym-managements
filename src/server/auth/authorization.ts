@@ -301,14 +301,20 @@ export async function requireAuthenticatedSession(): Promise<SessionContext> {
   return session;
 }
 
-/** Server guard: require active user account (and completed MFA challenge/enrollment if required). */
+/** Server guard: require active user account, changed temp password, and completed MFA challenge/enrollment if required. */
 export async function requireActiveSession(options?: {
   allowPendingMfa?: boolean;
   allowPendingMfaEnrollment?: boolean;
+  allowPasswordChangeRequired?: boolean;
 }): Promise<SessionContext> {
   const session = await requireAuthenticatedSession();
   if (session.accountStatus === "suspended" || session.accountStatus === "deactivated") {
     throw AppError.accountSuspended();
+  }
+  if (!options?.allowPasswordChangeRequired && session.mustChangePassword) {
+    throw AppError.forbidden(
+      "You must change your temporary password before accessing this resource.",
+    );
   }
   if (!options?.allowPendingMfa && session.mfaRequired) {
     throw AppError.mfaRequired();

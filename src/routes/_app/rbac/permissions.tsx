@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { APP_NAME } from "@/config/app";
+import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -13,7 +14,11 @@ import { listPermissionsFn } from "@/server/functions/rbac";
 
 export const Route = createFileRoute("/_app/rbac/permissions")({
   head: () => ({ meta: [{ title: `Permission Catalog · ${APP_NAME}` }] }),
-  component: PermissionsPage,
+  component: () => (
+    <ProtectedRoute permission="permissions.view">
+      <PermissionsPage />
+    </ProtectedRoute>
+  ),
 });
 
 interface PermRow {

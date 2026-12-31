@@ -74,6 +74,7 @@ const IMPLEMENTED_ROUTES = new Set([
   "/organization",
   "/branches",
   "/employees",
+  "/employees/new",
   "/employees/invitations",
   "/employees/requests",
   "/members",

@@ -4,6 +4,7 @@ import { adminMessages } from "@/lib/i18n/locales/admin";
 import { authMessages } from "@/lib/i18n/locales/auth";
 import { commonMessages } from "@/lib/i18n/locales/common";
 import { dashboardMessages } from "@/lib/i18n/locales/dashboard";
+import { employeesMessages } from "@/lib/i18n/locales/employees";
 import { errorMessages } from "@/lib/i18n/locales/errors";
 import { financeMessages } from "@/lib/i18n/locales/finance";
 import { membersMessages } from "@/lib/i18n/locales/members";
@@ -29,6 +30,7 @@ const en = {
   ...navMessages.en,
   ...authMessages.en,
   ...dashboardMessages.en,
+  ...employeesMessages.en,
   ...errorMessages.en,
   ...membersMessages.en,
   ...accessMessages.en,
@@ -49,6 +51,7 @@ const ar: Record<keyof typeof en, string> = {
   ...navMessages.ar,
   ...authMessages.ar,
   ...dashboardMessages.ar,
+  ...employeesMessages.ar,
   ...errorMessages.ar,
   ...membersMessages.ar,
   ...accessMessages.ar,
@@ -207,6 +210,21 @@ export function formatLocaleCurrency(
 }
 
 /** Return localized text for standard `AppError.code` values, falling back to safe message. */
+const INTERNAL_ERROR_MESSAGE_PATTERNS: readonly RegExp[] = [
+  /Invalid\s+`[^`]+`\s+invocation/i,
+  /violates\s+(?:check|foreign key|unique|not-null)\s+constraint/i,
+  /Database error\.\s*Code:/i,
+  /\bPrismaClient\w*Error\b/i,
+  /\b(?:tx|prisma)\.[a-z0-9_]+\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|find\w*|count|aggregate)\b/i,
+  /[A-Za-z]:\\(?:[^\\\s]+\\)+[^\\\s]+/,
+  /\bat\s+\S+\s+\((?:\/|[A-Za-z]:\\)/,
+  /\/(?:src|server|app|node_modules)\/\S+\.(?:ts|tsx|js|mjs|cjs)\b/i,
+];
+
+function looksLikeInternalErrorMessage(message: string): boolean {
+  return INTERNAL_ERROR_MESSAGE_PATTERNS.some((pattern) => pattern.test(message));
+}
+
 export function getLocalizedErrorMessage(error: unknown, locale: AppLocale): string {
   if (error instanceof AppError) {
     const codeKey = `error.code.${error.code}`;
@@ -227,6 +245,9 @@ export function getLocalizedErrorMessage(error: unknown, locale: AppLocale): str
     }
   }
   if (error instanceof Error && error.message.trim()) {
+    if (looksLikeInternalErrorMessage(error.message)) {
+      return translate(locale, "error.code.INTERNAL_ERROR");
+    }
     return error.message;
   }
   return translate(locale, "error.code.INTERNAL_ERROR");

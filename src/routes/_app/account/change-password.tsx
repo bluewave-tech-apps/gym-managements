@@ -1,8 +1,9 @@
 import * as React from "react";
-import { useMutation } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { AlertCircle, CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { APP_NAME } from "@/config/app";
+import { sessionQueryOptions } from "@/features/auth/queries";
 import { changePasswordSchema } from "@/features/auth/schemas";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,10 @@ export const Route = createFileRoute("/_app/account/change-password")({
 function ChangePasswordPage() {
   useDocumentTitle("account.password.title");
   const { locale, t } = useI18n();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const sessionQuery = useQuery(sessionQueryOptions);
+  const mustChange = Boolean(sessionQuery.data?.mustChangePassword);
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -39,12 +44,16 @@ function ChangePasswordPage() {
 
   const mutation = useMutation({
     mutationFn: changePasswordFn,
-    onSuccess: () => {
+    onSuccess: async (res) => {
       setSuccess(true);
       setErrorMsg(null);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      await queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey });
+      if (mustChange || (res.redirectTo && res.redirectTo !== "/")) {
+        await navigate({ to: res.redirectTo });
+      }
     },
     onError: (err) => {
       setSuccess(false);
@@ -78,6 +87,26 @@ function ChangePasswordPage() {
         title={t("account.password.title")}
         description={t("account.password.subtitle")}
       />
+      {mustChange ? (
+        <div
+          role="status"
+          className="flex max-w-lg items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200"
+        >
+          <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-semibold">
+              {locale === "ar"
+                ? "الخطوة 1 من 2: تغيير كلمة المرور المؤقتة إلزامي"
+                : "Step 1 of 2: Password change required"}
+            </p>
+            <p className="text-xs opacity-90">
+              {locale === "ar"
+                ? "يجب تعيين كلمة مرور جديدة خاصة بك قبل إعداد المصادقة الثنائية (MFA) والوصول إلى التطبيق."
+                : "You must replace your temporary password with a personal password before enrolling MFA and accessing the application."}
+            </p>
+          </div>
+        </div>
+      ) : null}
       <Card className="max-w-lg">
         <CardHeader>
           <CardTitle>{t("account.password.cardTitle")}</CardTitle>

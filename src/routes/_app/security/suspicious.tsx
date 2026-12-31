@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { APP_NAME } from "@/config/app";
+import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -17,7 +18,11 @@ import {
 
 export const Route = createFileRoute("/_app/security/suspicious")({
   head: () => ({ meta: [{ title: `Suspicious Activity · ${APP_NAME}` }] }),
-  component: SuspiciousActivityPage,
+  component: () => (
+    <ProtectedRoute permission="security.view">
+      <SuspiciousActivityPage />
+    </ProtectedRoute>
+  ),
 });
 
 function SuspiciousActivityPage() {

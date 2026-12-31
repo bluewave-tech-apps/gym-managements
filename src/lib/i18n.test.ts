@@ -76,6 +76,21 @@ describe("i18n and RTL helpers", () => {
     expect(getLocalizedErrorMessage(err, "en")).toBe("Forbidden");
   });
 
+  it("redacts raw Prisma and filesystem error messages in both EN and AR", () => {
+    const rawPrismaErr = new Error(
+      'Invalid `tx.notifications.upsert()` invocation in E:\\web-projects\\web-mobile-work-apps\\gym-managements\\src\\server\\attendance\\attendance-engine.ts:128:26 Database error. Code: `23514`. Message: `new row for relation "notifications" violates check constraint "notif_status_chk"`',
+    );
+    expect(getLocalizedErrorMessage(rawPrismaErr, "en")).toBe(
+      MESSAGES.en["error.code.INTERNAL_ERROR"],
+    );
+    expect(getLocalizedErrorMessage(rawPrismaErr, "ar")).toBe(
+      MESSAGES.ar["error.code.INTERNAL_ERROR"],
+    );
+    expect(getLocalizedErrorMessage(new Error("Please try again shortly."), "en")).toBe(
+      "Please try again shortly.",
+    );
+  });
+
   it("translates Zod validation issues and common schema strings in AR and EN", () => {
     const emailSchema = z.string().email();
     const parsed = emailSchema.safeParse("not-an-email");

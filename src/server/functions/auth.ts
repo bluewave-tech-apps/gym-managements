@@ -18,6 +18,7 @@ import { getCurrentSession } from "@/server/auth/session";
 import { requireActiveSession, requireAuthenticatedSession } from "@/server/auth/authorization";
 import { PRIVILEGED_ROLE_CODES, type SessionContext } from "@/server/auth/types";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
+import { validatePasswordAgainstPolicy } from "@/server/lib/password-policy";
 import { enforceRateLimitAsync, RATE_LIMITS } from "@/server/lib/rate-limit";
 import {
   getTrustedSiteOrigin,
@@ -78,7 +79,12 @@ export const switchActiveOrgFn = createServerFn({ method: "POST" })
 // Login / Logout
 // -----------------------------------------------------------------------------
 export interface LoginResult {
-  status: "authenticated" | "mfa_required" | "mfa_enrollment_required" | "suspended";
+  status:
+    | "authenticated"
+    | "password_change_required"
+    | "mfa_required"
+    | "mfa_enrollment_required"
+    | "suspended";
   redirectTo: string;
 }
 
@@ -111,7 +117,13 @@ export const loginFn = createServerFn({ method: "POST" })
     const prisma = getPrisma();
     const appUser = await prisma.app_users.findUnique({
       where: { id: authData.user.id },
-      select: { id: true, status: true, preferred_locale: true },
+      select: {
+        id: true,
+        status: true,
+        preferred_locale: true,
+        must_change_password: true,
+        temp_password_expires_at: true,
+      },
     });
 
     if (appUser && (appUser.status === "suspended" || appUser.status === "deactivated")) {
@@ -132,15 +144,40 @@ export const loginFn = createServerFn({ method: "POST" })
       return { status: "suspended", redirectTo: "/account-suspended" };
     }
 
+    if (
+      appUser?.must_change_password &&
+      appUser.temp_password_expires_at &&
+      appUser.temp_password_expires_at.getTime() <= Date.now()
+    ) {
+      try {
+        await createSupabaseAuthClient(authData.session.access_token).auth.signOut();
+      } catch {
+        // best effort remote sign-out
+      }
+      clearAuthCookies();
+      await logSecurityEvent({
+        actorUserId: authData.user.id,
+        targetUserId: authData.user.id,
+        eventType: "temp_password_expired",
+        severity: "medium",
+        metadata: { reason: "expired_temp_password_login_blocked" },
+        ...meta,
+      });
+      throw AppError.unauthorized(
+        "Your temporary password has expired. Ask your administrator to initiate a new password reset.",
+      );
+    }
+
     setAuthCookies(authData.session.access_token, authData.session.refresh_token);
     if (appUser?.preferred_locale === "ar" || appUser?.preferred_locale === "en") {
       setLocaleCookie(appUser.preferred_locale);
     }
 
     if (appUser) {
+      const now = new Date();
       await prisma.app_users.update({
         where: { id: appUser.id },
-        data: { last_seen_at: new Date() },
+        data: { last_seen_at: now, last_login_at: now },
       });
     }
 
@@ -151,6 +188,11 @@ export const loginFn = createServerFn({ method: "POST" })
       severity: "info",
       ...meta,
     });
+
+    // Forced password change ALWAYS takes precedence before MFA enrollment/challenge
+    if (appUser?.must_change_password) {
+      return { status: "password_change_required", redirectTo: "/account/change-password" };
+    }
 
     // Compute MFA status directly from the fresh login token & DB memberships (no mid-request cookie re-read)
     const aal = decodeJwtAal(authData.session.access_token);
@@ -188,7 +230,7 @@ export const loginFn = createServerFn({ method: "POST" })
       activeMemberships.some((m) => {
         const settings = m.organizations.organization_settings;
         const staffReq =
-          (settings?.require_mfa_for_all_staff ?? false) &&
+          (settings?.require_mfa_for_all_staff ?? true) &&
           (m.membership_type === "employee" || m.membership_type === "both");
         const privReq =
           (settings?.require_mfa_for_privileged ?? true) &&
@@ -334,6 +376,15 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
       // Best-effort revocation; cookies are cleared below
     }
 
+    await getPrisma().app_users.updateMany({
+      where: { id: userData.user.id },
+      data: {
+        must_change_password: false,
+        temp_password_expires_at: null,
+        password_changed_at: new Date(),
+      },
+    });
+
     await logSecurityEvent({
       actorUserId: userData.user.id,
       targetUserId: userData.user.id,
@@ -368,10 +419,33 @@ export const resendVerificationFn = createServerFn({ method: "POST" })
 
 export const changePasswordFn = createServerFn({ method: "POST" })
   .validator((input: unknown) => changePasswordSchema.parse(input))
-  .handler(async ({ data }): Promise<{ ok: true }> => {
-    const session = await requireActiveSession();
+  .handler(async ({ data }): Promise<{ ok: true; redirectTo: string }> => {
+    const session = await requireActiveSession({
+      allowPasswordChangeRequired: true,
+      allowPendingMfaEnrollment: true,
+    });
     const meta = getRequestMeta();
     await enforceRateLimitAsync(`pw_change:${session.userId}`, RATE_LIMITS.passwordChange);
+
+    // Validate new password against active organization policy (if any)
+    const prisma = getPrisma();
+    if (session.activeOrganizationId) {
+      const orgSettings = await prisma.organization_settings.findUnique({
+        where: { organization_id: session.activeOrganizationId },
+        select: { password_min_length: true, password_require_complexity: true },
+      });
+      if (orgSettings) {
+        const policyCheck = validatePasswordAgainstPolicy(data.newPassword, {
+          minLength: orgSettings.password_min_length,
+          requireComplexity: orgSettings.password_require_complexity,
+        });
+        if (!policyCheck.valid) {
+          throw AppError.validation(policyCheck.errors[0] ?? "Password does not meet policy.", {
+            newPassword: policyCheck.errors,
+          });
+        }
+      }
+    }
 
     // Re-authenticate with current password before allowing change
     const verifyClient = createSupabaseAuthClient();
@@ -393,6 +467,15 @@ export const changePasswordFn = createServerFn({ method: "POST" })
       throw AppError.internal("Unable to update password right now.");
     }
 
+    await prisma.app_users.update({
+      where: { id: session.userId },
+      data: {
+        must_change_password: false,
+        temp_password_expires_at: null,
+        password_changed_at: new Date(),
+      },
+    });
+
     // Revoke other active sessions globally while keeping the current session fresh
     try {
       await admin.auth.admin.signOut(reauthData.session.access_token, "others");
@@ -409,7 +492,12 @@ export const changePasswordFn = createServerFn({ method: "POST" })
       ...meta,
     });
 
-    return { ok: true };
+    const redirectTo = session.mfaEnrollmentRequired
+      ? "/account/mfa/setup"
+      : session.mfaRequired
+        ? "/mfa-challenge"
+        : "/";
+    return { ok: true, redirectTo };
   });
 
 // -----------------------------------------------------------------------------
@@ -594,9 +682,15 @@ export interface InvitationPreview {
   organizationName: string;
   organizationSlug: string;
   email: string;
+  inviteeFullName: string | null;
+  invitationMessage: string | null;
   invitationType: "employee" | "member";
+  intendedRoleNames: string[];
+  intendedBranchNames: string[];
   expiresAt: string;
   requiresAccountCreation: boolean;
+  passwordMinLength: number;
+  passwordRequireComplexity: boolean;
 }
 
 export const getInvitationPreviewFn = createServerFn({ method: "GET" })
@@ -606,27 +700,73 @@ export const getInvitationPreviewFn = createServerFn({ method: "GET" })
     const prisma = getPrisma();
     const invite = await prisma.user_invitations.findUnique({
       where: { token_hash: tokenHash },
-      include: { organizations: { select: { name: true, slug: true, status: true } } },
+      include: {
+        organizations: {
+          select: {
+            name: true,
+            slug: true,
+            status: true,
+            organization_settings: {
+              select: { password_min_length: true, password_require_complexity: true },
+            },
+          },
+        },
+      },
     });
 
     if (!invite || invite.status !== "pending") {
       throw AppError.notFound("This invitation is invalid, already used, or revoked");
     }
     if (invite.expires_at.getTime() <= Date.now()) {
+      await prisma.user_invitations.updateMany({
+        where: { id: invite.id, status: "pending" },
+        data: { status: "expired" },
+      });
+      await logSecurityEvent({
+        organizationId: invite.organization_id,
+        eventType: "invitation_expired",
+        severity: "info",
+        metadata: { invitationId: invite.id },
+      });
       throw AppError.validation("This invitation has expired. Please request a new invitation.");
     }
     if (invite.organizations.status !== "active") {
       throw AppError.orgSuspended();
     }
 
-    const session = await getCurrentSession();
+    const scopedRoles = Array.isArray(invite.intended_role_assignments)
+      ? (invite.intended_role_assignments as Array<{ roleId?: string }>)
+          .map((r) => r.roleId)
+          .filter((id): id is string => typeof id === "string")
+      : [];
+    const roleIds = Array.from(new Set([...invite.intended_role_ids, ...scopedRoles]));
+    const [roles, branches, session] = await Promise.all([
+      roleIds.length > 0
+        ? prisma.roles.findMany({ where: { id: { in: roleIds } }, select: { name: true } })
+        : Promise.resolve([]),
+      invite.intended_branch_ids.length > 0
+        ? prisma.branches.findMany({
+            where: { id: { in: invite.intended_branch_ids }, organization_id: invite.organization_id },
+            select: { name: true },
+          })
+        : Promise.resolve([]),
+      getCurrentSession(),
+    ]);
+
     return {
       organizationName: invite.organizations.name,
       organizationSlug: invite.organizations.slug,
       email: invite.email,
+      inviteeFullName: invite.invitee_full_name,
+      invitationMessage: invite.invitation_message,
       invitationType: invite.invitation_type as "employee" | "member",
+      intendedRoleNames: roles.map((r) => r.name),
+      intendedBranchNames: branches.map((b) => b.name),
       expiresAt: invite.expires_at.toISOString(),
       requiresAccountCreation: !session,
+      passwordMinLength: invite.organizations.organization_settings?.password_min_length ?? 10,
+      passwordRequireComplexity:
+        invite.organizations.organization_settings?.password_require_complexity ?? true,
     };
   });
 
@@ -640,7 +780,21 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
     const prisma = getPrisma();
     const existingInvite = await prisma.user_invitations.findUnique({
       where: { token_hash: tokenHash },
-      include: { organizations: { select: { status: true } } },
+      include: {
+        organizations: {
+          select: {
+            status: true,
+            organization_settings: {
+              select: {
+                password_min_length: true,
+                password_require_complexity: true,
+                require_mfa_for_all_staff: true,
+                require_mfa_for_privileged: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!existingInvite || existingInvite.status !== "pending") {
@@ -653,6 +807,17 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
       throw AppError.validation("This invitation is invalid, already used, or revoked.");
     }
     if (existingInvite.expires_at.getTime() <= Date.now()) {
+      await prisma.user_invitations.updateMany({
+        where: { id: existingInvite.id, status: "pending" },
+        data: { status: "expired" },
+      });
+      await logSecurityEvent({
+        organizationId: existingInvite.organization_id,
+        eventType: "invitation_expired",
+        severity: "info",
+        metadata: { invitationId: existingInvite.id },
+        ...meta,
+      });
       throw AppError.validation("This invitation has expired.");
     }
     if (existingInvite.organizations.status !== "active") {
@@ -660,6 +825,7 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
     }
 
     let userId: string;
+    let userHasVerifiedMfa = false;
     const currentSession = await getCurrentSession();
 
     if (currentSession) {
@@ -678,10 +844,22 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
         throw AppError.emailMismatch();
       }
       userId = currentSession.userId;
+      userHasVerifiedMfa = currentSession.hasVerifiedMfaFactor;
     } else {
       if (!data.password || !data.fullName) {
         throw AppError.validation("Full name and password are required to create your account.");
       }
+      const policy = existingInvite.organizations.organization_settings;
+      const policyCheck = validatePasswordAgainstPolicy(data.password, {
+        minLength: policy?.password_min_length ?? 10,
+        requireComplexity: policy?.password_require_complexity ?? true,
+      });
+      if (!policyCheck.valid) {
+        throw AppError.validation(policyCheck.errors[0] ?? "Password does not meet policy.", {
+          password: policyCheck.errors,
+        });
+      }
+
       const admin = getSupabaseAdmin();
       const { data: created, error } = await admin.auth.admin.createUser({
         email: existingInvite.email,
@@ -707,23 +885,35 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
       }
     }
 
-    // Atomic single-use acceptance + profile activation + audit inside DB transaction
+    // Atomic single-use acceptance + profile activation + scoped roles + overrides + audit inside DB transaction
     await prisma.$transaction(async (tx) => {
+      const now = new Date();
       const updated = await tx.user_invitations.updateMany({
         where: {
           id: existingInvite.id,
           status: "pending",
-          expires_at: { gt: new Date() },
+          expires_at: { gt: now },
         },
         data: {
           status: "accepted",
-          accepted_at: new Date(),
+          accepted_at: now,
           accepted_by: userId,
         },
       });
       if (updated.count !== 1) {
         throw AppError.conflict("This invitation has already been accepted or revoked.");
       }
+
+      // Sync phone & password onboarding timestamps onto app_users
+      await tx.app_users.updateMany({
+        where: { id: userId },
+        data: {
+          ...(existingInvite.invitee_phone ? { phone: existingInvite.invitee_phone } : {}),
+          ...(currentSession ? {} : { password_changed_at: now, must_change_password: false }),
+          last_login_at: now,
+          last_seen_at: now,
+        },
+      });
 
       // Ensure membership row exists and upgrade to 'both' if gaining second profile type
       const existingMembership = await tx.organization_memberships.findUnique({
@@ -742,7 +932,7 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
             user_id: userId,
             membership_type: targetType,
             status: "active",
-            joined_at: new Date(),
+            joined_at: now,
           },
         });
       } else {
@@ -753,14 +943,20 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
             : "both";
         await tx.organization_memberships.update({
           where: { id: existingMembership.id },
-          data: { membership_type: nextType, status: "active", joined_at: existingMembership.joined_at ?? new Date() },
+          data: { membership_type: nextType, status: "active", joined_at: existingMembership.joined_at ?? now },
         });
       }
 
       if (targetType === "employee" && existingInvite.employee_id) {
         await tx.employees.update({
           where: { id: existingInvite.employee_id },
-          data: { user_id: userId, status: "active" },
+          data: {
+            user_id: userId,
+            status: "active",
+            approval_status: "approved",
+            approved_by: existingInvite.invited_by,
+            approved_at: now,
+          },
         });
         await tx.employee_branch_assignments.updateMany({
           where: {
@@ -770,29 +966,80 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
           },
           data: { status: "active" },
         });
-        for (const roleId of existingInvite.intended_role_ids) {
-          const branchIds =
-            existingInvite.intended_branch_ids.length > 0
-              ? existingInvite.intended_branch_ids
-              : [null];
-          for (const branchId of branchIds) {
+
+        const scopedRoleAssignments = Array.isArray(existingInvite.intended_role_assignments)
+          ? (existingInvite.intended_role_assignments as Array<{
+              roleId: string;
+              scopeType: "organization" | "branch";
+              branchId?: string | null;
+            }>)
+          : [];
+
+        if (scopedRoleAssignments.length > 0) {
+          for (const ra of scopedRoleAssignments) {
             await tx.user_role_assignments.create({
               data: {
                 organization_id: existingInvite.organization_id,
                 user_id: userId,
-                role_id: roleId,
-                scope_type: branchId ? "branch" : "organization",
-                branch_id: branchId,
+                role_id: ra.roleId,
+                scope_type: ra.scopeType,
+                branch_id: ra.scopeType === "branch" ? (ra.branchId ?? null) : null,
                 assigned_by: existingInvite.invited_by,
                 is_active: true,
               },
             });
           }
+        } else {
+          for (const roleId of existingInvite.intended_role_ids) {
+            const branchIds =
+              existingInvite.intended_branch_ids.length > 0
+                ? existingInvite.intended_branch_ids
+                : [null];
+            for (const branchId of branchIds) {
+              await tx.user_role_assignments.create({
+                data: {
+                  organization_id: existingInvite.organization_id,
+                  user_id: userId,
+                  role_id: roleId,
+                  scope_type: branchId ? "branch" : "organization",
+                  branch_id: branchId,
+                  assigned_by: existingInvite.invited_by,
+                  is_active: true,
+                },
+              });
+            }
+          }
+        }
+
+        const intendedOverrides = Array.isArray(existingInvite.intended_permission_overrides)
+          ? (existingInvite.intended_permission_overrides as Array<{
+              permissionId: string;
+              effect: "grant" | "deny";
+              scopeType: "organization" | "branch";
+              branchId?: string | null;
+              reason: string;
+              expiresAt?: string | null;
+            }>)
+          : [];
+        for (const ov of intendedOverrides) {
+          await tx.user_permission_overrides.create({
+            data: {
+              organization_id: existingInvite.organization_id,
+              user_id: userId,
+              permission_id: ov.permissionId,
+              effect: ov.effect,
+              scope_type: ov.scopeType,
+              branch_id: ov.scopeType === "branch" ? (ov.branchId ?? null) : null,
+              reason: ov.reason,
+              expires_at: ov.expiresAt ? new Date(ov.expiresAt) : null,
+              granted_by: existingInvite.invited_by,
+            },
+          });
         }
       } else if (targetType === "member" && existingInvite.member_id) {
         await tx.members.update({
           where: { id: existingInvite.member_id },
-          data: { user_id: userId, status: "active", joined_at: new Date() },
+          data: { user_id: userId, status: "active", joined_at: now },
         });
         const memberRole = await tx.roles.findFirst({
           where: { code: "member", is_system: true, organization_id: null },
@@ -824,10 +1071,29 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
         },
         tx,
       );
+
+      await logSecurityEvent(
+        {
+          organizationId: existingInvite.organization_id,
+          actorUserId: userId,
+          targetUserId: userId,
+          eventType: "invitation_accepted",
+          severity: "info",
+          metadata: { invitationId: existingInvite.id, invitationType: existingInvite.invitation_type },
+          ...meta,
+        },
+        { db: tx },
+      );
     });
 
     setActiveOrgCookie(existingInvite.organization_id);
-    return { ok: true, redirectTo: "/" };
+    const requiresMfa =
+      existingInvite.invitation_type === "employee" &&
+      (existingInvite.organizations.organization_settings?.require_mfa_for_all_staff ?? true);
+    return {
+      ok: true,
+      redirectTo: requiresMfa && !userHasVerifiedMfa ? "/account/mfa/setup" : "/",
+    };
   });
 
 // -----------------------------------------------------------------------------

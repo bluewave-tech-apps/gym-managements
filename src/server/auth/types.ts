@@ -43,6 +43,9 @@ export interface SessionContext {
   hasVerifiedMfaFactor: boolean;
   mfaRequired: boolean;
   mfaEnrollmentRequired: boolean;
+  mustChangePassword: boolean;
+  tempPasswordExpiresAt: string | null;
+  passwordChangedAt: string | null;
   memberships: SessionMembership[];
   activeOrganizationId: string | null;
 }

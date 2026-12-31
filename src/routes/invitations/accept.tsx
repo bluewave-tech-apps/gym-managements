@@ -47,6 +47,12 @@ function AcceptInvitationPage() {
   const [password, setPassword] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
+  React.useEffect(() => {
+    if (preview.data?.inviteeFullName && !fullName) {
+      setFullName(preview.data.inviteeFullName);
+    }
+  }, [preview.data?.inviteeFullName, fullName]);
+
   const accept = useMutation({
     mutationFn: acceptInvitationFn,
     onSuccess: async (res) => {
@@ -115,15 +121,39 @@ function AcceptInvitationPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="rounded-md border bg-muted/40 p-3 text-sm">
+          <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium">{preview.data.organizationName}</span>
               <Badge variant="secondary" className="capitalize">
                 {formatStatusLabel(preview.data.invitationType, locale)}
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
+            <p className="text-xs text-muted-foreground" dir="ltr">
               {preview.data.email}
+            </p>
+            {preview.data.invitationMessage ? (
+              <blockquote className="border-s-2 border-primary/50 ps-2 text-xs italic text-foreground/80">
+                {preview.data.invitationMessage}
+              </blockquote>
+            ) : null}
+            {preview.data.intendedRoleNames.length > 0 ? (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {preview.data.intendedRoleNames.map((name) => (
+                  <Badge key={name} variant="outline" className="text-[10px]">
+                    {name}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+            {preview.data.intendedBranchNames.length > 0 ? (
+              <p className="text-[11px] text-muted-foreground">
+                {preview.data.intendedBranchNames.join(" · ")}
+              </p>
+            ) : null}
+            <p className="text-[11px] text-muted-foreground">
+              {locale === "ar"
+                ? `تنتهي الصلاحية: ${new Date(preview.data.expiresAt).toLocaleString()}`
+                : `Expires: ${new Date(preview.data.expiresAt).toLocaleString()}`}
             </p>
           </div>
 
@@ -159,6 +189,11 @@ function AcceptInvitationPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  {locale === "ar"
+                    ? `على الأقل ${preview.data.passwordMinLength} أحرف${preview.data.passwordRequireComplexity ? " (حرف كبير، صغير، رقم، رمز)" : ""}. سيتم طلب تفعيل MFA بعد الإنشاء.`
+                    : `Min ${preview.data.passwordMinLength} chars${preview.data.passwordRequireComplexity ? " (upper, lower, digit, symbol)" : ""}. Mandatory MFA setup follows.`}
+                </p>
               </div>
             </>
           ) : (

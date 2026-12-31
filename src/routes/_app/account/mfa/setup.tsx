@@ -1,16 +1,17 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
-import { mfaFactorsQueryOptions } from "@/features/auth/queries";
+import { mfaFactorsQueryOptions, sessionQueryOptions } from "@/features/auth/queries";
 import { totpCodeSchema } from "@/features/auth/schemas";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +23,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -44,8 +53,11 @@ export const Route = createFileRoute("/_app/account/mfa/setup")({
 function MfaSetupPage() {
   useDocumentTitle("account.mfa.pageTitle");
   const { locale, t } = useI18n();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const sessionQuery = useQuery(sessionQueryOptions);
   const factorsQuery = useQuery(mfaFactorsQueryOptions);
+  const enrollmentRequired = Boolean(sessionQuery.data?.mfaEnrollmentRequired);
   const [enrollment, setEnrollment] = React.useState<{
     factorId: string;
     qrCode: string;
@@ -53,6 +65,8 @@ function MfaSetupPage() {
   } | null>(null);
   const [code, setCode] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = React.useState<{ id: string; name: string } | null>(null);
+  const [confirmPassword, setConfirmPassword] = React.useState("");
 
   const enroll = useMutation({
     mutationFn: () => enrollMfaTotpFn(),
@@ -73,8 +87,14 @@ function MfaSetupPage() {
       toast.success(t("account.mfa.enabledToast"));
       setEnrollment(null);
       setCode("");
-      await queryClient.invalidateQueries({ queryKey: ["mfa-factors"] });
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["mfa-factors"] }),
+        queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey }),
+        queryClient.invalidateQueries({ queryKey: ["authorization"] }),
+      ]);
+      if (enrollmentRequired) {
+        await navigate({ to: "/" });
+      }
     },
     onError: (err) => setErrorMsg(getLocalizedErrorMessage(err, locale)),
   });
@@ -83,8 +103,12 @@ function MfaSetupPage() {
     mutationFn: unenrollMfaFn,
     onSuccess: async () => {
       toast.success(t("account.mfa.removedToast"));
-      await queryClient.invalidateQueries({ queryKey: ["mfa-factors"] });
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      setRemoveTarget(null);
+      setConfirmPassword("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["mfa-factors"] }),
+        queryClient.invalidateQueries({ queryKey: sessionQueryOptions.queryKey }),
+      ]);
     },
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
@@ -114,6 +138,27 @@ function MfaSetupPage() {
         title={t("account.mfa.title")}
         description={t("account.mfa.subtitle")}
       />
+
+      {enrollmentRequired ? (
+        <div
+          role="status"
+          className="flex max-w-xl items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200"
+        >
+          <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-semibold">
+              {locale === "ar"
+                ? "إعداد المصادقة الثنائية (MFA) إلزامي قبل المتابعة"
+                : "Mandatory MFA setup required"}
+            </p>
+            <p className="text-xs opacity-90">
+              {locale === "ar"
+                ? "تشترط سياسة مؤسستك تفعيل تطبيق المصادقة الثنائية لجميع الموظفين قبل الوصول إلى النظام."
+                : "Your organization requires all staff to enroll and verify a TOTP authenticator app before accessing protected screens."}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <Card className="max-w-xl">
         <CardHeader>
@@ -175,7 +220,13 @@ function MfaSetupPage() {
                     variant="ghost"
                     size="icon-sm"
                     aria-label={t("account.mfa.removeAria")}
-                    onClick={() => unenroll.mutate({ data: { factorId: f.id } })}
+                    onClick={() => {
+                      setConfirmPassword("");
+                      setRemoveTarget({
+                        id: f.id,
+                        name: f.friendlyName ?? t("account.mfa.defaultFactorName"),
+                      });
+                    }}
                     disabled={unenroll.isPending}
                   >
                     <Trash2 className="size-4 text-destructive" />
@@ -245,6 +296,78 @@ function MfaSetupPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemoveTarget(null);
+            setConfirmPassword("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {locale === "ar" ? "تأكيد إزالة أداة المصادقة" : "Remove MFA authenticator"}
+            </DialogTitle>
+            <DialogDescription>
+              {locale === "ar"
+                ? `أدخل كلمة المرور الحالية لإزالة "${removeTarget?.name ?? ""}".`
+                : `Enter your current password to remove "${removeTarget?.name ?? ""}". You cannot remove your last factor when MFA is mandated by policy.`}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!removeTarget || !confirmPassword) return;
+              unenroll.mutate({
+                data: { factorId: removeTarget.id, currentPassword: confirmPassword },
+              });
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-unenroll-password">
+                {locale === "ar" ? "كلمة المرور الحالية" : "Current password"}
+              </Label>
+              <Input
+                id="mfa-unenroll-password"
+                type="password"
+                autoComplete="current-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRemoveTarget(null);
+                  setConfirmPassword("");
+                }}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={unenroll.isPending || !confirmPassword}
+              >
+                {unenroll.isPending
+                  ? locale === "ar"
+                    ? "جاري الإزالة..."
+                    : "Removing..."
+                  : locale === "ar"
+                    ? "إزالة الأداة"
+                    : "Remove factor"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

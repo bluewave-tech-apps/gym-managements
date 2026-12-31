@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { APP_NAME } from "@/config/app";
+import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
@@ -13,7 +14,11 @@ import { listAuditLogsFn, type AuditLogRow } from "@/server/functions/audit";
 
 export const Route = createFileRoute("/_app/audit/permissions")({
   head: () => ({ meta: [{ title: `Permission Change History · ${APP_NAME}` }] }),
-  component: PermissionAuditPage,
+  component: () => (
+    <ProtectedRoute permission="audit.view">
+      <PermissionAuditPage />
+    </ProtectedRoute>
+  ),
 });
 
 function PermissionAuditPage() {

@@ -552,6 +552,10 @@ model app_users {
   status                                                                                        String                               @default("active")
   status_reason                                                                                 String?
   last_seen_at                                                                                  DateTime?                            @db.Timestamptz(6)
+  must_change_password                                                                          Boolean                              @default(false)
+  temp_password_expires_at                                                                      DateTime?                            @db.Timestamptz(6)
+  password_changed_at                                                                           DateTime?                            @db.Timestamptz(6)
+  last_login_at                                                                                 DateTime?                            @db.Timestamptz(6)
   created_at                                                                                    DateTime                             @default(now()) @db.Timestamptz(6)
   updated_at                                                                                    DateTime                             @default(now()) @db.Timestamptz(6)
   access_policies                                                                               access_policies[]
@@ -601,6 +605,8 @@ model app_users {
   employee_shift_assignments                                                                    employee_shift_assignments[]
   employee_status_history                                                                       employee_status_history[]
   employees                                                                                     employees[]
+  employees_employees_approved_byToapp_users                                                    employees[]                          @relation("employees_approved_byToapp_users")
+  employees_employees_created_byToapp_users                                                     employees[]                          @relation("employees_created_byToapp_users")
   entitlement_usage_ledger                                                                      entitlement_usage_ledger[]
   entitlement_usage_ledger_entitlement_usage_ledger_approved_byToapp_users                      entitlement_usage_ledger[]           @relation("entitlement_usage_ledger_approved_byToapp_users")
   entitlement_usage_ledger_entitlement_usage_ledger_performed_byToapp_users                     entitlement_usage_ledger[]           @relation("entitlement_usage_ledger_performed_byToapp_users")
@@ -679,6 +685,7 @@ model app_users {
   training_programs_training_programs_updated_byToapp_users                                     training_programs[]                  @relation("training_programs_updated_byToapp_users")
   user_invitations_user_invitations_accepted_byToapp_users                                      user_invitations[]                   @relation("user_invitations_accepted_byToapp_users")
   user_invitations_user_invitations_invited_byToapp_users                                       user_invitations[]                   @relation("user_invitations_invited_byToapp_users")
+  user_invitations_user_invitations_last_resent_byToapp_users                                   user_invitations[]                   @relation("user_invitations_last_resent_byToapp_users")
   user_invitations_user_invitations_revoked_byToapp_users                                       user_invitations[]                   @relation("user_invitations_revoked_byToapp_users")
   user_permission_overrides_user_permission_overrides_granted_byToapp_users                     user_permission_overrides[]          @relation("user_permission_overrides_granted_byToapp_users")
   user_permission_overrides_user_permission_overrides_revoked_byToapp_users                     user_permission_overrides[]          @relation("user_permission_overrides_revoked_byToapp_users")
@@ -1027,6 +1034,12 @@ model employees {
   termination_date                                                                                DateTime?                        @db.Date
   termination_reason                                                                              String?
   status                                                                                          String                           @default("pending")
+  approval_status                                                                                 String                           @default("approved")
+  approved_by                                                                                     String?                          @db.Uuid
+  approved_at                                                                                     DateTime?                        @db.Timestamptz(6)
+  approval_notes                                                                                  String?
+  activation_method                                                                               String                           @default("invite")
+  created_by                                                                                      String?                          @db.Uuid
   created_at                                                                                      DateTime                         @default(now()) @db.Timestamptz(6)
   updated_at                                                                                      DateTime                         @default(now()) @db.Timestamptz(6)
   department_id                                                                                   String?                          @db.Uuid
@@ -1044,6 +1057,8 @@ model employees {
   organizations                                                                                   organizations                    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   branches                                                                                        branches?                        @relation(fields: [organization_id, primary_branch_id], references: [organization_id, id], onUpdate: NoAction, map: "employees_primary_branch_fk")
   app_users                                                                                       app_users?                       @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  app_users_employees_approved_byToapp_users                                                      app_users?                       @relation("employees_approved_byToapp_users", fields: [approved_by], references: [id], onUpdate: NoAction)
+  app_users_employees_created_byToapp_users                                                       app_users?                       @relation("employees_created_byToapp_users", fields: [created_by], references: [id], onUpdate: NoAction)
   equipment_maintenance                                                                           equipment_maintenance[]
   shift_attendance                                                                                shift_attendance[]
   shift_change_requests_shift_change_requests_organization_id_requested_by_employee_idToemployees shift_change_requests[]          @relation("shift_change_requests_organization_id_requested_by_employee_idToemployees")
@@ -1057,6 +1072,7 @@ model employees {
   @@index([employee_number(ops: raw("gin_trgm_ops"))], map: "idx_employees_number_trgm", type: Gin)
   @@index([organization_id, primary_branch_id], map: "idx_employees_org_branch")
   @@index([organization_id, status], map: "idx_employees_org_status")
+  @@index([organization_id, approval_status], map: "idx_employees_org_approval")
   @@index([user_id], map: "idx_employees_user", where: raw("(user_id IS NOT NULL)"))
   @@index([organization_id, department_id], map: "idx_employees_org_dept", where: raw("(department_id IS NOT NULL)"))
   @@index([organization_id, job_title_id], map: "idx_employees_org_job_title", where: raw("(job_title_id IS NOT NULL)"))
@@ -1192,7 +1208,7 @@ model organization_settings {
   organization_id                  String        @id @db.Uuid
   allow_employee_self_registration Boolean       @default(false)
   require_mfa_for_privileged       Boolean       @default(true)
-  require_mfa_for_all_staff        Boolean       @default(false)
+  require_mfa_for_all_staff        Boolean       @default(true)
   password_min_length              Int           @default(10)
   password_require_complexity      Boolean       @default(true)
   invitation_ttl_hours             Int           @default(168)
@@ -1373,6 +1389,7 @@ model organizations {
   training_program_specializations    training_program_specializations[]
   training_program_trainers           training_program_trainers[]
   training_programs                   training_programs[]
+  employee_number_sequences           employee_number_sequences?
   user_invitations                    user_invitations[]
   user_permission_overrides           user_permission_overrides[]
   user_role_assignments               user_role_assignments[]
@@ -1581,18 +1598,41 @@ model user_invitations {
   revoked_by                                        String?       @db.Uuid
   resend_count                                      Int           @default(0)
   status                                            String        @default("pending")
+  invitee_full_name                                 String?
+  invitee_phone                                     String?
+  invitation_message                                String?
+  intended_role_assignments                         Json          @default("[]")
+  intended_permission_overrides                     Json          @default("[]")
+  last_resent_at                                    DateTime?     @db.Timestamptz(6)
+  last_resent_by                                    String?       @db.Uuid
+  email_delivery_status                             String        @default("pending")
+  email_sent_at                                     DateTime?     @db.Timestamptz(6)
+  email_last_error                                  String?
+  email_message_id                                  String?
   created_at                                        DateTime      @default(now()) @db.Timestamptz(6)
   updated_at                                        DateTime      @default(now()) @db.Timestamptz(6)
   app_users_user_invitations_accepted_byToapp_users app_users?    @relation("user_invitations_accepted_byToapp_users", fields: [accepted_by], references: [id], onUpdate: NoAction)
   employees                                         employees?    @relation(fields: [organization_id, employee_id], references: [organization_id, id], onUpdate: NoAction, map: "user_invitations_employee_fk")
   app_users_user_invitations_invited_byToapp_users  app_users     @relation("user_invitations_invited_byToapp_users", fields: [invited_by], references: [id], onUpdate: NoAction)
+  app_users_user_invitations_last_resent_byToapp_users app_users? @relation("user_invitations_last_resent_byToapp_users", fields: [last_resent_by], references: [id], onUpdate: NoAction)
   members                                           members?      @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "user_invitations_member_fk")
   organizations                                     organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   app_users_user_invitations_revoked_byToapp_users  app_users?    @relation("user_invitations_revoked_byToapp_users", fields: [revoked_by], references: [id], onUpdate: NoAction)
 
   @@unique([organization_id, email, invitation_type], map: "uq_invitations_pending_target", where: raw("(status = 'pending'::text)"))
   @@index([organization_id, status, expires_at], map: "idx_invitations_org_status")
+  @@index([organization_id, email, status], map: "idx_invitations_org_email_status")
+  @@index([organization_id, employee_id, created_at(sort: Desc)], map: "idx_invitations_employee", where: raw("(employee_id IS NOT NULL)"))
   @@index([token_hash], map: "idx_invitations_pending_token", where: raw("(status = 'pending'::text)"))
+  @@schema("public")
+}
+
+model employee_number_sequences {
+  organization_id String        @id @db.Uuid
+  last_value      Int           @default(0)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
   @@schema("public")
 }
 

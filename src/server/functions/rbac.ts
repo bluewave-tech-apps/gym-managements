@@ -778,6 +778,31 @@ export const revokePermissionOverrideFn = createServerFn({ method: "POST" })
     });
   });
 
+export const listAssignableUsersFn = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z.object({ organizationId: z.string().uuid().optional() }).strict().parse(input ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const session = await requireActiveSession();
+    const orgId = resolveActiveOrgId(session, data.organizationId);
+    await requirePermission(session, orgId, "permissions.view");
+    const prisma = getPrisma();
+
+    const memberships = await prisma.organization_memberships.findMany({
+      where: { organization_id: orgId, status: { in: ["active", "pending"] } },
+      include: { app_users: { select: { id: true, full_name: true, email: true } } },
+      orderBy: { created_at: "desc" },
+      take: 200,
+    });
+    return memberships.map((m) => ({
+      id: m.app_users.id,
+      fullName: m.app_users.full_name,
+      email: m.app_users.email,
+      membershipType: m.membership_type,
+      status: m.status,
+    }));
+  });
+
 export const getEffectivePermissionsTraceFn = createServerFn({ method: "GET" })
   .validator((input: unknown) => effectivePermissionsQuerySchema.parse(input))
   .handler(async ({ data }) => {

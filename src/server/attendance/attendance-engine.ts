@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma } from "@/server/db/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/server/db/generated/prisma/client";
 import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
+import { createLogger } from "@/server/lib/logger";
 import { evaluateMembershipAccess } from "@/server/memberships/access-engine";
 import { branchDayStartUtc, isoDateToUtcDate, todayInTimezone, toIsoDateString } from "@/server/memberships/dates";
 import { createPrivateSignedUrl, MEMBER_AVATAR_BUCKET } from "@/server/supabase/storage";
@@ -10,9 +11,12 @@ import {
   type AccessDecision,
   DENIAL_REASON_CATALOG,
 } from "@/features/attendance/denial-reasons";
+import type { NotificationChannel, NotificationStatus } from "@/features/notifications/schemas";
 import { getEffectiveAccessPolicy } from "./policy-service";
 import { consumeDynamicQrJti, resolveQrCredential } from "./qr-credential-service";
 import { publishAttendanceEvent } from "./realtime-service";
+
+const logger = createLogger("attendance-engine");
 
 export interface ScanActorContext {
   organizationId: string;
@@ -97,8 +101,12 @@ function localTimeHHMM(timezone: string, now: Date): string {
   return `${hh === "24" ? "00" : hh}:${mm}`;
 }
 
-async function maybeTriggerRepeatedDenialAlert(
-  tx: Prisma.TransactionClient,
+type RepeatedDenialDb =
+  | Pick<PrismaClient, "membership_access_attempts" | "notifications">
+  | Pick<Prisma.TransactionClient, "membership_access_attempts" | "notifications">;
+
+export async function maybeTriggerRepeatedDenialAlert(
+  db: RepeatedDenialDb,
   params: {
     orgId: string;
     branchId: string;
@@ -108,10 +116,10 @@ async function maybeTriggerRepeatedDenialAlert(
     threshold: number;
     windowMinutes: number;
   },
-): Promise<void> {
-  if (params.threshold < 2) return;
+): Promise<boolean> {
+  if (params.threshold < 2) return false;
   const windowStart = new Date(Date.now() - params.windowMinutes * 60_000);
-  const count = await tx.membership_access_attempts.count({
+  const count = await db.membership_access_attempts.count({
     where: {
       organization_id: params.orgId,
       branch_id: params.branchId,
@@ -120,12 +128,14 @@ async function maybeTriggerRepeatedDenialAlert(
       ...(params.memberId ? { member_id: params.memberId } : {}),
     },
   });
-  if (count < params.threshold) return;
+  if (count < params.threshold) return false;
 
   const bucket = Math.floor(Date.now() / (params.windowMinutes * 60_000));
   const dedupeKey = `access.repeated_denial:${params.orgId}:${params.branchId}:${params.memberId ?? "anon"}:${bucket}`;
+  const channel: NotificationChannel = "in_app";
+  const initialStatus: NotificationStatus = "queued";
 
-  await tx.notifications.upsert({
+  await db.notifications.upsert({
     where: { organization_id_dedupe_key: { organization_id: params.orgId, dedupe_key: dedupeKey } },
     create: {
       organization_id: params.orgId,
@@ -134,9 +144,9 @@ async function maybeTriggerRepeatedDenialAlert(
       member_id: params.memberId,
       entity_type: "membership_access_attempt",
       entity_id: params.attemptId,
-      channel: "in_app",
+      channel,
       dedupe_key: dedupeKey,
-      status: "pending",
+      status: initialStatus,
       payload: {
         count,
         branch_name: params.branchName,
@@ -145,6 +155,7 @@ async function maybeTriggerRepeatedDenialAlert(
     },
     update: {},
   });
+  return true;
 }
 
 /**
@@ -744,16 +755,6 @@ export async function processAttendanceScan(params: {
         );
       }
 
-      await maybeTriggerRepeatedDenialAlert(tx, {
-        orgId,
-        branchId: branch.id,
-        branchName: branch.name,
-        memberId: member?.id ?? null,
-        attemptId: attempt.id,
-        threshold: policy.failedAttemptAlertThreshold,
-        windowMinutes: policy.failedAttemptWindowMinutes,
-      });
-
       return {
         actionPerformed: "none" as const,
         attempt,
@@ -838,6 +839,29 @@ export async function processAttendanceScan(params: {
     : null;
 
   const serverTimestamp = now.toISOString();
+
+  // Best-effort repeated-denial alert after commit so notification failures
+  // never roll back denied access attempts or security events.
+  if (!txResult.allowed) {
+    try {
+      await maybeTriggerRepeatedDenialAlert(prisma, {
+        orgId,
+        branchId: branch.id,
+        branchName: branch.name,
+        memberId: txResult.member?.id ?? null,
+        attemptId: txResult.attempt.id,
+        threshold: policy.failedAttemptAlertThreshold,
+        windowMinutes: policy.failedAttemptWindowMinutes,
+      });
+    } catch (err) {
+      logger.warn("Failed to enqueue repeated-denial notification", {
+        organizationId: orgId,
+        branchId: branch.id,
+        attemptId: txResult.attempt.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
 
   // Fire-and-forget realtime broadcast (never carries PII)
   void publishAttendanceEvent({

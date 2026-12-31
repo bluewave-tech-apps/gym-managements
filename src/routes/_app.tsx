@@ -66,6 +66,12 @@ export const Route = createFileRoute("/_app")({
       throw redirect({ to: "/account-suspended" });
     }
     if (
+      session.mustChangePassword &&
+      !location.pathname.startsWith("/account/change-password")
+    ) {
+      throw redirect({ to: "/account/change-password" });
+    }
+    if (
       session.mfaRequired &&
       !location.pathname.startsWith("/account/mfa") &&
       !location.pathname.startsWith("/mfa-challenge")
@@ -80,7 +86,12 @@ export const Route = createFileRoute("/_app")({
       throw redirect({ to: "/account/mfa/setup" });
     }
 
-    if (!offlineMode && !session.mfaEnrollmentRequired && !session.mfaRequired) {
+    if (
+      !offlineMode &&
+      !session.mustChangePassword &&
+      !session.mfaEnrollmentRequired &&
+      !session.mfaRequired
+    ) {
       // Preload batched effective permissions, screens, and accessible branches once.
       const authCtx = await context.queryClient.ensureQueryData(authorizationQueryOptions(null));
       if (typeof window !== "undefined" && session.activeOrganizationId) {

@@ -59,6 +59,9 @@ const STAFF_SESSION: SessionContext = {
   hasVerifiedMfaFactor: false,
   mfaRequired: false,
   mfaEnrollmentRequired: false,
+  mustChangePassword: false,
+  tempPasswordExpiresAt: null,
+  passwordChangedAt: null,
   memberships: [],
   activeOrganizationId: ORG_ID,
 };

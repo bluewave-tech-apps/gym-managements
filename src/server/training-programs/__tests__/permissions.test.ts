@@ -19,6 +19,9 @@ const staffSession: SessionContext = {
   hasVerifiedMfaFactor: false,
   mfaRequired: false,
   mfaEnrollmentRequired: false,
+  mustChangePassword: false,
+  tempPasswordExpiresAt: null,
+  passwordChangedAt: null,
   memberships: [],
   activeOrganizationId: "00000000-0000-0000-0000-000000000010",
 };

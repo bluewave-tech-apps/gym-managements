@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
+import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,11 @@ import { useOrganizationStore } from "@/stores/organization-store";
 
 export const Route = createFileRoute("/_app/settings/organization")({
   head: () => ({ meta: [{ title: `Settings · ${APP_NAME}` }] }),
-  component: SettingsOrganizationPage,
+  component: () => (
+    <ProtectedRoute permission="settings.manage">
+      <SettingsOrganizationPage />
+    </ProtectedRoute>
+  ),
 });
 
 interface OrgSecurityDraft {
@@ -79,7 +84,7 @@ function SettingsOrganizationPage() {
   const baseValues: OrgSecurityDraft = {
     allowEmployeeSelfRegistration: s?.allow_employee_self_registration ?? false,
     requireMfaForPrivileged: s?.require_mfa_for_privileged ?? true,
-    requireMfaForAllStaff: s?.require_mfa_for_all_staff ?? false,
+    requireMfaForAllStaff: s?.require_mfa_for_all_staff ?? true,
     passwordMinLength: s?.password_min_length ?? 10,
     passwordRequireComplexity: s?.password_require_complexity ?? true,
     invitationTtlHours: s?.invitation_ttl_hours ?? 168,

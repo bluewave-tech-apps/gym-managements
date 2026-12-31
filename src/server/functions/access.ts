@@ -7,6 +7,7 @@ import { requireActiveSession, requirePermission } from "@/server/auth/authoriza
 import { resolveActiveOrgId } from "@/server/auth/context";
 import { getRequestMeta } from "@/server/auth/cookies";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
+import { createLogger } from "@/server/lib/logger";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/lib/rate-limit";
 import {
   accessDeviceCreateSchema,
@@ -50,6 +51,8 @@ import {
 } from "@/server/attendance/qr-credential-service";
 import type { PaginatedResult } from "@/types/api";
 
+const logger = createLogger("access-functions");
+
 /**
  * Centralized QR & manual search access validation backed by `attendance-engine.ts`.
  * Preserves response fields consumed by existing `/access` UI while returning structured
@@ -71,27 +74,39 @@ export const validateMembershipAccessFn = createServerFn({ method: "POST" })
     const isUuid =
       data.deviceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.deviceId);
 
-    const res = await processAttendanceScan({
-      actor: {
+    let res: Awaited<ReturnType<typeof processAttendanceScan>>;
+    try {
+      res = await processAttendanceScan({
+        actor: {
+          organizationId: orgId,
+          actorUserId: session.userId,
+          deviceId: isUuid ? (data.deviceId ?? null) : null,
+          deviceBoundBranchId: null,
+          deviceBoundAccessPointId: null,
+          deviceDirection: null,
+          requestMeta: meta,
+        },
+        branchId: data.branchId,
+        accessPointId: data.accessPointId ?? null,
+        entryMethod: data.entryMethod,
+        qrToken: data.qrToken,
+        memberId: data.memberId,
+        scanMode: data.scanMode,
+        autoCheckIn: data.autoCheckIn,
+        requestId: data.requestId,
+        idempotencyKey: data.idempotencyKey,
+        legacyDeviceLabel: !isUuid ? (data.deviceId ?? null) : null,
+      });
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      logger.error("validateMembershipAccessFn failed", {
         organizationId: orgId,
-        actorUserId: session.userId,
-        deviceId: isUuid ? (data.deviceId ?? null) : null,
-        deviceBoundBranchId: null,
-        deviceBoundAccessPointId: null,
-        deviceDirection: null,
-        requestMeta: meta,
-      },
-      branchId: data.branchId,
-      accessPointId: data.accessPointId ?? null,
-      entryMethod: data.entryMethod,
-      qrToken: data.qrToken,
-      memberId: data.memberId,
-      scanMode: data.scanMode,
-      autoCheckIn: data.autoCheckIn,
-      requestId: data.requestId,
-      idempotencyKey: data.idempotencyKey,
-      legacyDeviceLabel: !isUuid ? (data.deviceId ?? null) : null,
-    });
+        branchId: data.branchId,
+        name: err instanceof Error ? err.name : typeof err,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw AppError.internal();
+    }
 
     return {
       result: res.success ? ("allowed" as const) : ("denied" as const),

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { APP_NAME } from "@/config/app";
+import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,11 @@ import {
 
 export const Route = createFileRoute("/_app/rbac/matrix")({
   head: () => ({ meta: [{ title: `Role-Permission Matrix · ${APP_NAME}` }] }),
-  component: RoleMatrixPage,
+  component: () => (
+    <ProtectedRoute permission="permissions.assign">
+      <RoleMatrixPage />
+    </ProtectedRoute>
+  ),
 });
 
 function RoleMatrixPage() {
@@ -49,7 +54,7 @@ function RoleMatrixPage() {
     onSuccess: async () => {
       toast.success(t("rbac.matrix.updatedToast"));
       await queryClient.invalidateQueries({ queryKey: ["rbac", "roles"] });
-      await queryClient.invalidateQueries({ queryKey: ["navigation"] });
+      await queryClient.invalidateQueries({ queryKey: ["authorization"] });
     },
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
     onSettled: () => setBusyRoleId(null),

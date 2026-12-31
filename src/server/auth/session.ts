@@ -77,6 +77,9 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
         avatar_url: true,
         preferred_locale: true,
         status: true,
+        must_change_password: true,
+        temp_password_expires_at: true,
+        password_changed_at: true,
       },
     }),
     prisma.platform_role_assignments.findMany({
@@ -151,7 +154,7 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
     membershipStatus: m.status as MembershipStatus,
     requireMfaForPrivileged:
       m.organizations.organization_settings?.require_mfa_for_privileged ?? true,
-    requireMfaForAllStaff: m.organizations.organization_settings?.require_mfa_for_all_staff ?? false,
+    requireMfaForAllStaff: m.organizations.organization_settings?.require_mfa_for_all_staff ?? true,
     defaultLocale: m.organizations.organization_settings?.default_locale === "ar" ? "ar" : "en",
     currencyCode: m.organizations.currency_code,
     roles: rolesByOrg.get(m.organization_id) ?? [],
@@ -206,6 +209,13 @@ export async function getCurrentSession(): Promise<SessionContext | null> {
     hasVerifiedMfaFactor,
     mfaRequired,
     mfaEnrollmentRequired,
+    mustChangePassword: Boolean(appUser?.must_change_password),
+    tempPasswordExpiresAt: appUser?.temp_password_expires_at
+      ? appUser.temp_password_expires_at.toISOString()
+      : null,
+    passwordChangedAt: appUser?.password_changed_at
+      ? appUser.password_changed_at.toISOString()
+      : null,
     memberships: mappedMemberships,
     activeOrganizationId: activeOrg?.organizationId ?? null,
   };

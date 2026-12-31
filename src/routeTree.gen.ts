@@ -46,7 +46,9 @@ import { Route as AppClassesClassIdRouteImport } from './routes/_app/classes/$cl
 import { Route as AppClassesNewRouteImport } from './routes/_app/classes/new'
 import { Route as AppDiscountsIndexRouteImport } from './routes/_app/discounts/index'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees/index'
+import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app/employees/$employeeId'
 import { Route as AppEmployeesInvitationsRouteImport } from './routes/_app/employees/invitations'
+import { Route as AppEmployeesNewRouteImport } from './routes/_app/employees/new'
 import { Route as AppEmployeesRequestsRouteImport } from './routes/_app/employees/requests'
 import { Route as AppExercisesIndexRouteImport } from './routes/_app/exercises/index'
 import { Route as AppExercisesExerciseIdRouteImport } from './routes/_app/exercises/$exerciseId'
@@ -349,9 +351,19 @@ const AppEmployeesIndexRoute = AppEmployeesIndexRouteImport.update({
   path: '/employees/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEmployeesEmployeeIdRoute = AppEmployeesEmployeeIdRouteImport.update({
+  id: '/employees/$employeeId',
+  path: '/employees/$employeeId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEmployeesInvitationsRoute = AppEmployeesInvitationsRouteImport.update({
   id: '/employees/invitations',
   path: '/employees/invitations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEmployeesNewRoute = AppEmployeesNewRouteImport.update({
+  id: '/employees/new',
+  path: '/employees/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEmployeesRequestsRoute = AppEmployeesRequestsRouteImport.update({
@@ -986,7 +998,9 @@ export interface FileRoutesByFullPath {
   '/cash/registers': typeof AppCashRegistersRoute
   '/classes/$classId': typeof AppClassesClassIdRoute
   '/classes/new': typeof AppClassesNewRoute
+  '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
+  '/employees/new': typeof AppEmployeesNewRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
   '/exercises/$exerciseId': typeof AppExercisesExerciseIdRoute
   '/exercises/catalogs': typeof AppExercisesCatalogsRoute
@@ -1139,7 +1153,9 @@ export interface FileRoutesByTo {
   '/cash/registers': typeof AppCashRegistersRoute
   '/classes/$classId': typeof AppClassesClassIdRoute
   '/classes/new': typeof AppClassesNewRoute
+  '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/invitations': typeof AppEmployeesInvitationsRoute
+  '/employees/new': typeof AppEmployeesNewRoute
   '/employees/requests': typeof AppEmployeesRequestsRoute
   '/exercises/$exerciseId': typeof AppExercisesExerciseIdRoute
   '/exercises/catalogs': typeof AppExercisesCatalogsRoute
@@ -1294,7 +1310,9 @@ export interface FileRoutesById {
   '/_app/cash/registers': typeof AppCashRegistersRoute
   '/_app/classes/$classId': typeof AppClassesClassIdRoute
   '/_app/classes/new': typeof AppClassesNewRoute
+  '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/invitations': typeof AppEmployeesInvitationsRoute
+  '/_app/employees/new': typeof AppEmployeesNewRoute
   '/_app/employees/requests': typeof AppEmployeesRequestsRoute
   '/_app/exercises/$exerciseId': typeof AppExercisesExerciseIdRoute
   '/_app/exercises/catalogs': typeof AppExercisesCatalogsRoute
@@ -1449,7 +1467,9 @@ export interface FileRouteTypes {
     | '/cash/registers'
     | '/classes/$classId'
     | '/classes/new'
+    | '/employees/$employeeId'
     | '/employees/invitations'
+    | '/employees/new'
     | '/employees/requests'
     | '/exercises/$exerciseId'
     | '/exercises/catalogs'
@@ -1602,7 +1622,9 @@ export interface FileRouteTypes {
     | '/cash/registers'
     | '/classes/$classId'
     | '/classes/new'
+    | '/employees/$employeeId'
     | '/employees/invitations'
+    | '/employees/new'
     | '/employees/requests'
     | '/exercises/$exerciseId'
     | '/exercises/catalogs'
@@ -1756,7 +1778,9 @@ export interface FileRouteTypes {
     | '/_app/cash/registers'
     | '/_app/classes/$classId'
     | '/_app/classes/new'
+    | '/_app/employees/$employeeId'
     | '/_app/employees/invitations'
+    | '/_app/employees/new'
     | '/_app/employees/requests'
     | '/_app/exercises/$exerciseId'
     | '/_app/exercises/catalogs'
@@ -2175,11 +2199,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmployeesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/employees/$employeeId': {
+      id: '/_app/employees/$employeeId'
+      path: '/employees/$employeeId'
+      fullPath: '/employees/$employeeId'
+      preLoaderRoute: typeof AppEmployeesEmployeeIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/employees/invitations': {
       id: '/_app/employees/invitations'
       path: '/employees/invitations'
       fullPath: '/employees/invitations'
       preLoaderRoute: typeof AppEmployeesInvitationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/employees/new': {
+      id: '/_app/employees/new'
+      path: '/employees/new'
+      fullPath: '/employees/new'
+      preLoaderRoute: typeof AppEmployeesNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/employees/requests': {
@@ -2999,7 +3037,9 @@ interface AppRouteChildren {
   AppCashRegistersRoute: typeof AppCashRegistersRoute
   AppClassesClassIdRoute: typeof AppClassesClassIdRoute
   AppClassesNewRoute: typeof AppClassesNewRoute
+  AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesInvitationsRoute: typeof AppEmployeesInvitationsRoute
+  AppEmployeesNewRoute: typeof AppEmployeesNewRoute
   AppEmployeesRequestsRoute: typeof AppEmployeesRequestsRoute
   AppExercisesExerciseIdRoute: typeof AppExercisesExerciseIdRoute
   AppExercisesCatalogsRoute: typeof AppExercisesCatalogsRoute
@@ -3124,7 +3164,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppCashRegistersRoute: AppCashRegistersRoute,
   AppClassesClassIdRoute: AppClassesClassIdRoute,
   AppClassesNewRoute: AppClassesNewRoute,
+  AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesInvitationsRoute: AppEmployeesInvitationsRoute,
+  AppEmployeesNewRoute: AppEmployeesNewRoute,
   AppEmployeesRequestsRoute: AppEmployeesRequestsRoute,
   AppExercisesExerciseIdRoute: AppExercisesExerciseIdRoute,
   AppExercisesCatalogsRoute: AppExercisesCatalogsRoute,
