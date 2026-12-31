@@ -138,6 +138,14 @@ export const accessPolicyUpdateSchema = z
     attendanceTimezone: z.string().trim().max(64).nullable().optional(),
     failedAttemptAlertThreshold: z.number().int().min(2).max(100).default(5),
     failedAttemptWindowMinutes: z.number().int().min(1).max(1440).default(15),
+    selfCheckinEnabled: z.boolean().default(true),
+    selfCheckinVerificationMode: z.enum(["frictionless", "balanced", "strict"]).default("balanced"),
+    selfCheckinChallengeTtlSeconds: z.number().int().min(30).max(600).default(120),
+    selfCheckinMaxGpsAccuracyM: z.number().int().min(20).max(500).default(100),
+    selfCheckinCooldownMinutes: z.number().int().min(0).max(1440).default(120),
+    selfCheckinAllowCheckoutToggle: z.boolean().default(true),
+    selfCheckinPendingExpiryMinutes: z.number().int().min(5).max(240).default(30),
+    allowedPublicCidrs: z.array(z.string().trim().min(7).max(43)).max(32).default([]),
   })
   .strict();
 

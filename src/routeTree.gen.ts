@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as AccountSuspendedRouteImport } from './routes/account-suspended'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
@@ -21,13 +22,16 @@ import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations/accept'
+import { Route as PortalLoginRouteImport } from './routes/portal/login'
 import { Route as RegisterRequestIndexRouteImport } from './routes/register-request/index'
 import { Route as RegisterRequestStatusRouteImport } from './routes/register-request/status'
 import { Route as AppAccessIndexRouteImport } from './routes/_app/access/index'
+import { Route as AppAccessBranchQrRouteImport } from './routes/_app/access/branch-qr'
 import { Route as AppAccessDevicesRouteImport } from './routes/_app/access/devices'
 import { Route as AppAccessLogsRouteImport } from './routes/_app/access/logs'
 import { Route as AppAccessPointsRouteImport } from './routes/_app/access/points'
 import { Route as AppAccessPoliciesRouteImport } from './routes/_app/access/policies'
+import { Route as AppAccessSelfCheckInRouteImport } from './routes/_app/access/self-check-in'
 import { Route as AppAccountChangePasswordRouteImport } from './routes/_app/account/change-password'
 import { Route as AppApprovalsIndexRouteImport } from './routes/_app/approvals/index'
 import { Route as AppApprovalsPoliciesRouteImport } from './routes/_app/approvals/policies'
@@ -35,6 +39,7 @@ import { Route as AppAssessmentsIndexRouteImport } from './routes/_app/assessmen
 import { Route as AppAssessmentsAssessmentIdRouteImport } from './routes/_app/assessments/$assessmentId'
 import { Route as AppAssessmentsNewRouteImport } from './routes/_app/assessments/new'
 import { Route as AppAttendanceIndexRouteImport } from './routes/_app/attendance/index'
+import { Route as AppAttendanceAuditRouteImport } from './routes/_app/attendance/audit'
 import { Route as AppAttendanceCorrectionsRouteImport } from './routes/_app/attendance/corrections'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppAuditPermissionsRouteImport } from './routes/_app/audit/permissions'
@@ -129,6 +134,8 @@ import { Route as AppTrainingProgramsReportsRouteImport } from './routes/_app/tr
 import { Route as AppWorkoutsIndexRouteImport } from './routes/_app/workouts/index'
 import { Route as AppWorkoutsWorkoutIdRouteImport } from './routes/_app/workouts/$workoutId'
 import { Route as AppWorkoutsReviewsRouteImport } from './routes/_app/workouts/reviews'
+import { Route as PortalPortalIndexRouteImport } from './routes/_portal/portal/index'
+import { Route as PortalPortalCheckInRouteImport } from './routes/_portal/portal/check-in'
 import { Route as ApiAttendanceIndexRouteImport } from './routes/api/attendance/index'
 import { Route as ApiAttendanceIdRouteImport } from './routes/api/attendance/$id'
 import { Route as ApiAttendanceCheckInRouteImport } from './routes/api/attendance/check-in'
@@ -139,6 +146,8 @@ import { Route as ApiSyncDevicesRouteImport } from './routes/api/sync/devices'
 import { Route as ApiSyncHealthRouteImport } from './routes/api/sync/health'
 import { Route as ApiSyncPullRouteImport } from './routes/api/sync/pull'
 import { Route as ApiSyncPushRouteImport } from './routes/api/sync/push'
+import { Route as CheckInBranchPublicCodeRouteImport } from './routes/check-in/branch/$publicCode'
+import { Route as AppAccessSelfCheckInLogsRouteImport } from './routes/_app/access/self-check-in/logs'
 import { Route as AppAccountMfaSetupRouteImport } from './routes/_app/account/mfa/setup'
 import { Route as AppCashShiftsIndexRouteImport } from './routes/_app/cash/shifts/index'
 import { Route as AppCashShiftsShiftIdRouteImport } from './routes/_app/cash/shifts/$shiftId'
@@ -163,9 +172,15 @@ import { Route as ApiMembersIdAttendanceRouteImport } from './routes/api/members
 import { Route as ApiMembersIdQrCredentialsRouteImport } from './routes/api/members/$id/qr-credentials'
 import { Route as ApiQrCredentialsIdRegenerateRouteImport } from './routes/api/qr-credentials/$id/regenerate'
 import { Route as ApiQrCredentialsIdRevokeRouteImport } from './routes/api/qr-credentials/$id/revoke'
+import { Route as PortalPortalCheckInSuccessRecordIdRouteImport } from './routes/_portal/portal/check-in/success/$recordId'
+import { Route as ApiPublicCheckInBranchPublicCodeRouteImport } from './routes/api/public/check-in/branch/$publicCode'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/_portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountSuspendedRoute = AccountSuspendedRouteImport.update({
@@ -223,6 +238,11 @@ const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
   path: '/invitations/accept',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalLoginRoute = PortalLoginRouteImport.update({
+  id: '/portal/login',
+  path: '/portal/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRequestIndexRoute = RegisterRequestIndexRouteImport.update({
   id: '/register-request/',
   path: '/register-request/',
@@ -236,6 +256,11 @@ const RegisterRequestStatusRoute = RegisterRequestStatusRouteImport.update({
 const AppAccessIndexRoute = AppAccessIndexRouteImport.update({
   id: '/access/',
   path: '/access/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccessBranchQrRoute = AppAccessBranchQrRouteImport.update({
+  id: '/access/branch-qr',
+  path: '/access/branch-qr',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAccessDevicesRoute = AppAccessDevicesRouteImport.update({
@@ -256,6 +281,11 @@ const AppAccessPointsRoute = AppAccessPointsRouteImport.update({
 const AppAccessPoliciesRoute = AppAccessPoliciesRouteImport.update({
   id: '/access/policies',
   path: '/access/policies',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccessSelfCheckInRoute = AppAccessSelfCheckInRouteImport.update({
+  id: '/access/self-check-in',
+  path: '/access/self-check-in',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAccountChangePasswordRoute =
@@ -293,6 +323,11 @@ const AppAssessmentsNewRoute = AppAssessmentsNewRouteImport.update({
 const AppAttendanceIndexRoute = AppAttendanceIndexRouteImport.update({
   id: '/attendance/',
   path: '/attendance/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAttendanceAuditRoute = AppAttendanceAuditRouteImport.update({
+  id: '/attendance/audit',
+  path: '/attendance/audit',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAttendanceCorrectionsRoute =
@@ -782,6 +817,16 @@ const AppWorkoutsReviewsRoute = AppWorkoutsReviewsRouteImport.update({
   path: '/workouts/reviews',
   getParentRoute: () => AppRoute,
 } as any)
+const PortalPortalIndexRoute = PortalPortalIndexRouteImport.update({
+  id: '/portal/',
+  path: '/portal/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPortalCheckInRoute = PortalPortalCheckInRouteImport.update({
+  id: '/portal/check-in',
+  path: '/portal/check-in',
+  getParentRoute: () => PortalRoute,
+} as any)
 const ApiAttendanceIndexRoute = ApiAttendanceIndexRouteImport.update({
   id: '/api/attendance/',
   path: '/api/attendance/',
@@ -832,6 +877,17 @@ const ApiSyncPushRoute = ApiSyncPushRouteImport.update({
   path: '/api/sync/push',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CheckInBranchPublicCodeRoute = CheckInBranchPublicCodeRouteImport.update({
+  id: '/check-in/branch/$publicCode',
+  path: '/check-in/branch/$publicCode',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAccessSelfCheckInLogsRoute =
+  AppAccessSelfCheckInLogsRouteImport.update({
+    id: '/logs',
+    path: '/logs',
+    getParentRoute: () => AppAccessSelfCheckInRoute,
+  } as any)
 const AppAccountMfaSetupRoute = AppAccountMfaSetupRouteImport.update({
   id: '/account/mfa/setup',
   path: '/account/mfa/setup',
@@ -969,6 +1025,18 @@ const ApiQrCredentialsIdRevokeRoute =
     path: '/api/qr-credentials/$id/revoke',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PortalPortalCheckInSuccessRecordIdRoute =
+  PortalPortalCheckInSuccessRecordIdRouteImport.update({
+    id: '/success/$recordId',
+    path: '/success/$recordId',
+    getParentRoute: () => PortalPortalCheckInRoute,
+  } as any)
+const ApiPublicCheckInBranchPublicCodeRoute =
+  ApiPublicCheckInBranchPublicCodeRouteImport.update({
+    id: '/api/public/check-in/branch/$publicCode',
+    path: '/api/public/check-in/branch/$publicCode',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -982,16 +1050,20 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
+  '/portal/login': typeof PortalLoginRoute
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/register-request/': typeof RegisterRequestIndexRoute
+  '/access/branch-qr': typeof AppAccessBranchQrRoute
   '/access/devices': typeof AppAccessDevicesRoute
   '/access/logs': typeof AppAccessLogsRoute
   '/access/points': typeof AppAccessPointsRoute
   '/access/policies': typeof AppAccessPoliciesRoute
+  '/access/self-check-in': typeof AppAccessSelfCheckInRouteWithChildren
   '/account/change-password': typeof AppAccountChangePasswordRoute
   '/approvals/policies': typeof AppApprovalsPoliciesRoute
   '/assessments/$assessmentId': typeof AppAssessmentsAssessmentIdRoute
   '/assessments/new': typeof AppAssessmentsNewRoute
+  '/attendance/audit': typeof AppAttendanceAuditRoute
   '/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/cash/reconciliation': typeof AppCashReconciliationRoute
@@ -1064,6 +1136,7 @@ export interface FileRoutesByFullPath {
   '/training-programs/reports': typeof AppTrainingProgramsReportsRoute
   '/workouts/$workoutId': typeof AppWorkoutsWorkoutIdRoute
   '/workouts/reviews': typeof AppWorkoutsReviewsRoute
+  '/portal/check-in': typeof PortalPortalCheckInRouteWithChildren
   '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
   '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
@@ -1073,6 +1146,7 @@ export interface FileRoutesByFullPath {
   '/api/sync/health': typeof ApiSyncHealthRoute
   '/api/sync/pull': typeof ApiSyncPullRoute
   '/api/sync/push': typeof ApiSyncPushRoute
+  '/check-in/branch/$publicCode': typeof CheckInBranchPublicCodeRoute
   '/access/': typeof AppAccessIndexRoute
   '/approvals/': typeof AppApprovalsIndexRoute
   '/assessments/': typeof AppAssessmentsIndexRoute
@@ -1099,7 +1173,9 @@ export interface FileRoutesByFullPath {
   '/trainers/': typeof AppTrainersIndexRoute
   '/training-programs/': typeof AppTrainingProgramsIndexRoute
   '/workouts/': typeof AppWorkoutsIndexRoute
+  '/portal/': typeof PortalPortalIndexRoute
   '/api/attendance/': typeof ApiAttendanceIndexRoute
+  '/access/self-check-in/logs': typeof AppAccessSelfCheckInLogsRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
@@ -1124,8 +1200,11 @@ export interface FileRoutesByFullPath {
   '/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
   '/api/attendance/devices/': typeof ApiAttendanceDevicesIndexRoute
+  '/portal/check-in/success/$recordId': typeof PortalPortalCheckInSuccessRecordIdRoute
+  '/api/public/check-in/branch/$publicCode': typeof ApiPublicCheckInBranchPublicCodeRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof AppIndexRoute
   '/account-suspended': typeof AccountSuspendedRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -1136,17 +1215,20 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
+  '/portal/login': typeof PortalLoginRoute
   '/register-request/status': typeof RegisterRequestStatusRoute
-  '/': typeof AppIndexRoute
   '/register-request': typeof RegisterRequestIndexRoute
+  '/access/branch-qr': typeof AppAccessBranchQrRoute
   '/access/devices': typeof AppAccessDevicesRoute
   '/access/logs': typeof AppAccessLogsRoute
   '/access/points': typeof AppAccessPointsRoute
   '/access/policies': typeof AppAccessPoliciesRoute
+  '/access/self-check-in': typeof AppAccessSelfCheckInRouteWithChildren
   '/account/change-password': typeof AppAccountChangePasswordRoute
   '/approvals/policies': typeof AppApprovalsPoliciesRoute
   '/assessments/$assessmentId': typeof AppAssessmentsAssessmentIdRoute
   '/assessments/new': typeof AppAssessmentsNewRoute
+  '/attendance/audit': typeof AppAttendanceAuditRoute
   '/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/audit/permissions': typeof AppAuditPermissionsRoute
   '/cash/reconciliation': typeof AppCashReconciliationRoute
@@ -1219,6 +1301,7 @@ export interface FileRoutesByTo {
   '/training-programs/reports': typeof AppTrainingProgramsReportsRoute
   '/workouts/$workoutId': typeof AppWorkoutsWorkoutIdRoute
   '/workouts/reviews': typeof AppWorkoutsReviewsRoute
+  '/portal/check-in': typeof PortalPortalCheckInRouteWithChildren
   '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
   '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
@@ -1228,6 +1311,7 @@ export interface FileRoutesByTo {
   '/api/sync/health': typeof ApiSyncHealthRoute
   '/api/sync/pull': typeof ApiSyncPullRoute
   '/api/sync/push': typeof ApiSyncPushRoute
+  '/check-in/branch/$publicCode': typeof CheckInBranchPublicCodeRoute
   '/access': typeof AppAccessIndexRoute
   '/approvals': typeof AppApprovalsIndexRoute
   '/assessments': typeof AppAssessmentsIndexRoute
@@ -1254,7 +1338,9 @@ export interface FileRoutesByTo {
   '/trainers': typeof AppTrainersIndexRoute
   '/training-programs': typeof AppTrainingProgramsIndexRoute
   '/workouts': typeof AppWorkoutsIndexRoute
+  '/portal': typeof PortalPortalIndexRoute
   '/api/attendance': typeof ApiAttendanceIndexRoute
+  '/access/self-check-in/logs': typeof AppAccessSelfCheckInLogsRoute
   '/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/members/$memberId/edit': typeof AppMembersMemberIdEditRoute
@@ -1279,10 +1365,13 @@ export interface FileRoutesByTo {
   '/subscriptions/freezes': typeof AppSubscriptionsFreezesIndexRoute
   '/subscriptions/guest-passes': typeof AppSubscriptionsGuestPassesIndexRoute
   '/api/attendance/devices': typeof ApiAttendanceDevicesIndexRoute
+  '/portal/check-in/success/$recordId': typeof PortalPortalCheckInSuccessRecordIdRoute
+  '/api/public/check-in/branch/$publicCode': typeof ApiPublicCheckInBranchPublicCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/_portal': typeof PortalRouteWithChildren
   '/account-suspended': typeof AccountSuspendedRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -1293,17 +1382,21 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
+  '/portal/login': typeof PortalLoginRoute
   '/register-request/status': typeof RegisterRequestStatusRoute
   '/_app/': typeof AppIndexRoute
   '/register-request/': typeof RegisterRequestIndexRoute
+  '/_app/access/branch-qr': typeof AppAccessBranchQrRoute
   '/_app/access/devices': typeof AppAccessDevicesRoute
   '/_app/access/logs': typeof AppAccessLogsRoute
   '/_app/access/points': typeof AppAccessPointsRoute
   '/_app/access/policies': typeof AppAccessPoliciesRoute
+  '/_app/access/self-check-in': typeof AppAccessSelfCheckInRouteWithChildren
   '/_app/account/change-password': typeof AppAccountChangePasswordRoute
   '/_app/approvals/policies': typeof AppApprovalsPoliciesRoute
   '/_app/assessments/$assessmentId': typeof AppAssessmentsAssessmentIdRoute
   '/_app/assessments/new': typeof AppAssessmentsNewRoute
+  '/_app/attendance/audit': typeof AppAttendanceAuditRoute
   '/_app/attendance/corrections': typeof AppAttendanceCorrectionsRoute
   '/_app/audit/permissions': typeof AppAuditPermissionsRoute
   '/_app/cash/reconciliation': typeof AppCashReconciliationRoute
@@ -1376,6 +1469,7 @@ export interface FileRoutesById {
   '/_app/training-programs/reports': typeof AppTrainingProgramsReportsRoute
   '/_app/workouts/$workoutId': typeof AppWorkoutsWorkoutIdRoute
   '/_app/workouts/reviews': typeof AppWorkoutsReviewsRoute
+  '/_portal/portal/check-in': typeof PortalPortalCheckInRouteWithChildren
   '/api/attendance/$id': typeof ApiAttendanceIdRouteWithChildren
   '/api/attendance/check-in': typeof ApiAttendanceCheckInRoute
   '/api/attendance/check-out': typeof ApiAttendanceCheckOutRoute
@@ -1385,6 +1479,7 @@ export interface FileRoutesById {
   '/api/sync/health': typeof ApiSyncHealthRoute
   '/api/sync/pull': typeof ApiSyncPullRoute
   '/api/sync/push': typeof ApiSyncPushRoute
+  '/check-in/branch/$publicCode': typeof CheckInBranchPublicCodeRoute
   '/_app/access/': typeof AppAccessIndexRoute
   '/_app/approvals/': typeof AppApprovalsIndexRoute
   '/_app/assessments/': typeof AppAssessmentsIndexRoute
@@ -1411,7 +1506,9 @@ export interface FileRoutesById {
   '/_app/trainers/': typeof AppTrainersIndexRoute
   '/_app/training-programs/': typeof AppTrainingProgramsIndexRoute
   '/_app/workouts/': typeof AppWorkoutsIndexRoute
+  '/_portal/portal/': typeof PortalPortalIndexRoute
   '/api/attendance/': typeof ApiAttendanceIndexRoute
+  '/_app/access/self-check-in/logs': typeof AppAccessSelfCheckInLogsRoute
   '/_app/account/mfa/setup': typeof AppAccountMfaSetupRoute
   '/_app/cash/shifts/$shiftId': typeof AppCashShiftsShiftIdRoute
   '/_app/members/$memberId_/edit': typeof AppMembersMemberIdEditRoute
@@ -1436,6 +1533,8 @@ export interface FileRoutesById {
   '/_app/subscriptions/freezes/': typeof AppSubscriptionsFreezesIndexRoute
   '/_app/subscriptions/guest-passes/': typeof AppSubscriptionsGuestPassesIndexRoute
   '/api/attendance/devices/': typeof ApiAttendanceDevicesIndexRoute
+  '/_portal/portal/check-in/success/$recordId': typeof PortalPortalCheckInSuccessRecordIdRoute
+  '/api/public/check-in/branch/$publicCode': typeof ApiPublicCheckInBranchPublicCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1451,16 +1550,20 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/auth/callback'
     | '/invitations/accept'
+    | '/portal/login'
     | '/register-request/status'
     | '/register-request/'
+    | '/access/branch-qr'
     | '/access/devices'
     | '/access/logs'
     | '/access/points'
     | '/access/policies'
+    | '/access/self-check-in'
     | '/account/change-password'
     | '/approvals/policies'
     | '/assessments/$assessmentId'
     | '/assessments/new'
+    | '/attendance/audit'
     | '/attendance/corrections'
     | '/audit/permissions'
     | '/cash/reconciliation'
@@ -1533,6 +1636,7 @@ export interface FileRouteTypes {
     | '/training-programs/reports'
     | '/workouts/$workoutId'
     | '/workouts/reviews'
+    | '/portal/check-in'
     | '/api/attendance/$id'
     | '/api/attendance/check-in'
     | '/api/attendance/check-out'
@@ -1542,6 +1646,7 @@ export interface FileRouteTypes {
     | '/api/sync/health'
     | '/api/sync/pull'
     | '/api/sync/push'
+    | '/check-in/branch/$publicCode'
     | '/access/'
     | '/approvals/'
     | '/assessments/'
@@ -1568,7 +1673,9 @@ export interface FileRouteTypes {
     | '/trainers/'
     | '/training-programs/'
     | '/workouts/'
+    | '/portal/'
     | '/api/attendance/'
+    | '/access/self-check-in/logs'
     | '/account/mfa/setup'
     | '/cash/shifts/$shiftId'
     | '/members/$memberId/edit'
@@ -1593,8 +1700,11 @@ export interface FileRouteTypes {
     | '/subscriptions/freezes/'
     | '/subscriptions/guest-passes/'
     | '/api/attendance/devices/'
+    | '/portal/check-in/success/$recordId'
+    | '/api/public/check-in/branch/$publicCode'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/account-suspended'
     | '/forgot-password'
     | '/login'
@@ -1605,17 +1715,20 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/auth/callback'
     | '/invitations/accept'
+    | '/portal/login'
     | '/register-request/status'
-    | '/'
     | '/register-request'
+    | '/access/branch-qr'
     | '/access/devices'
     | '/access/logs'
     | '/access/points'
     | '/access/policies'
+    | '/access/self-check-in'
     | '/account/change-password'
     | '/approvals/policies'
     | '/assessments/$assessmentId'
     | '/assessments/new'
+    | '/attendance/audit'
     | '/attendance/corrections'
     | '/audit/permissions'
     | '/cash/reconciliation'
@@ -1688,6 +1801,7 @@ export interface FileRouteTypes {
     | '/training-programs/reports'
     | '/workouts/$workoutId'
     | '/workouts/reviews'
+    | '/portal/check-in'
     | '/api/attendance/$id'
     | '/api/attendance/check-in'
     | '/api/attendance/check-out'
@@ -1697,6 +1811,7 @@ export interface FileRouteTypes {
     | '/api/sync/health'
     | '/api/sync/pull'
     | '/api/sync/push'
+    | '/check-in/branch/$publicCode'
     | '/access'
     | '/approvals'
     | '/assessments'
@@ -1723,7 +1838,9 @@ export interface FileRouteTypes {
     | '/trainers'
     | '/training-programs'
     | '/workouts'
+    | '/portal'
     | '/api/attendance'
+    | '/access/self-check-in/logs'
     | '/account/mfa/setup'
     | '/cash/shifts/$shiftId'
     | '/members/$memberId/edit'
@@ -1748,9 +1865,12 @@ export interface FileRouteTypes {
     | '/subscriptions/freezes'
     | '/subscriptions/guest-passes'
     | '/api/attendance/devices'
+    | '/portal/check-in/success/$recordId'
+    | '/api/public/check-in/branch/$publicCode'
   id:
     | '__root__'
     | '/_app'
+    | '/_portal'
     | '/account-suspended'
     | '/forgot-password'
     | '/login'
@@ -1761,17 +1881,21 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/auth/callback'
     | '/invitations/accept'
+    | '/portal/login'
     | '/register-request/status'
     | '/_app/'
     | '/register-request/'
+    | '/_app/access/branch-qr'
     | '/_app/access/devices'
     | '/_app/access/logs'
     | '/_app/access/points'
     | '/_app/access/policies'
+    | '/_app/access/self-check-in'
     | '/_app/account/change-password'
     | '/_app/approvals/policies'
     | '/_app/assessments/$assessmentId'
     | '/_app/assessments/new'
+    | '/_app/attendance/audit'
     | '/_app/attendance/corrections'
     | '/_app/audit/permissions'
     | '/_app/cash/reconciliation'
@@ -1844,6 +1968,7 @@ export interface FileRouteTypes {
     | '/_app/training-programs/reports'
     | '/_app/workouts/$workoutId'
     | '/_app/workouts/reviews'
+    | '/_portal/portal/check-in'
     | '/api/attendance/$id'
     | '/api/attendance/check-in'
     | '/api/attendance/check-out'
@@ -1853,6 +1978,7 @@ export interface FileRouteTypes {
     | '/api/sync/health'
     | '/api/sync/pull'
     | '/api/sync/push'
+    | '/check-in/branch/$publicCode'
     | '/_app/access/'
     | '/_app/approvals/'
     | '/_app/assessments/'
@@ -1879,7 +2005,9 @@ export interface FileRouteTypes {
     | '/_app/trainers/'
     | '/_app/training-programs/'
     | '/_app/workouts/'
+    | '/_portal/portal/'
     | '/api/attendance/'
+    | '/_app/access/self-check-in/logs'
     | '/_app/account/mfa/setup'
     | '/_app/cash/shifts/$shiftId'
     | '/_app/members/$memberId_/edit'
@@ -1904,10 +2032,13 @@ export interface FileRouteTypes {
     | '/_app/subscriptions/freezes/'
     | '/_app/subscriptions/guest-passes/'
     | '/api/attendance/devices/'
+    | '/_portal/portal/check-in/success/$recordId'
+    | '/api/public/check-in/branch/$publicCode'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  PortalRoute: typeof PortalRouteWithChildren
   AccountSuspendedRoute: typeof AccountSuspendedRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
@@ -1918,6 +2049,7 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   InvitationsAcceptRoute: typeof InvitationsAcceptRoute
+  PortalLoginRoute: typeof PortalLoginRoute
   RegisterRequestStatusRoute: typeof RegisterRequestStatusRoute
   RegisterRequestIndexRoute: typeof RegisterRequestIndexRoute
   ApiAttendanceIdRoute: typeof ApiAttendanceIdRouteWithChildren
@@ -1929,6 +2061,7 @@ export interface RootRouteChildren {
   ApiSyncHealthRoute: typeof ApiSyncHealthRoute
   ApiSyncPullRoute: typeof ApiSyncPullRoute
   ApiSyncPushRoute: typeof ApiSyncPushRoute
+  CheckInBranchPublicCodeRoute: typeof CheckInBranchPublicCodeRoute
   ApiAttendanceIndexRoute: typeof ApiAttendanceIndexRoute
   ApiAttendanceDevicesIdRoute: typeof ApiAttendanceDevicesIdRoute
   ApiMembersIdAttendanceRoute: typeof ApiMembersIdAttendanceRoute
@@ -1936,6 +2069,7 @@ export interface RootRouteChildren {
   ApiQrCredentialsIdRegenerateRoute: typeof ApiQrCredentialsIdRegenerateRoute
   ApiQrCredentialsIdRevokeRoute: typeof ApiQrCredentialsIdRevokeRoute
   ApiAttendanceDevicesIndexRoute: typeof ApiAttendanceDevicesIndexRoute
+  ApiPublicCheckInBranchPublicCodeRoute: typeof ApiPublicCheckInBranchPublicCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1945,6 +2079,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_portal': {
+      id: '/_portal'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account-suspended': {
@@ -2024,6 +2165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvitationsAcceptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal/login': {
+      id: '/portal/login'
+      path: '/portal/login'
+      fullPath: '/portal/login'
+      preLoaderRoute: typeof PortalLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register-request/': {
       id: '/register-request/'
       path: '/register-request'
@@ -2043,6 +2191,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/access/'
       preLoaderRoute: typeof AppAccessIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/access/branch-qr': {
+      id: '/_app/access/branch-qr'
+      path: '/access/branch-qr'
+      fullPath: '/access/branch-qr'
+      preLoaderRoute: typeof AppAccessBranchQrRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/access/devices': {
@@ -2071,6 +2226,13 @@ declare module '@tanstack/react-router' {
       path: '/access/policies'
       fullPath: '/access/policies'
       preLoaderRoute: typeof AppAccessPoliciesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/access/self-check-in': {
+      id: '/_app/access/self-check-in'
+      path: '/access/self-check-in'
+      fullPath: '/access/self-check-in'
+      preLoaderRoute: typeof AppAccessSelfCheckInRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/account/change-password': {
@@ -2120,6 +2282,13 @@ declare module '@tanstack/react-router' {
       path: '/attendance'
       fullPath: '/attendance/'
       preLoaderRoute: typeof AppAttendanceIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/attendance/audit': {
+      id: '/_app/attendance/audit'
+      path: '/attendance/audit'
+      fullPath: '/attendance/audit'
+      preLoaderRoute: typeof AppAttendanceAuditRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/attendance/corrections': {
@@ -2780,6 +2949,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWorkoutsReviewsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_portal/portal/': {
+      id: '/_portal/portal/'
+      path: '/portal'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalPortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/portal/check-in': {
+      id: '/_portal/portal/check-in'
+      path: '/portal/check-in'
+      fullPath: '/portal/check-in'
+      preLoaderRoute: typeof PortalPortalCheckInRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/api/attendance/': {
       id: '/api/attendance/'
       path: '/api/attendance'
@@ -2849,6 +3032,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/sync/push'
       preLoaderRoute: typeof ApiSyncPushRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/check-in/branch/$publicCode': {
+      id: '/check-in/branch/$publicCode'
+      path: '/check-in/branch/$publicCode'
+      fullPath: '/check-in/branch/$publicCode'
+      preLoaderRoute: typeof CheckInBranchPublicCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/access/self-check-in/logs': {
+      id: '/_app/access/self-check-in/logs'
+      path: '/logs'
+      fullPath: '/access/self-check-in/logs'
+      preLoaderRoute: typeof AppAccessSelfCheckInLogsRouteImport
+      parentRoute: typeof AppAccessSelfCheckInRoute
     }
     '/_app/account/mfa/setup': {
       id: '/_app/account/mfa/setup'
@@ -3018,19 +3215,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiQrCredentialsIdRevokeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_portal/portal/check-in/success/$recordId': {
+      id: '/_portal/portal/check-in/success/$recordId'
+      path: '/success/$recordId'
+      fullPath: '/portal/check-in/success/$recordId'
+      preLoaderRoute: typeof PortalPortalCheckInSuccessRecordIdRouteImport
+      parentRoute: typeof PortalPortalCheckInRoute
+    }
+    '/api/public/check-in/branch/$publicCode': {
+      id: '/api/public/check-in/branch/$publicCode'
+      path: '/api/public/check-in/branch/$publicCode'
+      fullPath: '/api/public/check-in/branch/$publicCode'
+      preLoaderRoute: typeof ApiPublicCheckInBranchPublicCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AppAccessSelfCheckInRouteChildren {
+  AppAccessSelfCheckInLogsRoute: typeof AppAccessSelfCheckInLogsRoute
+}
+
+const AppAccessSelfCheckInRouteChildren: AppAccessSelfCheckInRouteChildren = {
+  AppAccessSelfCheckInLogsRoute: AppAccessSelfCheckInLogsRoute,
+}
+
+const AppAccessSelfCheckInRouteWithChildren =
+  AppAccessSelfCheckInRoute._addFileChildren(AppAccessSelfCheckInRouteChildren)
+
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
+  AppAccessBranchQrRoute: typeof AppAccessBranchQrRoute
   AppAccessDevicesRoute: typeof AppAccessDevicesRoute
   AppAccessLogsRoute: typeof AppAccessLogsRoute
   AppAccessPointsRoute: typeof AppAccessPointsRoute
   AppAccessPoliciesRoute: typeof AppAccessPoliciesRoute
+  AppAccessSelfCheckInRoute: typeof AppAccessSelfCheckInRouteWithChildren
   AppAccountChangePasswordRoute: typeof AppAccountChangePasswordRoute
   AppApprovalsPoliciesRoute: typeof AppApprovalsPoliciesRoute
   AppAssessmentsAssessmentIdRoute: typeof AppAssessmentsAssessmentIdRoute
   AppAssessmentsNewRoute: typeof AppAssessmentsNewRoute
+  AppAttendanceAuditRoute: typeof AppAttendanceAuditRoute
   AppAttendanceCorrectionsRoute: typeof AppAttendanceCorrectionsRoute
   AppAuditPermissionsRoute: typeof AppAuditPermissionsRoute
   AppCashReconciliationRoute: typeof AppCashReconciliationRoute
@@ -3150,14 +3375,17 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
+  AppAccessBranchQrRoute: AppAccessBranchQrRoute,
   AppAccessDevicesRoute: AppAccessDevicesRoute,
   AppAccessLogsRoute: AppAccessLogsRoute,
   AppAccessPointsRoute: AppAccessPointsRoute,
   AppAccessPoliciesRoute: AppAccessPoliciesRoute,
+  AppAccessSelfCheckInRoute: AppAccessSelfCheckInRouteWithChildren,
   AppAccountChangePasswordRoute: AppAccountChangePasswordRoute,
   AppApprovalsPoliciesRoute: AppApprovalsPoliciesRoute,
   AppAssessmentsAssessmentIdRoute: AppAssessmentsAssessmentIdRoute,
   AppAssessmentsNewRoute: AppAssessmentsNewRoute,
+  AppAttendanceAuditRoute: AppAttendanceAuditRoute,
   AppAttendanceCorrectionsRoute: AppAttendanceCorrectionsRoute,
   AppAuditPermissionsRoute: AppAuditPermissionsRoute,
   AppCashReconciliationRoute: AppCashReconciliationRoute,
@@ -3284,6 +3512,31 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface PortalPortalCheckInRouteChildren {
+  PortalPortalCheckInSuccessRecordIdRoute: typeof PortalPortalCheckInSuccessRecordIdRoute
+}
+
+const PortalPortalCheckInRouteChildren: PortalPortalCheckInRouteChildren = {
+  PortalPortalCheckInSuccessRecordIdRoute:
+    PortalPortalCheckInSuccessRecordIdRoute,
+}
+
+const PortalPortalCheckInRouteWithChildren =
+  PortalPortalCheckInRoute._addFileChildren(PortalPortalCheckInRouteChildren)
+
+interface PortalRouteChildren {
+  PortalPortalCheckInRoute: typeof PortalPortalCheckInRouteWithChildren
+  PortalPortalIndexRoute: typeof PortalPortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalPortalCheckInRoute: PortalPortalCheckInRouteWithChildren,
+  PortalPortalIndexRoute: PortalPortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 interface ApiAttendanceIdRouteChildren {
   ApiAttendanceIdCancelRoute: typeof ApiAttendanceIdCancelRoute
 }
@@ -3298,6 +3551,7 @@ const ApiAttendanceIdRouteWithChildren = ApiAttendanceIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  PortalRoute: PortalRouteWithChildren,
   AccountSuspendedRoute: AccountSuspendedRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
@@ -3308,6 +3562,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   InvitationsAcceptRoute: InvitationsAcceptRoute,
+  PortalLoginRoute: PortalLoginRoute,
   RegisterRequestStatusRoute: RegisterRequestStatusRoute,
   RegisterRequestIndexRoute: RegisterRequestIndexRoute,
   ApiAttendanceIdRoute: ApiAttendanceIdRouteWithChildren,
@@ -3319,6 +3574,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSyncHealthRoute: ApiSyncHealthRoute,
   ApiSyncPullRoute: ApiSyncPullRoute,
   ApiSyncPushRoute: ApiSyncPushRoute,
+  CheckInBranchPublicCodeRoute: CheckInBranchPublicCodeRoute,
   ApiAttendanceIndexRoute: ApiAttendanceIndexRoute,
   ApiAttendanceDevicesIdRoute: ApiAttendanceDevicesIdRoute,
   ApiMembersIdAttendanceRoute: ApiMembersIdAttendanceRoute,
@@ -3326,6 +3582,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiQrCredentialsIdRegenerateRoute: ApiQrCredentialsIdRegenerateRoute,
   ApiQrCredentialsIdRevokeRoute: ApiQrCredentialsIdRevokeRoute,
   ApiAttendanceDevicesIndexRoute: ApiAttendanceDevicesIndexRoute,
+  ApiPublicCheckInBranchPublicCodeRoute: ApiPublicCheckInBranchPublicCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

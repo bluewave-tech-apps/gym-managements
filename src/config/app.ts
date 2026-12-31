@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   MapPin,
   Percent,
+  QrCode,
   RefreshCw,
   Repeat,
   RotateCcw,
@@ -78,6 +79,7 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   security: ShieldAlert,
   settings: Settings,
   sync: RefreshCw,
+  member_portal: QrCode,
 };
 
 export const NAV_SECTIONS: NavSection[] = [

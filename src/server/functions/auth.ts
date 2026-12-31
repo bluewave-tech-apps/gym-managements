@@ -34,12 +34,43 @@ import {
   invitationTokenSchema,
   loginSchema,
   mfaUnenrollSchema,
+  requestEmailOtpSchema,
   resendVerificationSchema,
   resetPasswordSchema,
   submitRegistrationRequestSchema,
   switchActiveOrgSchema,
   totpCodeSchema,
+  verifyEmailOtpSchema,
 } from "@/features/auth/schemas";
+import { isPhoneOtpEnabled } from "@/server/auth/phone-otp-provider";
+
+/**
+ * Resolves the post-login landing route:
+ * - Member-only accounts (no platform role, no employee/both membership, no staff role) -> `/portal`
+ * - All staff / admin / dual-role accounts -> `/`
+ */
+export function resolveDefaultLandingRoute(params: {
+  isPlatformAdmin: boolean;
+  memberships: Array<{ membership_type: string }>;
+  roleCodes: string[];
+}): "/portal" | "/" {
+  if (params.isPlatformAdmin) return "/";
+  if (params.memberships.length === 0) return "/";
+  const hasStaffMembership = params.memberships.some(
+    (m) => m.membership_type === "employee" || m.membership_type === "both",
+  );
+  if (hasStaffMembership) return "/";
+  const hasNonMemberRole = params.roleCodes.some((code) => code !== "member");
+  if (hasNonMemberRole) return "/";
+  return "/portal";
+}
+
+export const getAuthPublicCapabilitiesFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ phoneOtpEnabled: boolean; emailOtpEnabled: boolean }> => ({
+    phoneOtpEnabled: isPhoneOtpEnabled(),
+    emailOtpEnabled: true,
+  }),
+);
 
 function getSiteOrigin(): string {
   return getTrustedSiteOrigin();
@@ -247,9 +278,169 @@ export const loginFn = createServerFn({ method: "POST" })
       return { status: "mfa_enrollment_required", redirectTo: "/account/mfa/setup" };
     }
 
+    const defaultLanding = resolveDefaultLandingRoute({
+      isPlatformAdmin: isPlatformPriv,
+      memberships: activeMemberships,
+      roleCodes: activeRoleAssignments.map((ra) => ra.roles.code),
+    });
+
     return {
       status: "authenticated",
-      redirectTo: sanitizeReturnTo(data.returnTo, "/"),
+      redirectTo: sanitizeReturnTo(data.returnTo, defaultLanding),
+    };
+  });
+
+export const requestEmailOtpFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) => requestEmailOtpSchema.parse(input))
+  .handler(async ({ data }): Promise<{ message: string }> => {
+    const meta = getRequestMeta();
+    const normalizedEmail = data.email.trim().toLowerCase();
+    await enforceRateLimitAsync(`otp_req_ip:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.loginIp);
+    await enforceRateLimitAsync(`otp_req_acct:${normalizedEmail}`, RATE_LIMITS.passwordRecovery);
+
+    const supabase = createSupabaseAuthClient();
+    await supabase.auth.signInWithOtp({
+      email: normalizedEmail,
+      options: {
+        shouldCreateUser: false,
+        emailRedirectTo: `${getSiteOrigin()}${sanitizeReturnTo(data.returnTo, "/portal")}`,
+      },
+    });
+
+    // Always return identical generic message to prevent email enumeration
+    return {
+      message: "If an account exists for that email address, a one-time code has been sent.",
+    };
+  });
+
+export const verifyEmailOtpFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) => verifyEmailOtpSchema.parse(input))
+  .handler(async ({ data }): Promise<LoginResult> => {
+    const meta = getRequestMeta();
+    const normalizedEmail = data.email.trim().toLowerCase();
+    await enforceRateLimitAsync(`otp_ver_ip:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.loginIp);
+    await enforceRateLimitAsync(`otp_ver_acct:${normalizedEmail}`, RATE_LIMITS.login);
+
+    const supabase = createSupabaseAuthClient();
+    const { data: authData, error } = await supabase.auth.verifyOtp({
+      email: normalizedEmail,
+      token: data.token.trim(),
+      type: "email",
+    });
+
+    if (error || !authData.session || !authData.user) {
+      await logSecurityEvent({
+        eventType: "login_failed",
+        severity: "low",
+        metadata: { reason: "invalid_email_otp" },
+        ...meta,
+      });
+      throw AppError.unauthorized("Invalid or expired verification code.");
+    }
+
+    const prisma = getPrisma();
+    const appUser = await prisma.app_users.findUnique({
+      where: { id: authData.user.id },
+      select: {
+        id: true,
+        status: true,
+        preferred_locale: true,
+        must_change_password: true,
+      },
+    });
+
+    if (appUser && (appUser.status === "suspended" || appUser.status === "deactivated")) {
+      try {
+        await createSupabaseAuthClient(authData.session.access_token).auth.signOut();
+      } catch {
+        // best effort remote sign-out
+      }
+      clearAuthCookies();
+      return { status: "suspended", redirectTo: "/account-suspended" };
+    }
+
+    setAuthCookies(authData.session.access_token, authData.session.refresh_token);
+    if (appUser?.preferred_locale === "ar" || appUser?.preferred_locale === "en") {
+      setLocaleCookie(appUser.preferred_locale);
+    }
+    if (appUser) {
+      const now = new Date();
+      await prisma.app_users.update({
+        where: { id: appUser.id },
+        data: { last_seen_at: now, last_login_at: now },
+      });
+    }
+
+    const [platformRoles, activeMemberships, activeRoleAssignments] = await Promise.all([
+      prisma.platform_role_assignments.findMany({
+        where: { user_id: authData.user.id, is_active: true },
+        select: { roles: { select: { code: true } } },
+      }),
+      prisma.organization_memberships.findMany({
+        where: { user_id: authData.user.id, status: "active" },
+        select: {
+          organization_id: true,
+          membership_type: true,
+          organizations: {
+            select: {
+              organization_settings: {
+                select: { require_mfa_for_privileged: true, require_mfa_for_all_staff: true },
+              },
+            },
+          },
+        },
+      }),
+      prisma.user_role_assignments.findMany({
+        where: { user_id: authData.user.id, is_active: true },
+        select: { organization_id: true, roles: { select: { code: true } } },
+      }),
+    ]);
+
+    const aal = decodeJwtAal(authData.session.access_token);
+    const hasVerifiedMfaFactor = (authData.user.factors ?? []).some(
+      (f) => f.factor_type === "totp" && f.status === "verified",
+    );
+    const isPlatformPriv = platformRoles.some((pr) => PRIVILEGED_ROLE_CODES.has(pr.roles.code));
+    const policyRequiresMfa =
+      isPlatformPriv ||
+      activeMemberships.some((m) => {
+        const settings = m.organizations.organization_settings;
+        const staffReq =
+          (settings?.require_mfa_for_all_staff ?? true) &&
+          (m.membership_type === "employee" || m.membership_type === "both");
+        const privReq =
+          (settings?.require_mfa_for_privileged ?? true) &&
+          activeRoleAssignments.some(
+            (ra) => ra.organization_id === m.organization_id && PRIVILEGED_ROLE_CODES.has(ra.roles.code),
+          );
+        return staffReq || privReq;
+      });
+
+    if (policyRequiresMfa && hasVerifiedMfaFactor && aal !== "aal2") {
+      return { status: "mfa_required", redirectTo: "/mfa-challenge" };
+    }
+    if (policyRequiresMfa && !hasVerifiedMfaFactor) {
+      return { status: "mfa_enrollment_required", redirectTo: "/account/mfa/setup" };
+    }
+
+    const defaultLanding = resolveDefaultLandingRoute({
+      isPlatformAdmin: isPlatformPriv,
+      memberships: activeMemberships,
+      roleCodes: activeRoleAssignments.map((ra) => ra.roles.code),
+    });
+
+    await logSecurityEvent({
+      actorUserId: authData.user.id,
+      targetUserId: authData.user.id,
+      eventType: "login_succeeded",
+      severity: "info",
+      metadata: { method: "email_otp" },
+      ...meta,
+    });
+
+    return {
+      status: "authenticated",
+      redirectTo: sanitizeReturnTo(data.returnTo, defaultLanding),
     };
   });
 

@@ -623,6 +623,9 @@ model app_users {
   member_documents                                                                              member_documents[]
   member_import_jobs                                                                            member_import_jobs[]
   member_medical_profiles                                                                       member_medical_profiles[]
+  branch_qr_codes_created_by                                                                    branch_qr_codes[]                    @relation("branch_qr_codes_created_byToapp_users")
+  branch_qr_codes_revoked_by                                                                    branch_qr_codes[]                    @relation("branch_qr_codes_revoked_byToapp_users")
+  self_checkin_requests_reviewed_by                                                             self_checkin_requests[]              @relation("self_checkin_requests_reviewed_byToapp_users")
   member_merges                                                                                 member_merges[]
   member_notes_member_notes_created_byToapp_users                                               member_notes[]                       @relation("member_notes_created_byToapp_users")
   member_notes_member_notes_updated_byToapp_users                                               member_notes[]                       @relation("member_notes_updated_byToapp_users")
@@ -887,6 +890,17 @@ model branches {
   updated_at                                                    DateTime                             @default(now()) @db.Timestamptz(6)
   operating_hours                                               Json                                 @default("{}")
   is_main_branch                                                Boolean                              @default(false)
+  latitude                                                      Decimal?                             @db.Decimal(9, 6)
+  longitude                                                     Decimal?                             @db.Decimal(9, 6)
+  geofence_radius_meters                                        Int                                  @default(150)
+  logo_url                                                      String?
+  public_description                                            String?
+  public_description_ar                                         String?
+  branch_qr_codes                                               branch_qr_codes[]
+  self_checkin_challenges                                       self_checkin_challenges[]
+  self_checkin_attempts                                         self_checkin_attempts[]
+  self_checkin_requests                                         self_checkin_requests[]
+  member_portal_preferences                                     member_portal_preferences[]
   access_devices                                                access_devices[]
   access_points                                                 access_points[]
   access_policies                                               access_policies[]
@@ -1160,6 +1174,10 @@ model members {
   member_training_assessments                                           member_training_assessments[]
   member_training_programs                                              member_training_programs[]
   member_workout_sessions                                               member_workout_sessions[]
+  self_checkin_challenges                                               self_checkin_challenges[]
+  self_checkin_attempts                                                 self_checkin_attempts[]
+  self_checkin_requests                                                 self_checkin_requests[]
+  member_portal_preferences                                             member_portal_preferences?
   @@unique([organization_id, id], map: "members_org_id_key")
   @@unique([organization_id, member_number], map: "members_org_number_key")
   @@unique([organization_id, user_id], map: "uq_members_org_user_not_null", where: raw("(user_id IS NOT NULL)"))
@@ -1308,6 +1326,11 @@ model organizations {
   integration_outbox_events           integration_outbox_events[]
   invoice_items                       invoice_items[]
   invoices                            invoices[]
+  branch_qr_codes                     branch_qr_codes[]
+  self_checkin_challenges             self_checkin_challenges[]
+  self_checkin_attempts               self_checkin_attempts[]
+  self_checkin_requests               self_checkin_requests[]
+  member_portal_preferences           member_portal_preferences[]
   job_titles                          job_titles[]
   member_addresses                    member_addresses[]
   member_consents                     member_consents[]
@@ -1724,6 +1747,7 @@ model attendance_records {
   cancellation_reason                                    String?
   auto_closed_reason                                     String?
   attendance_corrections                                 attendance_corrections[]
+  self_checkin_requests                                  self_checkin_requests[]
   membership_access_attempts                             membership_access_attempts @relation(fields: [organization_id, access_attempt_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_attempt_fk")
   branches                                               branches                   @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "ar_branch_fk")
   access_devices                                         access_devices?            @relation(fields: [organization_id, access_device_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "ar_device_fk")
@@ -1809,6 +1833,8 @@ model membership_access_attempts {
   denial_reason_message_ar String?
   idempotency_key          String?
   attendance_records       attendance_records[]
+  self_checkin_attempts    self_checkin_attempts[]
+  self_checkin_requests    self_checkin_requests[]
   access_devices           access_devices?           @relation(fields: [organization_id, access_device_id], references: [organization_id, id], onUpdate: NoAction, map: "maa_access_device_fk")
   access_points            access_points?            @relation(fields: [organization_id, access_point_id], references: [organization_id, id], onUpdate: NoAction, map: "maa_access_point_fk")
   branches                 branches                  @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "maa_branch_fk")
@@ -2064,6 +2090,7 @@ model membership_subscriptions {
   subscription_guest_passes                                subscription_guest_passes[]
   subscription_plan_snapshots                              subscription_plan_snapshots[]
   subscription_status_history                              subscription_status_history[]
+  self_checkin_requests                                    self_checkin_requests[]
 
   @@unique([organization_id, id], map: "ms_org_id_key")
   @@unique([organization_id, subscription_number], map: "ms_org_number_key")
@@ -2387,6 +2414,14 @@ model access_policies {
   allow_multiple_open_sessions   Boolean       @default(false)
   stale_session_warning_hours    Int           @default(6)
   attendance_timezone            String?
+  self_checkin_enabled               Boolean   @default(true)
+  self_checkin_verification_mode     String    @default("balanced")
+  self_checkin_challenge_ttl_seconds Int       @default(120)
+  self_checkin_max_gps_accuracy_m    Int       @default(100)
+  self_checkin_cooldown_minutes      Int       @default(120)
+  self_checkin_allow_checkout_toggle Boolean   @default(true)
+  self_checkin_pending_expiry_minutes Int      @default(30)
+  allowed_public_cidrs               String[]  @default([])
   organizations                  organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
   app_users                      app_users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
   branches                       branches?     @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "acp_branch_fk")
@@ -5971,48 +6006,6 @@ model member_assessment_metrics {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model member_exercise_logs {
-  id                         String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organization_id            String                     @db.Uuid
-  workout_session_id         String                     @db.Uuid
-  member_program_exercise_id String?                    @db.Uuid
-  exercise_id                String?                    @db.Uuid
-  exercise_name_snapshot     String
-  measurement_type           String                     @default("reps_weight")
-  sequence_order             Int
-  planned_snapshot           Json?
-  actual_sets                Int?
-  actual_reps                Int?
-  actual_weight              Decimal?                   @db.Decimal(10, 2)
-  weight_unit                String                     @default("kg")
-  actual_duration_seconds    Int?
-  actual_distance_meters     Decimal?                   @db.Decimal(10, 2)
-  actual_rounds              Int?
-  actual_rpe                 Decimal?                   @db.Decimal(3, 1)
-  completion_status          String                     @default("pending")
-  notes                      String?
-  is_corrected               Boolean                    @default(false)
-  corrected_at               DateTime?                  @db.Timestamptz(6)
-  corrected_by               String?                    @db.Uuid
-  correction_reason          String?
-  created_at                 DateTime                   @default(now()) @db.Timestamptz(6)
-  updated_at                 DateTime                   @default(now()) @db.Timestamptz(6)
-  member_program_exercises   member_program_exercises?  @relation(fields: [organization_id, member_program_exercise_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "mel_prog_ex_fk")
-  member_workout_sessions    member_workout_sessions    @relation(fields: [organization_id, workout_session_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mel_workout_fk")
-  app_users                  app_users?                 @relation(fields: [corrected_by], references: [id], onUpdate: NoAction)
-  exercises                  exercises?                 @relation(fields: [exercise_id], references: [id], onUpdate: NoAction)
-  organizations              organizations              @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
-  member_exercise_set_logs   member_exercise_set_logs[]
-
-  @@unique([organization_id, id], map: "mel_org_id_key")
-  @@unique([workout_session_id, sequence_order], map: "mel_workout_seq_key")
-  @@index([organization_id, exercise_id, created_at(sort: Desc)], map: "idx_mel_exercise_id", where: raw("(exercise_id IS NOT NULL)"))
-  @@schema("public")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model member_exercise_set_logs {
   id                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organization_id         String               @db.Uuid
   exercise_log_id         String               @db.Uuid
@@ -6755,5 +6748,146 @@ model training_session_exercises {
   @@unique([session_id, sequence_order], map: "tse_session_seq_key")
   @@index([exercise_id], map: "idx_tse_exercise")
   @@index([version_id], map: "idx_tse_version")
+  @@schema("public")
+}
+
+/// Permanent printable static branch QR codes for device-free member self check-in.
+model branch_qr_codes {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id         String                    @db.Uuid
+  branch_id               String                    @db.Uuid
+  public_code             String                    @unique(map: "bqr_public_code_key")
+  version                 Int                       @default(1)
+  status                  String                    @default("active")
+  label                   String?
+  created_by              String?                   @db.Uuid
+  revoked_by              String?                   @db.Uuid
+  revoked_at              DateTime?                 @db.Timestamptz(6)
+  revocation_reason       String?
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  branches                branches                  @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "bqr_branch_fk")
+  organizations           organizations             @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  app_users_created_by    app_users?                @relation("branch_qr_codes_created_byToapp_users", fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  app_users_revoked_by    app_users?                @relation("branch_qr_codes_revoked_byToapp_users", fields: [revoked_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  self_checkin_challenges self_checkin_challenges[]
+  self_checkin_attempts   self_checkin_attempts[]
+
+  @@unique([organization_id, id], map: "bqr_org_id_key")
+  @@unique([organization_id, branch_id], map: "uq_branch_qr_one_active", where: raw("(status = 'active'::text)"))
+  @@index([organization_id, branch_id, created_at(sort: Desc)], map: "idx_bqr_org_branch_created")
+  @@schema("public")
+}
+
+/// Single-use server-issued HMAC check-in challenge JTIs (server-only, no authenticated SELECT).
+model self_checkin_challenges {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String                  @db.Uuid
+  branch_id             String                  @db.Uuid
+  member_id             String                  @db.Uuid
+  branch_qr_code_id     String                  @db.Uuid
+  jti_hash              String                  @unique(map: "scc_jti_hash_key")
+  verification_mode     String
+  client_ip             String?                 @db.Inet
+  expires_at            DateTime                @db.Timestamptz(6)
+  consumed_at           DateTime?               @db.Timestamptz(6)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  branches              branches                @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "scc_branch_fk")
+  members               members                 @relation(fields: [organization_id, member_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "scc_member_fk")
+  branch_qr_codes       branch_qr_codes         @relation(fields: [organization_id, branch_qr_code_id], references: [organization_id, id], onUpdate: NoAction, map: "scc_qr_fk")
+  organizations         organizations           @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  self_checkin_attempts self_checkin_attempts[]
+  self_checkin_requests self_checkin_requests[]
+
+  @@unique([organization_id, id], map: "scc_org_id_key")
+  @@index([expires_at], map: "idx_scc_expires_at")
+  @@index([organization_id, member_id, created_at(sort: Desc)], map: "idx_scc_org_member_created")
+  @@schema("public")
+}
+
+/// Append-only presence verification audit log for member self check-in (never stores raw GPS coords).
+model self_checkin_attempts {
+  id                         String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id            String                      @db.Uuid
+  branch_id                  String                      @db.Uuid
+  member_id                  String                      @db.Uuid
+  challenge_id               String?                     @db.Uuid
+  access_attempt_id          String?                     @db.Uuid
+  branch_qr_code_id          String?                     @db.Uuid
+  verification_method        String
+  verification_result        String
+  within_geofence            Boolean?
+  distance_meters            Decimal?                    @db.Decimal(10, 2)
+  accuracy_meters            Decimal?                    @db.Decimal(10, 2)
+  risk_flags                 Json                        @default("[]")
+  denial_reason_code         String?
+  created_at                 DateTime                    @default(now()) @db.Timestamptz(6)
+  branches                   branches                    @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "sca_branch_fk")
+  members                    members                     @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "sca_member_fk")
+  self_checkin_challenges    self_checkin_challenges?    @relation(fields: [organization_id, challenge_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "sca_challenge_fk")
+  membership_access_attempts membership_access_attempts? @relation(fields: [organization_id, access_attempt_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "sca_access_attempt_fk")
+  branch_qr_codes            branch_qr_codes?            @relation(fields: [organization_id, branch_qr_code_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "sca_qr_fk")
+  organizations              organizations               @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, id], map: "sca_org_id_key")
+  @@index([organization_id, branch_id, created_at(sort: Desc)], map: "idx_sca_org_branch_created")
+  @@index([organization_id, member_id, created_at(sort: Desc)], map: "idx_sca_org_member_created")
+  @@index([organization_id, verification_result, created_at(sort: Desc)], map: "idx_sca_org_result_created")
+  @@schema("public")
+}
+
+/// Balanced-mode GPS-fallback pending review queue for authorized reception staff.
+model self_checkin_requests {
+  id                         String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id            String                      @db.Uuid
+  branch_id                  String                      @db.Uuid
+  member_id                  String                      @db.Uuid
+  subscription_id            String?                     @db.Uuid
+  challenge_id               String?                     @db.Uuid
+  access_attempt_id          String?                     @db.Uuid
+  attendance_record_id       String?                     @db.Uuid
+  status                     String                      @default("pending")
+  reason_code                String
+  reason_message             String?
+  distance_meters            Decimal?                    @db.Decimal(10, 2)
+  accuracy_meters            Decimal?                    @db.Decimal(10, 2)
+  risk_flags                 Json                        @default("[]")
+  expires_at                 DateTime                    @db.Timestamptz(6)
+  reviewed_by                String?                     @db.Uuid
+  reviewed_at                DateTime?                   @db.Timestamptz(6)
+  review_notes               String?
+  created_at                 DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                    @default(now()) @db.Timestamptz(6)
+  branches                   branches                    @relation(fields: [organization_id, branch_id], references: [organization_id, id], onUpdate: NoAction, map: "screq_branch_fk")
+  members                    members                     @relation(fields: [organization_id, member_id], references: [organization_id, id], onUpdate: NoAction, map: "screq_member_fk")
+  membership_subscriptions   membership_subscriptions?   @relation(fields: [organization_id, subscription_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "screq_sub_fk")
+  self_checkin_challenges    self_checkin_challenges?    @relation(fields: [organization_id, challenge_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "screq_challenge_fk")
+  membership_access_attempts membership_access_attempts? @relation(fields: [organization_id, access_attempt_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "screq_access_attempt_fk")
+  attendance_records         attendance_records?         @relation(fields: [organization_id, attendance_record_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "screq_attendance_fk")
+  app_users_reviewed_by      app_users?                  @relation("self_checkin_requests_reviewed_byToapp_users", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  organizations              organizations               @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, id], map: "screq_org_id_key")
+  @@index([organization_id, branch_id, created_at(sort: Desc)], map: "idx_screq_pending_branch", where: raw("(status = 'pending'::text)"))
+  @@index([organization_id, member_id, created_at(sort: Desc)], map: "idx_screq_org_member_created")
+  @@index([expires_at], map: "idx_screq_pending_expires", where: raw("(status = 'pending'::text)"))
+  @@schema("public")
+}
+
+/// Member portal display & accessibility preferences.
+model member_portal_preferences {
+  id                          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id             String        @db.Uuid
+  member_id                   String        @db.Uuid
+  preferred_display_branch_id String?       @db.Uuid
+  reduce_motion               Boolean       @default(false)
+  created_at                  DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime      @default(now()) @db.Timestamptz(6)
+  members                     members       @relation(fields: [organization_id, member_id], references: [organization_id, id], onDelete: Cascade, onUpdate: NoAction, map: "mpref_member_fk")
+  branches                    branches?     @relation(fields: [organization_id, preferred_display_branch_id], references: [organization_id, id], onDelete: SetNull, onUpdate: NoAction, map: "mpref_display_branch_fk")
+  organizations               organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, id], map: "mpref_org_id_key")
+  @@unique([organization_id, member_id], map: "mpref_org_member_key")
   @@schema("public")
 }

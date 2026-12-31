@@ -502,7 +502,12 @@ export const upsertAccessPolicyFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const session = await requireActiveSession();
     const orgId = resolveActiveOrgId(session, data.organizationId);
-    await requireAnyAttendancePermission(session, orgId, ATTENDANCE_PERM_GROUPS.manageSettings, data.branchId ?? null);
+    await requireAnyAttendancePermission(
+      session,
+      orgId,
+      [...ATTENDANCE_PERM_GROUPS.manageSettings, ...ATTENDANCE_PERM_GROUPS.branchCheckinSettingsUpdate],
+      data.branchId ?? null,
+    );
     return upsertAccessPolicy({
       organizationId: orgId,
       branchId: data.branchId ?? null,
@@ -529,6 +534,14 @@ export const upsertAccessPolicyFn = createServerFn({ method: "POST" })
       attendanceTimezone: data.attendanceTimezone ?? null,
       failedAttemptAlertThreshold: data.failedAttemptAlertThreshold,
       failedAttemptWindowMinutes: data.failedAttemptWindowMinutes,
+      selfCheckinEnabled: data.selfCheckinEnabled,
+      selfCheckinVerificationMode: data.selfCheckinVerificationMode,
+      selfCheckinChallengeTtlSeconds: data.selfCheckinChallengeTtlSeconds,
+      selfCheckinMaxGpsAccuracyM: data.selfCheckinMaxGpsAccuracyM,
+      selfCheckinCooldownMinutes: data.selfCheckinCooldownMinutes,
+      selfCheckinAllowCheckoutToggle: data.selfCheckinAllowCheckoutToggle,
+      selfCheckinPendingExpiryMinutes: data.selfCheckinPendingExpiryMinutes,
+      allowedPublicCidrs: data.allowedPublicCidrs,
       requestMeta: getRequestMeta(),
     });
   });

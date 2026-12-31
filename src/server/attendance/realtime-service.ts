@@ -10,7 +10,9 @@ export type AttendanceRealtimeEventType =
   | "attendance.record_corrected"
   | "attendance.record_cancelled"
   | "qr_credential.revoked"
-  | "attendance.device_status_changed";
+  | "attendance.device_status_changed"
+  | "self_checkin.review_requested"
+  | "self_checkin.review_resolved";
 
 export interface AttendanceRealtimePayload {
   event: AttendanceRealtimeEventType;

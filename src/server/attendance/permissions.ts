@@ -27,6 +27,14 @@ export const ATTENDANCE_PERM_GROUPS = {
   qrGenerate: ["qr_credentials.generate", "membership_access.credentials.manage"],
   qrRevoke: ["qr_credentials.revoke", "membership_access.credentials.manage"],
   qrRegenerate: ["qr_credentials.regenerate", "membership_access.credentials.manage"],
+  branchQrView: ["branch_qr.view"],
+  branchQrGenerate: ["branch_qr.generate"],
+  branchQrRegenerate: ["branch_qr.regenerate"],
+  branchCheckinSettingsView: ["branch_checkin_settings.view", "attendance.manage_settings"],
+  branchCheckinSettingsUpdate: ["branch_checkin_settings.update", "attendance.manage_settings"],
+  selfCheckinView: ["attendance.self_check_in.view", "attendance.view_scan_attempts"],
+  selfCheckinReview: ["attendance.self_check_in.review"],
+  selfCheckinAudit: ["attendance.self_check_in.audit", "attendance.view_scan_attempts"],
 } as const;
 
 export async function hasAnyAttendancePermission(

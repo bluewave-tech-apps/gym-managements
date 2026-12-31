@@ -3,6 +3,8 @@ import { getPrisma } from "@/server/db/client";
 import { logAuditEvent } from "@/server/lib/audit";
 import type { Prisma } from "@/server/db/generated/prisma/client";
 
+export type SelfCheckinVerificationMode = "frictionless" | "balanced" | "strict";
+
 export interface EffectiveAccessPolicy {
   organizationId: string;
   branchId: string | null;
@@ -29,6 +31,14 @@ export interface EffectiveAccessPolicy {
   attendanceTimezone: string | null;
   failedAttemptAlertThreshold: number;
   failedAttemptWindowMinutes: number;
+  selfCheckinEnabled: boolean;
+  selfCheckinVerificationMode: SelfCheckinVerificationMode;
+  selfCheckinChallengeTtlSeconds: number;
+  selfCheckinMaxGpsAccuracyM: number;
+  selfCheckinCooldownMinutes: number;
+  selfCheckinAllowCheckoutToggle: boolean;
+  selfCheckinPendingExpiryMinutes: number;
+  allowedPublicCidrs: string[];
   orgMultiBranchMode: "all_branches" | "home_branch_only" | "selected_branches";
   updatedAt: string | null;
 }
@@ -56,6 +66,14 @@ export const DEFAULT_ACCESS_POLICY: Omit<EffectiveAccessPolicy, "organizationId"
   attendanceTimezone: null,
   failedAttemptAlertThreshold: 5,
   failedAttemptWindowMinutes: 15,
+  selfCheckinEnabled: true,
+  selfCheckinVerificationMode: "balanced",
+  selfCheckinChallengeTtlSeconds: 120,
+  selfCheckinMaxGpsAccuracyM: 100,
+  selfCheckinCooldownMinutes: 120,
+  selfCheckinAllowCheckoutToggle: true,
+  selfCheckinPendingExpiryMinutes: 30,
+  allowedPublicCidrs: [],
   orgMultiBranchMode: "all_branches",
 };
 
@@ -139,6 +157,14 @@ export function mapPolicyRow(
     attendance_timezone: string | null;
     failed_attempt_alert_threshold: number;
     failed_attempt_window_minutes: number;
+    self_checkin_enabled?: boolean;
+    self_checkin_verification_mode?: string;
+    self_checkin_challenge_ttl_seconds?: number;
+    self_checkin_max_gps_accuracy_m?: number;
+    self_checkin_cooldown_minutes?: number;
+    self_checkin_allow_checkout_toggle?: boolean;
+    self_checkin_pending_expiry_minutes?: number;
+    allowed_public_cidrs?: string[];
     updated_at: Date;
   } | null,
   orgMultiBranchMode: "all_branches" | "home_branch_only" | "selected_branches",
@@ -181,6 +207,18 @@ export function mapPolicyRow(
     attendanceTimezone: row.attendance_timezone,
     failedAttemptAlertThreshold: row.failed_attempt_alert_threshold,
     failedAttemptWindowMinutes: row.failed_attempt_window_minutes,
+    selfCheckinEnabled: row.self_checkin_enabled ?? true,
+    selfCheckinVerificationMode:
+      row.self_checkin_verification_mode === "frictionless" ||
+      row.self_checkin_verification_mode === "strict"
+        ? row.self_checkin_verification_mode
+        : "balanced",
+    selfCheckinChallengeTtlSeconds: row.self_checkin_challenge_ttl_seconds ?? 120,
+    selfCheckinMaxGpsAccuracyM: row.self_checkin_max_gps_accuracy_m ?? 100,
+    selfCheckinCooldownMinutes: row.self_checkin_cooldown_minutes ?? 120,
+    selfCheckinAllowCheckoutToggle: row.self_checkin_allow_checkout_toggle ?? true,
+    selfCheckinPendingExpiryMinutes: row.self_checkin_pending_expiry_minutes ?? 30,
+    allowedPublicCidrs: Array.isArray(row.allowed_public_cidrs) ? row.allowed_public_cidrs : [],
     orgMultiBranchMode,
     updatedAt: row.updated_at.toISOString(),
   };
@@ -247,6 +285,14 @@ export interface UpsertAccessPolicyInput {
   attendanceTimezone?: string | null;
   failedAttemptAlertThreshold: number;
   failedAttemptWindowMinutes: number;
+  selfCheckinEnabled?: boolean;
+  selfCheckinVerificationMode?: SelfCheckinVerificationMode;
+  selfCheckinChallengeTtlSeconds?: number;
+  selfCheckinMaxGpsAccuracyM?: number;
+  selfCheckinCooldownMinutes?: number;
+  selfCheckinAllowCheckoutToggle?: boolean;
+  selfCheckinPendingExpiryMinutes?: number;
+  allowedPublicCidrs?: string[];
   requestMeta?: { ipAddress?: string | null; userAgent?: string | null; requestId?: string | null };
 }
 
@@ -294,6 +340,30 @@ export async function upsertAccessPolicy(input: UpsertAccessPolicyInput): Promis
     attendance_timezone: input.attendanceTimezone?.trim() || null,
     failed_attempt_alert_threshold: input.failedAttemptAlertThreshold,
     failed_attempt_window_minutes: input.failedAttemptWindowMinutes,
+    ...(input.selfCheckinEnabled !== undefined
+      ? { self_checkin_enabled: input.selfCheckinEnabled }
+      : {}),
+    ...(input.selfCheckinVerificationMode !== undefined
+      ? { self_checkin_verification_mode: input.selfCheckinVerificationMode }
+      : {}),
+    ...(input.selfCheckinChallengeTtlSeconds !== undefined
+      ? { self_checkin_challenge_ttl_seconds: input.selfCheckinChallengeTtlSeconds }
+      : {}),
+    ...(input.selfCheckinMaxGpsAccuracyM !== undefined
+      ? { self_checkin_max_gps_accuracy_m: input.selfCheckinMaxGpsAccuracyM }
+      : {}),
+    ...(input.selfCheckinCooldownMinutes !== undefined
+      ? { self_checkin_cooldown_minutes: input.selfCheckinCooldownMinutes }
+      : {}),
+    ...(input.selfCheckinAllowCheckoutToggle !== undefined
+      ? { self_checkin_allow_checkout_toggle: input.selfCheckinAllowCheckoutToggle }
+      : {}),
+    ...(input.selfCheckinPendingExpiryMinutes !== undefined
+      ? { self_checkin_pending_expiry_minutes: input.selfCheckinPendingExpiryMinutes }
+      : {}),
+    ...(input.allowedPublicCidrs !== undefined
+      ? { allowed_public_cidrs: input.allowedPublicCidrs }
+      : {}),
     updated_by: input.actorUserId,
   };
 

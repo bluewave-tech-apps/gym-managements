@@ -61,15 +61,12 @@ function LoginPage() {
       description={t("auth.login.description")}
       footer={
         <div className="flex flex-col gap-2">
-          <Link to="/forgot-password" className="underline underline-offset-4 hover:text-foreground">
+          <Link
+            to="/forgot-password"
+            className="underline underline-offset-4 hover:text-foreground"
+          >
             {t("auth.login.forgotPassword")}
           </Link>
-          <p>
-            {t("auth.login.needAccess")}{" "}
-            <Link to="/register-request" className="underline underline-offset-4 hover:text-foreground">
-              {t("auth.login.requestJoin")}
-            </Link>
-          </p>
         </div>
       }
     >

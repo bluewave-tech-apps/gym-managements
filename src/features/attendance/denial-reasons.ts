@@ -43,7 +43,19 @@ export type CanonicalDenialCode =
   | "STATIC_QR_DISABLED"
   | "DYNAMIC_QR_DISABLED"
   | "MANUAL_CHECKIN_DISABLED"
-  | "MANUAL_CHECKOUT_DISABLED";
+  | "MANUAL_CHECKOUT_DISABLED"
+  | "BRANCH_QR_INVALID"
+  | "BRANCH_QR_REVOKED"
+  | "SELF_CHECKIN_DISABLED"
+  | "CHALLENGE_EXPIRED"
+  | "CHALLENGE_REPLAYED"
+  | "CHALLENGE_INVALID"
+  | "GPS_PERMISSION_DENIED"
+  | "GPS_UNAVAILABLE"
+  | "GPS_ACCURACY_TOO_LOW"
+  | "OUTSIDE_GEOFENCE"
+  | "SELF_CHECKIN_COOLDOWN"
+  | "PENDING_RECEPTION_REVIEW";
 
 /** Legacy lowercase codes used by existing `access-engine.ts` tests and DB logs. */
 export type LegacyDenialCode =
@@ -79,7 +91,19 @@ export type LegacyDenialCode =
   | "static_qr_disabled"
   | "dynamic_qr_disabled"
   | "manual_checkin_disabled"
-  | "manual_checkout_disabled";
+  | "manual_checkout_disabled"
+  | "branch_qr_invalid"
+  | "branch_qr_revoked"
+  | "self_checkin_disabled"
+  | "challenge_expired"
+  | "challenge_replayed"
+  | "challenge_invalid"
+  | "gps_permission_denied"
+  | "gps_unavailable"
+  | "gps_accuracy_too_low"
+  | "outside_geofence"
+  | "self_checkin_cooldown"
+  | "pending_reception_review";
 
 export interface DenialReasonMetadata {
   code: CanonicalDenialCode;
@@ -353,6 +377,102 @@ export const DENIAL_REASON_CATALOG: Record<CanonicalDenialCode, DenialReasonMeta
     messageEn: "Manual check-out is disabled by policy.",
     messageAr: "تم تعطيل تسجيل الخروج اليدوي وفقًا للسياسة.",
     httpStatus: 403,
+    securitySeverity: "none",
+  },
+  BRANCH_QR_INVALID: {
+    code: "BRANCH_QR_INVALID",
+    legacyCode: "branch_qr_invalid",
+    messageEn: "This branch QR code is invalid or no longer recognized.",
+    messageAr: "رمز QR الخاص بالفرع غير صالح أو غير معروف.",
+    httpStatus: 404,
+    securitySeverity: "medium",
+  },
+  BRANCH_QR_REVOKED: {
+    code: "BRANCH_QR_REVOKED",
+    legacyCode: "branch_qr_revoked",
+    messageEn: "This branch QR code has been revoked. Please ask reception for the latest QR poster.",
+    messageAr: "تم إلغاء صلاحية رمز QR الخاص بالفرع. يرجى سؤال الاستقبال عن الرمز الجديد.",
+    httpStatus: 403,
+    securitySeverity: "medium",
+  },
+  SELF_CHECKIN_DISABLED: {
+    code: "SELF_CHECKIN_DISABLED",
+    legacyCode: "self_checkin_disabled",
+    messageEn: "Member self-check-in is currently disabled for this branch.",
+    messageAr: "تسجيل الدخول الذاتي للأعضاء معطّل حاليًا لهذا الفرع.",
+    httpStatus: 403,
+    securitySeverity: "none",
+  },
+  CHALLENGE_EXPIRED: {
+    code: "CHALLENGE_EXPIRED",
+    legacyCode: "challenge_expired",
+    messageEn: "Your check-in session expired. Please tap Retry to start a fresh verification.",
+    messageAr: "انتهت صلاحية جلسة تسجيل الدخول. يرجى إعادة المحاولة لبدء تحقق جديد.",
+    httpStatus: 403,
+    securitySeverity: "low",
+  },
+  CHALLENGE_REPLAYED: {
+    code: "CHALLENGE_REPLAYED",
+    legacyCode: "challenge_replayed",
+    messageEn: "This check-in challenge was already used. Please start a new check-in.",
+    messageAr: "تم استخدام طلب التحقق هذا مسبقًا. يرجى بدء تسجيل دخول جديد.",
+    httpStatus: 409,
+    securitySeverity: "high",
+  },
+  CHALLENGE_INVALID: {
+    code: "CHALLENGE_INVALID",
+    legacyCode: "challenge_invalid",
+    messageEn: "Check-in verification could not be validated. Please try again.",
+    messageAr: "تعذّر التحقق من صلاحية طلب تسجيل الدخول. يرجى المحاولة مرة أخرى.",
+    httpStatus: 403,
+    securitySeverity: "high",
+  },
+  GPS_PERMISSION_DENIED: {
+    code: "GPS_PERMISSION_DENIED",
+    legacyCode: "gps_permission_denied",
+    messageEn: "Location permission was denied. Enable location access or visit reception to confirm your arrival.",
+    messageAr: "تم رفض إذن الموقع. فعّل خدمة الموقع أو راجع الاستقبال لتأكيد حضورك.",
+    httpStatus: 403,
+    securitySeverity: "none",
+  },
+  GPS_UNAVAILABLE: {
+    code: "GPS_UNAVAILABLE",
+    legacyCode: "gps_unavailable",
+    messageEn: "Your location could not be determined right now. Please move near an entrance or ask reception.",
+    messageAr: "تعذّر تحديد موقعك حاليًا. يرجى الاقتراب من المدخل أو مراجعة الاستقبال.",
+    httpStatus: 403,
+    securitySeverity: "none",
+  },
+  GPS_ACCURACY_TOO_LOW: {
+    code: "GPS_ACCURACY_TOO_LOW",
+    legacyCode: "gps_accuracy_too_low",
+    messageEn: "Location signal accuracy is too low to confirm presence automatically.",
+    messageAr: "دقة إشارة الموقع منخفضة جدًا لتأكيد التواجد تلقائيًا.",
+    httpStatus: 403,
+    securitySeverity: "low",
+  },
+  OUTSIDE_GEOFENCE: {
+    code: "OUTSIDE_GEOFENCE",
+    legacyCode: "outside_geofence",
+    messageEn: "You appear to be outside this branch's check-in zone. Please check in upon arrival or ask reception.",
+    messageAr: "يبدو أنك خارج نطاق تسجيل الدخول لهذا الفرع. يرجى تسجيل الدخول عند الوصول أو مراجعة الاستقبال.",
+    httpStatus: 403,
+    securitySeverity: "medium",
+  },
+  SELF_CHECKIN_COOLDOWN: {
+    code: "SELF_CHECKIN_COOLDOWN",
+    legacyCode: "self_checkin_cooldown",
+    messageEn: "You checked in recently. Please wait before checking in again or ask reception for assistance.",
+    messageAr: "لقد سجّلت دخولك مؤخرًا. يرجى الانتظار قبل تسجيل الدخول مرة أخرى أو مراجعة الاستقبال.",
+    httpStatus: 409,
+    securitySeverity: "none",
+  },
+  PENDING_RECEPTION_REVIEW: {
+    code: "PENDING_RECEPTION_REVIEW",
+    legacyCode: "pending_reception_review",
+    messageEn: "Your check-in request has been sent to reception for quick confirmation.",
+    messageAr: "تم إرسال طلب تسجيل دخولك إلى الاستقبال للتأكيد السريع.",
+    httpStatus: 409,
     securitySeverity: "none",
   },
 };

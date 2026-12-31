@@ -114,9 +114,29 @@ export const switchActiveOrgSchema = z
   })
   .strict();
 
+export const requestEmailOtpSchema = z
+  .object({
+    email: emailSchema,
+    returnTo: z.string().optional(),
+  })
+  .strict();
+
+export const verifyEmailOtpSchema = z
+  .object({
+    email: emailSchema,
+    token: z
+      .string()
+      .trim()
+      .regex(/^\d{6,8}$/, "Enter the verification code sent to your email."),
+    returnTo: z.string().optional(),
+  })
+  .strict();
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
 export type SubmitRegistrationRequestInput = z.infer<typeof submitRegistrationRequestSchema>;
+export type RequestEmailOtpInput = z.infer<typeof requestEmailOtpSchema>;
+export type VerifyEmailOtpInput = z.infer<typeof verifyEmailOtpSchema>;

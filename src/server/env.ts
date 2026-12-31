@@ -39,6 +39,14 @@ const serverEnvSchema = z
     QR_SIGNING_SECRET: z.string().default(""),
     QR_SIGNING_KEY_VERSION: z.coerce.number().int().min(1).max(999).default(1),
     QR_SIGNING_PREVIOUS_SECRETS: z.string().optional(),
+    ENABLE_PHONE_OTP: z
+      .string()
+      .optional()
+      .transform((v) => v === "true" || v === "1"),
+    SMS_PROVIDER: z.string().optional(),
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    VAPID_SUBJECT: z.string().optional(),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   })
   .superRefine((val, ctx) => {
