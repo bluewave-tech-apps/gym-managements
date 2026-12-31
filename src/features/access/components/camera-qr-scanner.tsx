@@ -56,11 +56,25 @@ export interface CameraQrScannerProps {
   canCheckIn?: boolean;
   /** True while the manual Check In Now mutation is in flight. */
   isCheckingIn?: boolean;
+  /** Optional handler to check out immediately when member already has an open session. */
+  onCheckOutNow?: (attendanceId: string) => void;
+  /** Whether the active employee has permission to record check-outs. */
+  canCheckOut?: boolean;
+  /** True while the manual Check Out Now mutation is in flight. */
+  isCheckingOut?: boolean;
   /** Optional localized denial reason resolver passed from the page. */
   resolveDenialText?: (decision: AccessDecisionResult) => string | null;
-  /** Cooldown in milliseconds before the same QR value can fire again. */
+  /** Pre-submit delay in milliseconds after reading a QR before registering the action. */
+  preSubmitDelayMs?: number;
+  /** Global cooldown in milliseconds after a scan completes before accepting the next scan. */
   cooldownMs?: number;
 }
+
+type ScanPhase = "scanning" | "pending_submit" | "awaiting" | "cooldown";
+
+const TICK_INTERVAL_MS = 100;
+const CANCEL_SUPPRESS_MS = 2500;
+const AWAITING_FALLBACK_MS = 1000;
 
 interface CameraOption {
   id: string;
@@ -192,8 +206,12 @@ export function CameraQrScanner({
   onCheckInNow,
   canCheckIn = false,
   isCheckingIn = false,
+  onCheckOutNow,
+  canCheckOut = false,
+  isCheckingOut = false,
   resolveDenialText,
-  cooldownMs = 3500,
+  preSubmitDelayMs = 1500,
+  cooldownMs = 5000,
 }: CameraQrScannerProps) {
   const { t } = useI18n();
   const rawId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -217,15 +235,32 @@ export function CameraQrScanner({
     tone: ScanSoundTone;
     seq: number;
   } | null>(null);
+  const [scanPhase, setScanPhase] = React.useState<ScanPhase>("scanning");
+  const [remainingMs, setRemainingMs] = React.useState(0);
 
   const scannerRef = React.useRef<Html5QrcodeLike | null>(null);
   const runIdRef = React.useRef(0);
   const rafRef = React.useRef<number | null>(null);
   const pulseTimerRef = React.useRef<number | null>(null);
-  const lastScanRef = React.useRef<{ value: string; at: number }>({ value: "", at: 0 });
+  const tickTimerRef = React.useRef<number | null>(null);
+  const awaitingFallbackRef = React.useRef<number | null>(null);
+  const phaseRef = React.useRef<ScanPhase>("scanning");
+  const pendingTokenRef = React.useRef<string | null>(null);
+  const cancelledTokenRef = React.useRef<{ value: string; until: number } | null>(null);
+  const awaitingDecisionKeyRef = React.useRef<string | null>(null);
+  const wasValidatingRef = React.useRef(false);
   const lastNotifiedDecisionKeyRef = React.useRef<string | null>(null);
   const onScanRef = React.useRef(onScan);
   const preferredCameraIdRef = React.useRef(preferredCameraId);
+  const disabledRef = React.useRef(disabled);
+  const isValidatingRef = React.useRef(isValidating);
+  const lastDecisionKeyRef = React.useRef<string | null>(null);
+  const preSubmitDelayMsRef = React.useRef(preSubmitDelayMs);
+  const cooldownMsRef = React.useRef(cooldownMs);
+
+  const currentDecisionKey = lastDecision
+    ? `${lastDecision.attemptId}:${lastDecision.evaluatedAt}`
+    : null;
 
   React.useEffect(() => {
     onScanRef.current = onScan;
@@ -234,6 +269,134 @@ export function CameraQrScanner({
   React.useEffect(() => {
     preferredCameraIdRef.current = preferredCameraId;
   }, [preferredCameraId]);
+
+  React.useEffect(() => {
+    disabledRef.current = disabled;
+  }, [disabled]);
+
+  React.useEffect(() => {
+    isValidatingRef.current = isValidating;
+  }, [isValidating]);
+
+  React.useEffect(() => {
+    lastDecisionKeyRef.current = currentDecisionKey;
+  }, [currentDecisionKey]);
+
+  React.useEffect(() => {
+    preSubmitDelayMsRef.current = preSubmitDelayMs;
+  }, [preSubmitDelayMs]);
+
+  React.useEffect(() => {
+    cooldownMsRef.current = cooldownMs;
+  }, [cooldownMs]);
+
+  const clearScanTimers = React.useCallback(() => {
+    if (tickTimerRef.current !== null) {
+      window.clearInterval(tickTimerRef.current);
+      tickTimerRef.current = null;
+    }
+    if (awaitingFallbackRef.current !== null) {
+      window.clearTimeout(awaitingFallbackRef.current);
+      awaitingFallbackRef.current = null;
+    }
+  }, []);
+
+  const enterScanning = React.useCallback(() => {
+    clearScanTimers();
+    pendingTokenRef.current = null;
+    awaitingDecisionKeyRef.current = null;
+    phaseRef.current = "scanning";
+    setScanPhase("scanning");
+    setRemainingMs(0);
+  }, [clearScanTimers]);
+
+  const startCooldown = React.useCallback(() => {
+    clearScanTimers();
+    pendingTokenRef.current = null;
+    awaitingDecisionKeyRef.current = null;
+    const duration = Math.max(0, cooldownMsRef.current);
+    if (duration <= 0) {
+      phaseRef.current = "scanning";
+      setScanPhase("scanning");
+      setRemainingMs(0);
+      return;
+    }
+    const deadline = Date.now() + duration;
+    phaseRef.current = "cooldown";
+    setScanPhase("cooldown");
+    setRemainingMs(duration);
+    tickTimerRef.current = window.setInterval(() => {
+      const left = Math.max(0, deadline - Date.now());
+      setRemainingMs(left);
+      if (left <= 0) {
+        clearScanTimers();
+        phaseRef.current = "scanning";
+        setScanPhase("scanning");
+      }
+    }, TICK_INTERVAL_MS);
+  }, [clearScanTimers]);
+
+  const submitPendingToken = React.useCallback(
+    (token: string) => {
+      clearScanTimers();
+      pendingTokenRef.current = null;
+      awaitingDecisionKeyRef.current = lastDecisionKeyRef.current;
+      phaseRef.current = "awaiting";
+      setScanPhase("awaiting");
+      setRemainingMs(0);
+      onScanRef.current(token);
+      // Fallback for offline queueing or callers that do not toggle `isValidating`
+      awaitingFallbackRef.current = window.setTimeout(() => {
+        awaitingFallbackRef.current = null;
+        if (phaseRef.current === "awaiting" && !isValidatingRef.current) {
+          startCooldown();
+        }
+      }, AWAITING_FALLBACK_MS);
+    },
+    [clearScanTimers, startCooldown],
+  );
+
+  const beginPreSubmitDelay = React.useCallback(
+    (token: string) => {
+      clearScanTimers();
+      const duration = Math.max(0, preSubmitDelayMsRef.current);
+      if (duration <= 0) {
+        submitPendingToken(token);
+        return;
+      }
+      const deadline = Date.now() + duration;
+      pendingTokenRef.current = token;
+      phaseRef.current = "pending_submit";
+      setScanPhase("pending_submit");
+      setRemainingMs(duration);
+      tickTimerRef.current = window.setInterval(() => {
+        const left = Math.max(0, deadline - Date.now());
+        setRemainingMs(left);
+        if (left <= 0) {
+          const toSubmit = pendingTokenRef.current;
+          if (toSubmit) {
+            submitPendingToken(toSubmit);
+          } else {
+            enterScanning();
+          }
+        }
+      }, TICK_INTERVAL_MS);
+    },
+    [clearScanTimers, enterScanning, submitPendingToken],
+  );
+
+  const handleCancelPending = React.useCallback(() => {
+    const token = pendingTokenRef.current;
+    if (token) {
+      cancelledTokenRef.current = { value: token, until: Date.now() + CANCEL_SUPPRESS_MS };
+    }
+    enterScanning();
+  }, [enterScanning]);
+
+  const handleScanNextNow = React.useCallback(() => {
+    cancelledTokenRef.current = null;
+    enterScanning();
+  }, [enterScanning]);
 
   const isCoarsePointer = React.useMemo(() => detectCoarsePointer(), []);
   const isMirrored = mirrorOverride ?? inferDefaultMirror(activeCameraLabel, isCoarsePointer);
@@ -333,17 +496,18 @@ export function CameraQrScanner({
           },
           (decodedText) => {
             if (runIdRef.current !== myRunId) return;
+            if (disabledRef.current || isValidatingRef.current) return;
+            if (phaseRef.current !== "scanning") return;
             const clean = decodedText.trim();
             if (!clean) return;
-            const now = Date.now();
-            if (
-              lastScanRef.current.value === clean &&
-              now - lastScanRef.current.at < cooldownMs
-            ) {
+            const suppressed = cancelledTokenRef.current;
+            if (suppressed && suppressed.value === clean && Date.now() < suppressed.until) {
               return;
             }
-            lastScanRef.current = { value: clean, at: now };
-            onScanRef.current(clean);
+            if (suppressed && Date.now() >= suppressed.until) {
+              cancelledTokenRef.current = null;
+            }
+            beginPreSubmitDelay(clean);
           },
           () => {
             // Per-frame miss is expected when no QR is in view
@@ -398,20 +562,31 @@ export function CameraQrScanner({
         setStatus("error");
       }
     },
-    [containerId, cooldownMs],
+    [beginPreSubmitDelay, containerId],
   );
 
   // Start camera once the Dialog portal renders the visible viewport element;
   // stop cleanly when the modal closes.
   React.useEffect(() => {
     if (!open) {
+      cancelledTokenRef.current = null;
+      wasValidatingRef.current = false;
+      clearScanTimers();
+      pendingTokenRef.current = null;
+      awaitingDecisionKeyRef.current = null;
+      phaseRef.current = "scanning";
       if (scannerRef.current) {
         void stopCamera(true);
       }
       return;
     }
 
-    lastScanRef.current = { value: "", at: 0 };
+    cancelledTokenRef.current = null;
+    wasValidatingRef.current = isValidatingRef.current;
+    clearScanTimers();
+    pendingTokenRef.current = null;
+    awaitingDecisionKeyRef.current = null;
+    phaseRef.current = "scanning";
     lastNotifiedDecisionKeyRef.current = lastDecision
       ? `${lastDecision.attemptId}:${lastDecision.evaluatedAt}`
       : null;
@@ -451,18 +626,35 @@ export function CameraQrScanner({
       if (timeoutId !== null) {
         window.clearTimeout(timeoutId);
       }
+      clearScanTimers();
       void stopCamera(true);
     };
     // Intentionally only react to open/close; startCamera/stopCamera are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, startCamera, stopCamera]);
 
-  // Trigger audio chime + visual border pulse only on NEW decisions while open.
+  // Transition awaiting -> cooldown when validation finishes (success, denial, or error)
+  React.useEffect(() => {
+    const prevValidating = wasValidatingRef.current;
+    wasValidatingRef.current = isValidating;
+    if (!open) return;
+
+    if (prevValidating && !isValidating && phaseRef.current === "awaiting") {
+      startCooldown();
+    }
+  }, [open, isValidating, startCooldown]);
+
+  // Trigger audio chime + visual border pulse only on NEW decisions while open,
+  // and immediately enter cooldown if awaiting that decision.
   React.useEffect(() => {
     if (!open || !lastDecision) return;
     const key = `${lastDecision.attemptId}:${lastDecision.evaluatedAt}`;
     if (lastNotifiedDecisionKeyRef.current === key) return;
     lastNotifiedDecisionKeyRef.current = key;
+
+    if (phaseRef.current === "awaiting" && awaitingDecisionKeyRef.current !== key) {
+      startCooldown();
+    }
 
     const tone = getDecisionTone(lastDecision);
     if (soundEnabled) {
@@ -477,15 +669,16 @@ export function CameraQrScanner({
       setPulseState(null);
       pulseTimerRef.current = null;
     }, 900);
-  }, [open, lastDecision, soundEnabled]);
+  }, [open, lastDecision, soundEnabled, startCooldown]);
 
   React.useEffect(() => {
     return () => {
+      clearScanTimers();
       if (pulseTimerRef.current !== null) {
         window.clearTimeout(pulseTimerRef.current);
       }
     };
-  }, []);
+  }, [clearScanTimers]);
 
   const handleCameraChange = React.useCallback(
     (nextId: string) => {
@@ -508,12 +701,15 @@ export function CameraQrScanner({
 
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
+      cancelledTokenRef.current = null;
+      wasValidatingRef.current = isValidatingRef.current;
+      enterScanning();
       setOpen(nextOpen);
       if (!nextOpen) {
         void stopCamera(true);
       }
     },
-    [stopCamera],
+    [enterScanning, stopCamera],
   );
 
   const errorMessage = errorState
@@ -639,7 +835,88 @@ export function CameraQrScanner({
                   <span className="absolute top-0 end-0 size-7 rounded-se-lg border-t-[3px] border-e-[3px] border-white/90 shadow-sm" />
                   <span className="absolute bottom-0 start-0 size-7 rounded-es-lg border-b-[3px] border-s-[3px] border-white/90 shadow-sm" />
                   <span className="absolute bottom-0 end-0 size-7 rounded-ee-lg border-b-[3px] border-e-[3px] border-white/90 shadow-sm" />
-                  <div className="camera-scan-line absolute inset-x-3 h-0.5 rounded-full bg-emerald-400/90 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                  {scanPhase === "scanning" && !isValidating ? (
+                    <div className="camera-scan-line absolute inset-x-3 h-0.5 rounded-full bg-emerald-400/90 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Pre-submit delay countdown overlay */}
+            {status === "live" && scanPhase === "pending_submit" ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute inset-x-3 bottom-3 space-y-2 rounded-lg border border-amber-400/50 bg-black/80 px-3.5 py-2.5 text-white backdrop-blur-xs"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2 text-xs font-medium sm:text-sm">
+                    <Loader2 className="size-4 shrink-0 animate-spin text-amber-400" aria-hidden="true" />
+                    <span className="truncate">
+                      {t("access.camera.pendingSubmit", {
+                        seconds: (remainingMs / 1000).toFixed(1),
+                      })}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-7 shrink-0 px-2.5 text-xs"
+                    onClick={handleCancelPending}
+                  >
+                    {t("access.camera.cancelScan")}
+                  </Button>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-white/20">
+                  <div
+                    className="h-full bg-amber-400 transition-[width] duration-100 ease-linear"
+                    style={{
+                      width: `${
+                        preSubmitDelayMs > 0
+                          ? Math.min(100, Math.max(0, (1 - remainingMs / preSubmitDelayMs) * 100))
+                          : 100
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {/* Global post-scan cooldown overlay */}
+            {status === "live" && scanPhase === "cooldown" ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute inset-x-3 bottom-3 space-y-2 rounded-lg border border-white/25 bg-black/80 px-3.5 py-2.5 text-white backdrop-blur-xs"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="truncate text-xs font-medium sm:text-sm">
+                    {t("access.camera.cooldown", {
+                      seconds: (remainingMs / 1000).toFixed(1),
+                    })}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-7 shrink-0 px-2.5 text-xs"
+                    onClick={handleScanNextNow}
+                  >
+                    {t("access.camera.scanNextNow")}
+                  </Button>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-white/20">
+                  <div
+                    className="h-full bg-emerald-400 transition-[width] duration-100 ease-linear"
+                    style={{
+                      width: `${
+                        cooldownMs > 0
+                          ? Math.min(100, Math.max(0, (remainingMs / cooldownMs) * 100))
+                          : 0
+                      }%`,
+                    }}
+                  />
                 </div>
               </div>
             ) : null}
@@ -794,7 +1071,8 @@ export function CameraQrScanner({
                         ? lastDecision.actionPerformed === "check_out"
                           ? t("access.scanner.resultCheckedOut")
                           : t("access.scanner.resultAllowed")
-                        : lastDecision.decision === "ALREADY_CHECKED_IN"
+                        : lastDecision.decision === "ALREADY_CHECKED_IN" ||
+                            lastDecision.denialReasonCode === "DUPLICATE_CHECKIN"
                           ? t("access.scanner.resultAlreadyCheckedIn")
                           : t("access.scanner.resultDenied")}
                     </p>
@@ -842,6 +1120,24 @@ export function CameraQrScanner({
                     <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                   ) : null}
                   {t("access.scanner.checkInNow")}
+                </Button>
+              ) : null}
+
+              {lastDecision.duplicateOpenSession &&
+              lastDecision.openSessionId &&
+              canCheckOut &&
+              onCheckOutNow ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={isCheckingOut}
+                  onClick={() => onCheckOutNow(lastDecision.openSessionId!)}
+                >
+                  {isCheckingOut ? (
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  {t("access.scanner.checkOutNow")}
                 </Button>
               ) : null}
 

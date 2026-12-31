@@ -4,7 +4,7 @@ import { AppError } from "@/lib/errors";
 import { getPrisma } from "@/server/db/client";
 import { logAuditEvent, logSecurityEvent } from "@/server/lib/audit";
 import { createLogger } from "@/server/lib/logger";
-import { evaluateMembershipAccess } from "@/server/memberships/access-engine";
+import { evaluateAutoCheckoutGuard, evaluateMembershipAccess } from "@/server/memberships/access-engine";
 import { branchDayStartUtc, isoDateToUtcDate, todayInTimezone, toIsoDateString } from "@/server/memberships/dates";
 import { createPrivateSignedUrl, MEMBER_AVATAR_BUCKET } from "@/server/supabase/storage";
 import {
@@ -255,11 +255,21 @@ export async function processAttendanceScan(params: {
       const photoUrl = prevAttempt.members?.profile_image_path
         ? await createPrivateSignedUrl(MEMBER_AVATAR_BUCKET, prevAttempt.members.profile_image_path, 300)
         : null;
+      const inferredAction: "check_in" | "check_out" | "validate_only" | "none" =
+        prevAttempt.access_result !== "allowed"
+          ? "none"
+          : prevAttempt.action === "check_out"
+            ? "check_out"
+            : prevAttempt.action === "check_in" || att
+              ? "check_in"
+              : prevAttempt.action === "validate_only"
+                ? "validate_only"
+                : "none";
       return {
         success: prevAttempt.access_result === "allowed",
         attemptId: prevAttempt.id,
         requestId: prevAttempt.request_id ?? reqId,
-        actionPerformed: att ? "check_in" : "none",
+        actionPerformed: inferredAction,
         access: {
           decision: (prevAttempt.decision as AccessDecision) ?? (prevAttempt.access_result === "allowed" ? "ALLOWED" : "DENIED"),
           reason: prevAttempt.denial_reason_code,
@@ -414,10 +424,12 @@ export async function processAttendanceScan(params: {
         .sort((a, b) => PRIORITY.indexOf(a.status) - PRIORITY.indexOf(b.status))[0] ?? null;
 
     // Resolve check-out vs check-in intention
+    const isAutoCheckOut =
+      effectiveDirection === "bidirectional" && params.scanMode === "auto" && Boolean(openSession);
     const wantsCheckOut =
       effectiveDirection === "exit" ||
       params.scanMode === "check_out" ||
-      (effectiveDirection === "bidirectional" && params.scanMode === "auto" && Boolean(openSession));
+      isAutoCheckOut;
 
     // Handle exit / check-out path
     if (wantsCheckOut) {
@@ -433,6 +445,7 @@ export async function processAttendanceScan(params: {
               access_device_id: params.actor.deviceId,
               device_id: params.legacyDeviceLabel ?? params.actor.deviceId,
               entry_method: params.entryMethod,
+              action: "check_out",
               access_result: "denied",
               decision: "DENIED",
               denial_reason_code: d.legacyCode,
@@ -488,6 +501,7 @@ export async function processAttendanceScan(params: {
               access_device_id: params.actor.deviceId,
               device_id: params.legacyDeviceLabel ?? params.actor.deviceId,
               entry_method: params.entryMethod,
+              action: "check_out",
               access_result: "denied",
               decision: "DENIED",
               denial_reason_code: meta.legacyCode,
@@ -544,6 +558,7 @@ export async function processAttendanceScan(params: {
             access_device_id: params.actor.deviceId,
             device_id: params.legacyDeviceLabel ?? params.actor.deviceId,
             entry_method: params.entryMethod,
+            action: "check_out",
             access_result: "denied",
             decision: "DENIED",
             denial_reason_code: meta.legacyCode,
@@ -570,6 +585,56 @@ export async function processAttendanceScan(params: {
           openSessionId: null,
           duplicateOpenSession: false,
         };
+      }
+
+      // Guard accidental immediate auto check-out within duplicateWindowMinutes
+      if (isAutoCheckOut) {
+        const checkoutGuard = evaluateAutoCheckoutGuard({
+          checkInAt: openSession.check_in_at,
+          now,
+          duplicateWindowMinutes: policy.duplicateWindowMinutes,
+          duplicateEntryPolicy: policy.duplicateEntryPolicy,
+        });
+        if (!checkoutGuard.allowed) {
+          const attempt = await tx.membership_access_attempts.create({
+            data: {
+              organization_id: orgId,
+              branch_id: branch.id,
+              member_id: member?.id ?? null,
+              subscription_id: pickedSub?.id ?? null,
+              credential_id: credResult?.credentialId ?? null,
+              access_point_id: accessPoint?.id ?? null,
+              access_device_id: params.actor.deviceId,
+              device_id: params.legacyDeviceLabel ?? params.actor.deviceId,
+              entry_method: params.entryMethod,
+              action: "check_out",
+              access_result: "denied",
+              decision: checkoutGuard.decision,
+              denial_reason_code: checkoutGuard.canonicalCode ?? checkoutGuard.denialReasonCode,
+              denial_reason_message: checkoutGuard.denialReasonMessage,
+              denial_reason_message_ar: checkoutGuard.denialReasonMessageAr,
+              request_id: reqId,
+              idempotency_key: params.idempotencyKey ?? null,
+              recorded_by: params.actor.actorUserId,
+            },
+          });
+          return {
+            actionPerformed: "none" as const,
+            attempt,
+            attendance: null,
+            member,
+            homeBranchName: homeBranch?.name ?? null,
+            pickedSub,
+            decision: checkoutGuard.decision,
+            canonicalCode: checkoutGuard.canonicalCode,
+            legacyCode: checkoutGuard.denialReasonCode,
+            messageEn: checkoutGuard.denialReasonMessage,
+            messageAr: checkoutGuard.denialReasonMessageAr,
+            allowed: false,
+            openSessionId: openSession.id,
+            duplicateOpenSession: true,
+          };
+        }
       }
 
       // Close open session atomically
@@ -599,6 +664,7 @@ export async function processAttendanceScan(params: {
           access_device_id: params.actor.deviceId,
           device_id: params.legacyDeviceLabel ?? params.actor.deviceId,
           entry_method: params.entryMethod,
+          action: "check_out",
           access_result: "allowed",
           decision: "ALLOWED",
           request_id: reqId,
@@ -701,6 +767,8 @@ export async function processAttendanceScan(params: {
       },
     });
 
+    const attemptAction: "check_in" | "validate_only" =
+      !evaluation.allowed || params.autoCheckIn ? "check_in" : "validate_only";
     const attempt = await tx.membership_access_attempts.create({
       data: {
         organization_id: orgId,
@@ -712,6 +780,7 @@ export async function processAttendanceScan(params: {
         access_device_id: params.actor.deviceId,
         device_id: params.legacyDeviceLabel ?? params.actor.deviceId,
         entry_method: params.entryMethod,
+        action: attemptAction,
         access_result: evaluation.allowed ? "allowed" : "denied",
         decision: evaluation.decision,
         denial_reason_code: evaluation.canonicalCode ?? evaluation.denialReasonCode,
@@ -942,45 +1011,62 @@ export async function performCheckOut(params: {
   requestMeta?: { ipAddress?: string | null; userAgent?: string | null; requestId?: string | null };
 }) {
   const prisma = getPrisma();
-  const record = params.attendanceId
-    ? await prisma.attendance_records.findFirst({
-        where: { id: params.attendanceId, organization_id: params.organizationId },
-      })
-    : await prisma.attendance_records.findFirst({
-        where: {
-          organization_id: params.organizationId,
-          member_id: params.memberId,
-          status: "open",
-          check_out_at: null,
-          ...(params.branchId ? { branch_id: params.branchId } : {}),
-        },
-        orderBy: { check_in_at: "desc" },
-      });
-
-  if (!record) {
-    throw AppError.conflict(DENIAL_REASON_CATALOG.NO_OPEN_SESSION.messageEn);
-  }
-  if (record.status === "cancelled") {
-    throw AppError.conflict("Cannot check out a cancelled attendance record.");
-  }
-  if (record.check_out_at) {
-    return {
-      id: record.id,
-      branchId: record.branch_id,
-      checkOutAt: record.check_out_at.toISOString(),
-      status: record.status,
-      alreadyCheckedOut: true,
-    };
-  }
-
   const now = new Date();
-  if (now < record.check_in_at) {
-    throw AppError.validation("Check-out time cannot be earlier than check-in time.");
-  }
 
   const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.attendance_records.update({
-      where: { id: record.id },
+    // Resolve memberId to serialize concurrent check-out attempts per member
+    let lockMemberId = params.memberId ?? null;
+    if (!lockMemberId && params.attendanceId) {
+      const target = await tx.attendance_records.findFirst({
+        where: { id: params.attendanceId, organization_id: params.organizationId },
+        select: { member_id: true },
+      });
+      if (!target) {
+        throw AppError.conflict(DENIAL_REASON_CATALOG.NO_OPEN_SESSION.messageEn);
+      }
+      lockMemberId = target.member_id;
+    }
+
+    if (lockMemberId) {
+      const lockKey = `${params.organizationId}:${lockMemberId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    }
+
+    const record = params.attendanceId
+      ? await tx.attendance_records.findFirst({
+          where: { id: params.attendanceId, organization_id: params.organizationId },
+        })
+      : await tx.attendance_records.findFirst({
+          where: {
+            organization_id: params.organizationId,
+            member_id: params.memberId,
+            status: "open",
+            check_out_at: null,
+            ...(params.branchId ? { branch_id: params.branchId } : {}),
+          },
+          orderBy: { check_in_at: "desc" },
+        });
+
+    if (!record) {
+      throw AppError.conflict(DENIAL_REASON_CATALOG.NO_OPEN_SESSION.messageEn);
+    }
+    if (record.status === "cancelled") {
+      throw AppError.conflict("Cannot check out a cancelled attendance record.");
+    }
+    if (record.check_out_at || record.status !== "open") {
+      throw AppError.conflict("Member is already checked out for this session.");
+    }
+    if (now < record.check_in_at) {
+      throw AppError.validation("Check-out time cannot be earlier than check-in time.");
+    }
+
+    const updateRes = await tx.attendance_records.updateMany({
+      where: {
+        id: record.id,
+        organization_id: params.organizationId,
+        status: "open",
+        check_out_at: null,
+      },
       data: {
         check_out_at: now,
         check_out_method: params.method,
@@ -989,6 +1075,10 @@ export async function performCheckOut(params: {
         ...(params.notes !== undefined ? { notes: params.notes } : {}),
       },
     });
+    if (updateRes.count === 0) {
+      throw AppError.conflict("Member is already checked out for this session.");
+    }
+
     await logAuditEvent(
       {
         organizationId: params.organizationId,
@@ -996,26 +1086,31 @@ export async function performCheckOut(params: {
         actorUserId: params.actorUserId,
         action: params.method === "manual" ? "attendance.manual_check_out" : "attendance.check_out",
         entityType: "attendance_record",
-        entityId: row.id,
+        entityId: record.id,
         ...params.requestMeta,
       },
       tx,
     );
-    return row;
+    return {
+      id: record.id,
+      branchId: record.branch_id,
+      checkOutAt: now.toISOString(),
+      status: "completed",
+    };
   });
 
   void publishAttendanceEvent({
     event: "attendance.checked_out",
     organizationId: params.organizationId,
-    branchId: updated.branch_id,
+    branchId: updated.branchId,
     entityId: updated.id,
     serverTimestamp: now.toISOString(),
   });
 
   return {
     id: updated.id,
-    branchId: updated.branch_id,
-    checkOutAt: updated.check_out_at!.toISOString(),
+    branchId: updated.branchId,
+    checkOutAt: updated.checkOutAt,
     status: updated.status,
     alreadyCheckedOut: false,
   };

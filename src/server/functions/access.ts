@@ -145,16 +145,21 @@ export const overrideAccessAndCheckInFn = createServerFn({ method: "POST" })
     if (!member) throw AppError.notFound("Member");
     if (!branch) throw AppError.notFound("Active branch");
 
-    const openSession = await prisma.attendance_records.findFirst({
-      where: { organization_id: orgId, member_id: member.id, status: "open", check_out_at: null },
-      select: { id: true },
-    });
-    if (openSession) throw AppError.conflict("Member already has an open attendance session.");
-
     const isUuid =
       data.deviceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.deviceId);
 
     return prisma.$transaction(async (tx) => {
+      const lockKey = `${orgId}:${member.id}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+
+      const openSession = await tx.attendance_records.findFirst({
+        where: { organization_id: orgId, member_id: member.id, status: "open", check_out_at: null },
+        select: { id: true },
+      });
+      if (openSession) {
+        throw AppError.conflict("Member already has an open attendance session. Check out first.");
+      }
+
       const attempt = await tx.membership_access_attempts.create({
         data: {
           organization_id: orgId,
@@ -163,6 +168,7 @@ export const overrideAccessAndCheckInFn = createServerFn({ method: "POST" })
           access_point_id: data.accessPointId ?? null,
           access_device_id: isUuid ? (data.deviceId ?? null) : null,
           entry_method: "override",
+          action: "check_in",
           access_result: "allowed",
           decision: "ALLOWED",
           override_reason: data.reason,
@@ -218,6 +224,24 @@ export const overrideAccessAndCheckInFn = createServerFn({ method: "POST" })
     });
   });
 
+function resolveAttemptAction(row: {
+  action: string | null;
+  denial_reason_code: string | null;
+  attendance_records: Array<{ id: string }>;
+}): "check_in" | "check_out" | "validate_only" | null {
+  if (row.action === "check_out") return "check_out";
+  if (row.action === "check_in") return "check_in";
+  if (row.attendance_records.length > 0) return "check_in";
+  if (row.action === "validate_only") return "validate_only";
+  if (
+    row.denial_reason_code === "NO_OPEN_SESSION" ||
+    row.denial_reason_code === "no_open_session"
+  ) {
+    return "check_out";
+  }
+  return null;
+}
+
 export const listAccessAttemptsFn = createServerFn({ method: "GET" })
   .validator((input: unknown) => listAccessAttemptsSchema.parse(input ?? {}))
   .handler(async ({ data }): Promise<PaginatedResult<{
@@ -226,6 +250,7 @@ export const listAccessAttemptsFn = createServerFn({ method: "GET" })
     memberName: string | null;
     memberNumber: string | null;
     entryMethod: string;
+    action: "check_in" | "check_out" | "validate_only" | null;
     accessResult: string;
     decision: string | null;
     denialReasonCode: string | null;
@@ -272,6 +297,7 @@ export const listAccessAttemptsFn = createServerFn({ method: "GET" })
           branches: { select: { name: true } },
           members: { select: { member_number: true, first_name: true, last_name: true } },
           access_devices: { select: { name: true } },
+          attendance_records: { select: { id: true }, take: 1 },
         },
         orderBy: { evaluated_at: "desc" },
         skip: (data.page - 1) * data.pageSize,
@@ -287,6 +313,7 @@ export const listAccessAttemptsFn = createServerFn({ method: "GET" })
         memberName: r.members ? `${r.members.first_name} ${r.members.last_name}`.trim() : null,
         memberNumber: r.members?.member_number ?? null,
         entryMethod: r.entry_method,
+        action: resolveAttemptAction(r),
         accessResult: r.access_result,
         decision: r.decision,
         denialReasonCode: r.denial_reason_code,

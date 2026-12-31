@@ -95,6 +95,9 @@ class SyncEngine {
   private running = false;
   private initialized = false;
   private deviceRegistered = false;
+  private deviceRegistrationPromise: Promise<string> | null = null;
+  private deviceRegisterRetryAfter = 0;
+  private deviceRegisterFailures = 0;
   private cleanupFns: Array<() => void> = [];
   private onDataSynced?: () => void;
 
@@ -233,29 +236,52 @@ class SyncEngine {
       return cachedServerId;
     }
 
-    const platform = detectPlatform();
-    const res = await fetchJsonWithTimeout<{ success: boolean; deviceId?: string }>(
-      "/api/sync/devices",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          deviceFingerprint: fingerprint,
-          deviceLabel: `${platform.replace("_", " ").toUpperCase()} (${fingerprint.slice(0, 6)})`,
-          platform,
-          branchId,
-          appVersion: "0.1.0",
-        }),
-      },
-      SYNC_TIMEOUT_MS,
-    );
-
-    if (res.status === 200 && res.data?.deviceId) {
-      this.deviceRegistered = true;
-      await syncMetaRepo.set("server_device_id", res.data.deviceId);
-      return res.data.deviceId;
+    if (Date.now() < this.deviceRegisterRetryAfter) {
+      return typeof cachedServerId === "string" ? cachedServerId : fingerprint;
     }
-    return typeof cachedServerId === "string" ? cachedServerId : fingerprint;
+
+    if (this.deviceRegistrationPromise) {
+      return this.deviceRegistrationPromise;
+    }
+
+    this.deviceRegistrationPromise = (async () => {
+      try {
+        const platform = detectPlatform();
+        const res = await fetchJsonWithTimeout<{ success: boolean; deviceId?: string }>(
+          "/api/sync/devices",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              deviceFingerprint: fingerprint,
+              deviceLabel: `${platform.replace("_", " ").toUpperCase()} (${fingerprint.slice(0, 6)})`,
+              platform,
+              branchId,
+              appVersion: "0.1.0",
+            }),
+          },
+          SYNC_TIMEOUT_MS,
+        );
+
+        if (res.status === 200 && res.data?.deviceId) {
+          this.deviceRegistered = true;
+          this.deviceRegisterFailures = 0;
+          this.deviceRegisterRetryAfter = 0;
+          await syncMetaRepo.set("server_device_id", res.data.deviceId);
+          return res.data.deviceId;
+        }
+
+        if (res.networkError || res.status === 0 || res.status >= 500 || res.status === 429) {
+          this.deviceRegisterFailures += 1;
+          this.deviceRegisterRetryAfter = Date.now() + computeRetryDelayMs(this.deviceRegisterFailures);
+        }
+        return typeof cachedServerId === "string" ? cachedServerId : fingerprint;
+      } finally {
+        this.deviceRegistrationPromise = null;
+      }
+    })();
+
+    return this.deviceRegistrationPromise;
   }
 
   /**

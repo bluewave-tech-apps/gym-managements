@@ -70,6 +70,7 @@ const en = {
   "access.logs.timestamp": "Timestamp",
   "access.logs.unknownMember": "Unknown / Forged",
   "access.logs.method": "Method",
+  "access.logs.action": "Action",
   "access.logs.device": "Device",
   "access.logs.decision": "Decision",
   "access.logs.reasonCode": "Reason Code",
@@ -113,6 +114,7 @@ const en = {
   "access.scanner.validLabel": "Valid",
   "access.scanner.serverTime": "Server time",
   "access.scanner.checkInNow": "Check In Now",
+  "access.scanner.checkOutNow": "Check Out Now",
   "access.scanner.recentAttempts": "Recent Scan Attempts",
   "access.scanner.emptyAttempts": "No access attempts recorded yet.",
   "access.scanner.toastCheckedOut": "Member checked out successfully",
@@ -124,6 +126,8 @@ const en = {
   "access.scanner.toastOverrideLogged": "Emergency override logged & member checked in",
   "access.scanner.toastOfflineProvisional":
     "Saved locally (Provisional — NOT server verified). Will validate when online.",
+  "access.scanner.toastDuplicateIgnored":
+    "Duplicate scan ignored — please wait a few seconds before scanning the same code again.",
   "access.scanner.overrideTitle": "Emergency Access Override",
   "access.scanner.overrideDescription":
     "Generates a high-severity security event and permanent audit log entry.",
@@ -166,6 +170,10 @@ const en = {
   "access.camera.retry": "Retry Camera",
   "access.camera.dismissResult": "Dismiss scan result",
   "access.camera.closeAndStop": "Stop & Close",
+  "access.camera.pendingSubmit": "QR detected — registering in {seconds}s…",
+  "access.camera.cancelScan": "Cancel",
+  "access.camera.cooldown": "Paused — next scan ready in {seconds}s",
+  "access.camera.scanNextNow": "Scan Next Now",
 
   // Access Policies
   "access.policies.title": "Access Policies",
@@ -230,6 +238,9 @@ const en = {
   "access.enum.entryMethod.manual_search": "Manual Search",
   "access.enum.entryMethod.override": "Override",
   "access.enum.entryMethod.turnstile": "Turnstile",
+  "access.enum.action.check_in": "Check-In",
+  "access.enum.action.check_out": "Check-Out",
+  "access.enum.action.validate_only": "Validate Only",
   "access.enum.decision.allowed": "Allowed",
   "access.enum.decision.denied": "Denied",
   "access.enum.decision.already_checked_in": "Already Checked In",
@@ -458,6 +469,7 @@ const ar: Record<keyof typeof en, string> = {
   "access.logs.timestamp": "التوقيت",
   "access.logs.unknownMember": "غير معروف / مزوّر",
   "access.logs.method": "الطريقة",
+  "access.logs.action": "الإجراء",
   "access.logs.device": "الجهاز",
   "access.logs.decision": "القرار",
   "access.logs.reasonCode": "رمز السبب",
@@ -500,6 +512,7 @@ const ar: Record<keyof typeof en, string> = {
   "access.scanner.validLabel": "الصلاحية",
   "access.scanner.serverTime": "وقت الخادم",
   "access.scanner.checkInNow": "تسجيل الدخول الآن",
+  "access.scanner.checkOutNow": "تسجيل الخروج الآن",
   "access.scanner.recentAttempts": "أحدث محاولات المسح",
   "access.scanner.emptyAttempts": "لا توجد محاولات دخول مسجلة بعد.",
   "access.scanner.toastCheckedOut": "تم تسجيل خروج العضو بنجاح",
@@ -511,6 +524,8 @@ const ar: Record<keyof typeof en, string> = {
   "access.scanner.toastOverrideLogged": "تم تسجيل التجاوز الطارئ وتسجيل دخول العضو",
   "access.scanner.toastOfflineProvisional":
     "تم الحفظ محليًا (مؤقت — غير متحقق من الخادم). سيتم التحقق عند الاتصال بالإنترنت.",
+  "access.scanner.toastDuplicateIgnored":
+    "تم تجاهل المسح المكرر — يرجى الانتظار بضع ثوانٍ قبل إعادة مسح نفس الرمز.",
   "access.scanner.overrideTitle": "تجاوز صلاحية الدخول للطوارئ",
   "access.scanner.overrideDescription":
     "ينشئ حدثًا أمنيًا عالي الخطورة وسجل تدقيق دائم غير قابل للتعديل.",
@@ -553,6 +568,10 @@ const ar: Record<keyof typeof en, string> = {
   "access.camera.retry": "إعادة المحاولة",
   "access.camera.dismissResult": "إغلاق نتيجة المسح",
   "access.camera.closeAndStop": "إيقاف وإغلاق",
+  "access.camera.pendingSubmit": "تم قراءة الرمز — جارٍ التسجيل خلال {seconds} ث…",
+  "access.camera.cancelScan": "إلغاء",
+  "access.camera.cooldown": "متوقف مؤقتًا — المسح التالي خلال {seconds} ث",
+  "access.camera.scanNextNow": "امسح التالي الآن",
 
   // Access Policies
   "access.policies.title": "سياسات الدخول",
@@ -617,6 +636,9 @@ const ar: Record<keyof typeof en, string> = {
   "access.enum.entryMethod.manual_search": "بحث يدوي",
   "access.enum.entryMethod.override": "تجاوز طارئ",
   "access.enum.entryMethod.turnstile": "بوابة دوّارة",
+  "access.enum.action.check_in": "تسجيل دخول",
+  "access.enum.action.check_out": "تسجيل خروج",
+  "access.enum.action.validate_only": "تحقق فقط",
   "access.enum.decision.allowed": "مسموح",
   "access.enum.decision.denied": "مرفوض",
   "access.enum.decision.already_checked_in": "مسجّل دخول بالفعل",

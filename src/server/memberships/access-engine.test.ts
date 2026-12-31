@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { evaluateMembershipAccess, type AccessEvaluationInput } from "./access-engine";
+import {
+  evaluateAutoCheckoutGuard,
+  evaluateMembershipAccess,
+  type AccessEvaluationInput,
+} from "./access-engine";
 
 const BRANCH_A = "branch-a";
 const BRANCH_B = "branch-b";
@@ -201,5 +205,92 @@ describe("membership access evaluator", () => {
     expect(open.allowed).toBe(false);
     expect(open.decision).toBe("ALREADY_CHECKED_IN");
     expect(open.canonicalCode).toBe("ALREADY_CHECKED_IN");
+  });
+
+  it("always blocks open sessions before daily visit limit, duplicate window, and regardless of policy overrides", () => {
+    const cases: Array<Partial<AccessEvaluationInput>> = [
+      { hasOpenSession: true, policy: { duplicateEntryPolicy: "allow" } },
+      { hasOpenSession: true, policy: { allowMultipleOpenSessions: true } },
+      {
+        hasOpenSession: true,
+        todayVisitsCount: 1,
+        subscription: { ...baseInput().subscription!, dailyVisitLimit: 1 },
+      },
+      {
+        hasOpenSession: true,
+        lastCheckInAt: new Date("2026-12-22T09:59:00.000Z"),
+        now: new Date("2026-12-22T10:00:00.000Z"),
+        policy: { duplicateWindowMinutes: 5 },
+      },
+      {
+        hasOpenSession: true,
+        subscription: null,
+        policy: { requireActiveSubscription: false },
+      },
+    ];
+
+    for (const override of cases) {
+      const res = evaluateMembershipAccess(baseInput(override));
+      expect(res.allowed).toBe(false);
+      expect(res.decision).toBe("ALREADY_CHECKED_IN");
+      expect(res.canonicalCode).toBe("ALREADY_CHECKED_IN");
+    }
+  });
+});
+
+describe("evaluateAutoCheckoutGuard", () => {
+  it("blocks auto check-out inside duplicateWindowMinutes with bilingual messages", () => {
+    const res = evaluateAutoCheckoutGuard({
+      checkInAt: new Date("2026-12-22T10:00:00.000Z"),
+      now: new Date("2026-12-22T10:00:10.000Z"),
+      duplicateWindowMinutes: 5,
+      duplicateEntryPolicy: "block_open_session",
+    });
+    expect(res.allowed).toBe(false);
+    expect(res.decision).toBe("DENIED");
+    expect(res.canonicalCode).toBe("DUPLICATE_CHECKIN");
+    expect(res.denialReasonMessage).toContain("wait 290s");
+    expect(res.denialReasonMessageAr).toContain("290");
+  });
+
+  it("emits MANUAL_REVIEW_REQUIRED when duplicateEntryPolicy is warn", () => {
+    const res = evaluateAutoCheckoutGuard({
+      checkInAt: new Date("2026-12-22T10:00:00.000Z"),
+      now: new Date("2026-12-22T10:02:00.000Z"),
+      duplicateWindowMinutes: 5,
+      duplicateEntryPolicy: "warn",
+    });
+    expect(res.allowed).toBe(false);
+    expect(res.decision).toBe("MANUAL_REVIEW_REQUIRED");
+    expect(res.canonicalCode).toBe("DUPLICATE_CHECKIN");
+  });
+
+  it("allows auto check-out when policy allows, window is 0, or window has elapsed", () => {
+    expect(
+      evaluateAutoCheckoutGuard({
+        checkInAt: new Date("2026-12-22T10:00:00.000Z"),
+        now: new Date("2026-12-22T10:00:05.000Z"),
+        duplicateWindowMinutes: 5,
+        duplicateEntryPolicy: "allow",
+      }).allowed,
+    ).toBe(true);
+
+    expect(
+      evaluateAutoCheckoutGuard({
+        checkInAt: new Date("2026-12-22T10:00:00.000Z"),
+        now: new Date("2026-12-22T10:00:05.000Z"),
+        duplicateWindowMinutes: 0,
+        duplicateEntryPolicy: "block_open_session",
+      }).allowed,
+    ).toBe(true);
+
+    expect(
+      evaluateAutoCheckoutGuard({
+        checkInAt: new Date("2026-12-22T10:00:00.000Z"),
+        now: new Date("2026-12-22T10:05:00.000Z"),
+        duplicateWindowMinutes: 5,
+        duplicateEntryPolicy: "block_open_session",
+      }).allowed,
+    ).toBe(true);
   });
 });

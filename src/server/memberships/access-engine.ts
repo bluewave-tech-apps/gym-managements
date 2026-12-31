@@ -254,6 +254,15 @@ export function evaluateMembershipAccess(input: AccessEvaluationInput): AccessEv
       );
     }
 
+    // 10b. Open session check (always enforced to match DB unique index uq_attendance_open_session)
+    if (input.hasOpenSession) {
+      return deny(
+        "ALREADY_CHECKED_IN",
+        DENIAL_REASON_CATALOG.ALREADY_CHECKED_IN.messageEn,
+        "ALREADY_CHECKED_IN",
+      );
+    }
+
     // 11. Daily visit limit entitlement check
     if (sub.dailyVisitLimit > 0 && input.todayVisitsCount >= sub.dailyVisitLimit) {
       return deny(
@@ -263,7 +272,16 @@ export function evaluateMembershipAccess(input: AccessEvaluationInput): AccessEv
     }
   }
 
-  // 12. Duplicate check-in interval check (default 5 min)
+  // 11b. Open session check when member has no subscription (requireActiveSubscription: false)
+  if (input.hasOpenSession) {
+    return deny(
+      "ALREADY_CHECKED_IN",
+      DENIAL_REASON_CATALOG.ALREADY_CHECKED_IN.messageEn,
+      "ALREADY_CHECKED_IN",
+    );
+  }
+
+  // 12. Duplicate check-in interval check (for closed sessions only; default 5 min)
   if (input.lastCheckInAt && policy.duplicateWindowMinutes > 0 && policy.duplicateEntryPolicy !== "allow") {
     const nowMs = (input.now ?? new Date()).getTime();
     const elapsedMs = nowMs - input.lastCheckInAt.getTime();
@@ -276,15 +294,46 @@ export function evaluateMembershipAccess(input: AccessEvaluationInput): AccessEv
     }
   }
 
-  // 13. Open session check (when multiple open sessions are disallowed)
-  if (input.hasOpenSession && !policy.allowMultipleOpenSessions && policy.duplicateEntryPolicy !== "allow") {
-    return deny(
-      "ALREADY_CHECKED_IN",
-      DENIAL_REASON_CATALOG.ALREADY_CHECKED_IN.messageEn,
-      "ALREADY_CHECKED_IN",
-    );
-  }
+  return {
+    allowed: true,
+    decision: "ALLOWED",
+    canonicalCode: null,
+    denialReasonCode: null,
+    denialReasonMessage: null,
+    denialReasonMessageAr: null,
+  };
+}
 
+export interface AutoCheckoutGuardInput {
+  checkInAt: Date;
+  now?: Date;
+  duplicateWindowMinutes: number;
+  duplicateEntryPolicy: AccessPolicyFlags["duplicateEntryPolicy"];
+}
+
+/**
+ * Prevents accidental immediate check-out on bidirectional auto-mode scans
+ * within `duplicateWindowMinutes` of check-in. Explicit check-out mode and
+ * dedicated exit gates bypass this guard.
+ */
+export function evaluateAutoCheckoutGuard(input: AutoCheckoutGuardInput): AccessEvaluationResult {
+  if (input.duplicateWindowMinutes > 0 && input.duplicateEntryPolicy !== "allow") {
+    const nowMs = (input.now ?? new Date()).getTime();
+    const elapsedMs = nowMs - input.checkInAt.getTime();
+    const windowMs = input.duplicateWindowMinutes * 60_000;
+    if (elapsedMs >= 0 && elapsedMs < windowMs) {
+      const minutes = input.duplicateWindowMinutes;
+      const remainingSeconds = Math.max(1, Math.ceil((windowMs - elapsedMs) / 1000));
+      return {
+        allowed: false,
+        decision: input.duplicateEntryPolicy === "warn" ? "MANUAL_REVIEW_REQUIRED" : "DENIED",
+        canonicalCode: "DUPLICATE_CHECKIN",
+        denialReasonCode: DENIAL_REASON_CATALOG.DUPLICATE_CHECKIN.legacyCode,
+        denialReasonMessage: `Member checked in less than ${minutes} min ago (wait ${remainingSeconds}s or switch to Check-Out mode to exit immediately).`,
+        denialReasonMessageAr: `تم تسجيل دخول العضو منذ أقل من ${minutes} دقيقة (انتظر ${remainingSeconds} ثانية أو بدّل إلى وضع تسجيل الخروج للخروج فورًا).`,
+      };
+    }
+  }
   return {
     allowed: true,
     decision: "ALLOWED",

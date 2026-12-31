@@ -102,7 +102,7 @@ export async function registerSyncDevice(params: {
     }
     const allowedInBranch =
       params.session.isPlatformAdmin ||
-      (await assertPerm(params.session, params.organizationId, "attendance.scan", data.branchId)) ||
+      (await assertPerm(params.session, params.organizationId, "attendance.scan_qr", data.branchId)) ||
       (await assertPerm(params.session, params.organizationId, "members.view", data.branchId));
     if (!allowedInBranch) {
       throw AppError.forbidden("You do not have access to register a sync device for this branch.");
@@ -658,7 +658,7 @@ export async function processSyncPushBatch(params: {
         }
         const canScan =
           (await assertPerm(params.session, params.organizationId, "attendance.check_in", branchId)) ||
-          (await assertPerm(params.session, params.organizationId, "membership_access.scan_qr", branchId));
+          (await assertPerm(params.session, params.organizationId, "membership_access.validate", branchId));
         if (!canScan) {
           await finalize({
             status: "REJECTED",

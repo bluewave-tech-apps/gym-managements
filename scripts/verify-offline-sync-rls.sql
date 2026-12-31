@@ -92,8 +92,8 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO public.sync_devices (id, organization_id, branch_id, user_id, device_fingerprint, device_label, platform)
 VALUES
-  ('94000000-0000-4000-8000-0000000000a1', '92000000-0000-4000-8000-0000000000a1', '93000000-0000-4000-8000-0000000000a1', '91000000-0000-4000-8000-0000000000a1', 'fp-a-1', 'Tablet A', 'web'),
-  ('94000000-0000-4000-8000-0000000000b1', '92000000-0000-4000-8000-0000000000b1', '93000000-0000-4000-8000-0000000000b1', '91000000-0000-4000-8000-0000000000b1', 'fp-b-1', 'Tablet B', 'web');
+  ('94000000-0000-4000-8000-0000000000a1', '92000000-0000-4000-8000-0000000000a1', '93000000-0000-4000-8000-0000000000a1', '91000000-0000-4000-8000-0000000000a1', 'fp-sync-a-1', 'Tablet A', 'web'),
+  ('94000000-0000-4000-8000-0000000000b1', '92000000-0000-4000-8000-0000000000b1', '93000000-0000-4000-8000-0000000000b1', '91000000-0000-4000-8000-0000000000b1', 'fp-sync-b-1', 'Tablet B', 'web');
 
 INSERT INTO public.sync_operations (
   organization_id, branch_id, user_id, device_id, client_op_id, idempotency_key,
@@ -103,11 +103,11 @@ INSERT INTO public.sync_operations (
   ('92000000-0000-4000-8000-0000000000b1', '93000000-0000-4000-8000-0000000000b1', '91000000-0000-4000-8000-0000000000b1', '94000000-0000-4000-8000-0000000000b1', '95000000-0000-4000-8000-0000000000b1', 'idem-sync-b-1', 'member', 'm-b-1', 'CREATE', 1, now(), 'SYNCED', 'hash-b');
 
 INSERT INTO public.offline_payment_intents (
-  organization_id, branch_id, user_id, device_id, client_intent_id, idempotency_key,
+  organization_id, branch_id, submitted_by, submitted_device_id, idempotency_key,
   payment_method, amount_cents, currency, client_captured_at, status
 ) VALUES
-  ('92000000-0000-4000-8000-0000000000a1', '93000000-0000-4000-8000-0000000000a1', '91000000-0000-4000-8000-0000000000a1', '94000000-0000-4000-8000-0000000000a1', '96000000-0000-4000-8000-0000000000a1', 'pi-a-1', 'cash', 50000, 'EGP', now(), 'AWAITING_VERIFICATION'),
-  ('92000000-0000-4000-8000-0000000000b1', '93000000-0000-4000-8000-0000000000b1', '91000000-0000-4000-8000-0000000000b1', '94000000-0000-4000-8000-0000000000b1', '96000000-0000-4000-8000-0000000000b1', 'pi-b-1', 'cash', 60000, 'EGP', now(), 'AWAITING_VERIFICATION');
+  ('92000000-0000-4000-8000-0000000000a1', '93000000-0000-4000-8000-0000000000a1', '91000000-0000-4000-8000-0000000000a1', '94000000-0000-4000-8000-0000000000a1', 'pi-a-1', 'cash', 50000, 'EGP', now(), 'awaiting_verification'),
+  ('92000000-0000-4000-8000-0000000000b1', '93000000-0000-4000-8000-0000000000b1', '91000000-0000-4000-8000-0000000000b1', '94000000-0000-4000-8000-0000000000b1', 'pi-b-1', 'cash', 60000, 'EGP', now(), 'awaiting_verification');
 
 -- Verify User A cannot read Org B rows
 SET LOCAL ROLE authenticated;
@@ -143,12 +143,12 @@ DO $$
 BEGIN
   BEGIN
     INSERT INTO public.offline_payment_intents (
-      organization_id, branch_id, user_id, device_id, client_intent_id, idempotency_key,
+      organization_id, branch_id, submitted_by, submitted_device_id, idempotency_key,
       payment_method, amount_cents, currency, client_captured_at, status
     ) VALUES (
       '92000000-0000-4000-8000-0000000000a1', '93000000-0000-4000-8000-0000000000a1',
       '91000000-0000-4000-8000-0000000000a1', '94000000-0000-4000-8000-0000000000a1',
-      '96000000-0000-4000-8000-0000000000c1', 'pi-bad-curr', 'cash', 1000, 'egp', now(), 'AWAITING_VERIFICATION'
+      'pi-bad-curr', 'cash', 1000, 'egp', now(), 'awaiting_verification'
     );
     RAISE EXCEPTION 'SYNC-RLS-05 FAIL: lowercase currency accepted';
   EXCEPTION WHEN check_violation THEN

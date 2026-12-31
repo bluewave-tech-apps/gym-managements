@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LogIn, LogOut } from "lucide-react";
 import { APP_NAME } from "@/config/app";
 import { ProtectedRoute } from "@/components/auth/permission-guard";
 import { DataTable } from "@/components/shared/data-table";
@@ -36,6 +36,7 @@ interface AttemptRow {
   memberName: string | null;
   memberNumber: string | null;
   entryMethod: string;
+  action: "check_in" | "check_out" | "validate_only" | null;
   accessResult: string;
   decision: string | null;
   denialReasonCode: string | null;
@@ -103,6 +104,41 @@ function AccessLogsPage() {
           )}
         </Badge>
       ),
+    },
+    {
+      accessorKey: "action",
+      header: t("access.logs.action"),
+      cell: ({ row }) => {
+        const action = row.original.action;
+        if (!action) return "—";
+        if (action === "check_in") {
+          return (
+            <Badge
+              variant="outline"
+              className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+            >
+              <LogIn className="size-3" aria-hidden="true" />
+              {t("access.enum.action.check_in")}
+            </Badge>
+          );
+        }
+        if (action === "check_out") {
+          return (
+            <Badge
+              variant="outline"
+              className="gap-1 border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+            >
+              <LogOut className="size-3" aria-hidden="true" />
+              {t("access.enum.action.check_out")}
+            </Badge>
+          );
+        }
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            {t("access.enum.action.validate_only")}
+          </Badge>
+        );
+      },
     },
     {
       accessorKey: "deviceName",

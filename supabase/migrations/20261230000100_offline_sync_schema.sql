@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS public.sync_devices (
   CONSTRAINT sdev_org_id_key UNIQUE (organization_id, id),
   CONSTRAINT sdev_org_user_fp_key UNIQUE (organization_id, user_id, device_fingerprint),
   CONSTRAINT sdev_branch_fk FOREIGN KEY (organization_id, branch_id)
-    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL (branch_id),
   CONSTRAINT sdev_platform_chk CHECK (platform IN ('web', 'android_pwa', 'ios_pwa', 'desktop_pwa', 'tablet_pwa')),
   CONSTRAINT sdev_label_chk CHECK (char_length(btrim(device_label)) >= 1 AND char_length(btrim(device_label)) <= 120),
   CONSTRAINT sdev_fp_chk CHECK (char_length(btrim(device_fingerprint)) >= 8 AND char_length(btrim(device_fingerprint)) <= 128)
@@ -81,9 +81,9 @@ CREATE TABLE IF NOT EXISTS public.sync_operations (
   CONSTRAINT sop_org_id_key UNIQUE (organization_id, id),
   CONSTRAINT sop_org_idempotency_key UNIQUE (organization_id, idempotency_key),
   CONSTRAINT sop_branch_fk FOREIGN KEY (organization_id, branch_id)
-    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL (branch_id),
   CONSTRAINT sop_device_fk FOREIGN KEY (organization_id, device_id)
-    REFERENCES public.sync_devices(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.sync_devices(organization_id, id) ON DELETE SET NULL (device_id),
   CONSTRAINT sop_entity_type_chk CHECK (entity_type IN (
     'member', 'membership', 'plan', 'attendance_event', 'payment_intent',
     'cash_shift', 'class_schedule', 'class_session', 'facility', 'branch', 'settings'
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS public.sync_conflicts (
 
   CONSTRAINT sconf_org_id_key UNIQUE (organization_id, id),
   CONSTRAINT sconf_branch_fk FOREIGN KEY (organization_id, branch_id)
-    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL (branch_id),
   CONSTRAINT sconf_op_fk FOREIGN KEY (organization_id, sync_operation_id)
     REFERENCES public.sync_operations(organization_id, id) ON DELETE CASCADE,
   CONSTRAINT sconf_reason_chk CHECK (conflict_reason IN (
@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS public.sync_cursors (
 
   CONSTRAINT scur_org_id_key UNIQUE (organization_id, id),
   CONSTRAINT scur_branch_fk FOREIGN KEY (organization_id, branch_id)
-    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.branches(organization_id, id) ON DELETE SET NULL (branch_id),
   CONSTRAINT scur_device_fk FOREIGN KEY (organization_id, device_id)
     REFERENCES public.sync_devices(organization_id, id) ON DELETE CASCADE,
   CONSTRAINT scur_entity_chk CHECK (entity_type IN (
@@ -229,20 +229,20 @@ CREATE TABLE IF NOT EXISTS public.offline_payment_intents (
   CONSTRAINT opi_branch_fk FOREIGN KEY (organization_id, branch_id)
     REFERENCES public.branches(organization_id, id) ON DELETE RESTRICT,
   CONSTRAINT opi_member_fk FOREIGN KEY (organization_id, member_id)
-    REFERENCES public.members(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.members(organization_id, id) ON DELETE SET NULL (member_id),
   CONSTRAINT opi_sub_fk FOREIGN KEY (organization_id, subscription_id)
-    REFERENCES public.membership_subscriptions(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.membership_subscriptions(organization_id, id) ON DELETE SET NULL (subscription_id),
   CONSTRAINT opi_register_fk FOREIGN KEY (organization_id, cash_register_id)
-    REFERENCES public.cash_registers(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.cash_registers(organization_id, id) ON DELETE SET NULL (cash_register_id),
   CONSTRAINT opi_shift_fk FOREIGN KEY (organization_id, cash_shift_id)
-    REFERENCES public.cash_shifts(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.cash_shifts(organization_id, id) ON DELETE SET NULL (cash_shift_id),
   CONSTRAINT opi_device_fk FOREIGN KEY (organization_id, submitted_device_id)
-    REFERENCES public.sync_devices(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.sync_devices(organization_id, id) ON DELETE SET NULL (submitted_device_id),
   CONSTRAINT opi_promoted_pay_fk FOREIGN KEY (organization_id, promoted_payment_id)
-    REFERENCES public.payments(organization_id, id) ON DELETE SET NULL,
+    REFERENCES public.payments(organization_id, id) ON DELETE SET NULL (promoted_payment_id),
   CONSTRAINT opi_method_chk CHECK (payment_method IN ('cash', 'bank_transfer')),
   CONSTRAINT opi_amount_chk CHECK (amount_cents > 0),
-  CONSTRAINT opi_currency_chk CHECK (char_length(currency) = 3),
+  CONSTRAINT opi_currency_chk CHECK (char_length(currency) = 3 AND currency = upper(currency)),
   CONSTRAINT opi_status_chk CHECK (status IN ('awaiting_verification', 'verified', 'rejected', 'cancelled')),
   CONSTRAINT opi_sod_chk CHECK (verified_by IS NULL OR verified_by <> submitted_by OR status <> 'verified')
 );

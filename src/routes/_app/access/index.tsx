@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Cpu,
   History,
+  LogIn,
+  LogOut,
   QrCode,
   Search,
   Settings2,
@@ -64,7 +66,7 @@ import {
   overrideAccessAndCheckInFn,
   validateMembershipAccessFn,
 } from "@/server/functions/access";
-import { checkInFn } from "@/server/functions/attendance";
+import { checkInFn, checkOutFn } from "@/server/functions/attendance";
 
 export const Route = createFileRoute("/_app/access/")({
   head: () => ({ meta: [{ title: `Access Scanner · ${APP_NAME}` }] }),
@@ -77,6 +79,7 @@ interface AttemptRow {
   memberName: string | null;
   memberNumber: string | null;
   entryMethod: string;
+  action: "check_in" | "check_out" | "validate_only" | null;
   accessResult: string;
   decision: string | null;
   denialReasonCode: string | null;
@@ -85,6 +88,8 @@ interface AttemptRow {
   deviceName: string | null;
   evaluatedAt: string;
 }
+
+const USB_SCAN_COOLDOWN_MS = 5000;
 
 function AccessScannerPage() {
   useDocumentTitle("access.title");
@@ -105,12 +110,18 @@ function AccessScannerPage() {
   const [overrideReason, setOverrideReason] = React.useState("");
   const [networkError, setNetworkError] = React.useState<string | null>(null);
   const [cameraDecision, setCameraDecision] = React.useState<AccessDecisionResult | null>(null);
+  const lastManualScanRef = React.useRef<{ value: string; at: number }>({ value: "", at: 0 });
+  const pendingManualTokenRef = React.useRef<string | null>(null);
 
   const effectiveBranchId = branchId || auth.accessibleBranches[0]?.id || "";
   useAttendanceRealtime(auth.organizationId, effectiveBranchId, Boolean(effectiveBranchId));
 
   const canCheckIn =
     auth.hasPermission("attendance.check_in") || auth.hasPermission("attendance.checkin");
+  const canCheckOut =
+    auth.hasPermission("attendance.check_out") ||
+    auth.hasPermission("attendance.checkout") ||
+    auth.hasPermission("attendance.manual_checkout");
 
   const pointsQuery = useQuery({
     queryKey: membershipKeys.access.points({ branchId: effectiveBranchId }),
@@ -152,7 +163,7 @@ function AccessScannerPage() {
       if (locale === "ar") {
         return messageAr ?? getLocalizedDenialMessage(code, "ar", messageEn) ?? fallback;
       }
-      return getLocalizedDenialMessage(code, "en", messageEn) ?? messageEn ?? fallback;
+      return messageEn ?? getLocalizedDenialMessage(code, "en", messageEn) ?? fallback;
     },
     [locale],
   );
@@ -202,6 +213,15 @@ function AccessScannerPage() {
       setNetworkError(msg);
       toast.error(msg);
     },
+    onSettled: () => {
+      if (pendingManualTokenRef.current) {
+        lastManualScanRef.current = {
+          value: pendingManualTokenRef.current,
+          at: Date.now(),
+        };
+        pendingManualTokenRef.current = null;
+      }
+    },
   });
 
   const checkInMutation = useMutation({
@@ -224,6 +244,36 @@ function AccessScannerPage() {
     onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
   });
 
+  const checkOutMutation = useMutation({
+    mutationFn: checkOutFn,
+    onSuccess: async (_res, variables) => {
+      toast.success(t("access.scanner.toastCheckedOut"));
+      const checkedOutAttendanceId =
+        variables?.data && typeof variables.data === "object" && "attendanceId" in variables.data
+          ? String((variables.data as { attendanceId?: unknown }).attendanceId ?? "")
+          : "";
+      if (checkedOutAttendanceId) {
+        setCameraDecision((prev) =>
+          prev && prev.openSessionId === checkedOutAttendanceId
+            ? {
+                ...prev,
+                result: "allowed",
+                decision: "ALLOWED",
+                actionPerformed: "check_out",
+                denialReasonCode: null,
+                denialReasonMessage: null,
+                denialReasonMessageAr: null,
+                duplicateOpenSession: false,
+                openSessionId: null,
+              }
+            : prev,
+        );
+      }
+      await refreshLogs();
+    },
+    onError: (err) => toast.error(getLocalizedErrorMessage(err, locale)),
+  });
+
   const overrideMutation = useMutation({
     mutationFn: overrideAccessAndCheckInFn,
     onSuccess: async () => {
@@ -236,8 +286,23 @@ function AccessScannerPage() {
   });
 
   const submitQr = React.useCallback(
-    (token: string) => {
-      if (!effectiveBranchId || !token.trim() || validateMutation.isPending) return;
+    (token: string, source: "camera" | "manual" = "manual") => {
+      const clean = token.trim();
+      if (!effectiveBranchId || !clean || validateMutation.isPending) return;
+      if (
+        source === "manual" &&
+        lastManualScanRef.current.value === clean &&
+        Date.now() - lastManualScanRef.current.at < USB_SCAN_COOLDOWN_MS
+      ) {
+        setQrInput("");
+        toast.warning(t("access.scanner.toastDuplicateIgnored"));
+        return;
+      }
+      if (source === "manual") {
+        pendingManualTokenRef.current = clean;
+      } else {
+        pendingManualTokenRef.current = null;
+      }
       const isOffline =
         (typeof navigator !== "undefined" && !navigator.onLine) ||
         syncState.connectivity !== "online";
@@ -246,10 +311,14 @@ function AccessScannerPage() {
           userId: syncState.activeUserId,
           orgId: auth.organizationId,
           branchId: effectiveBranchId,
-          qrToken: token.trim(),
+          qrToken: clean,
           entryMethod: "qr",
           scanMode,
         }).then(() => {
+          if (source === "manual") {
+            lastManualScanRef.current = { value: clean, at: Date.now() };
+            pendingManualTokenRef.current = null;
+          }
           setQrInput("");
           toast.warning(t("access.scanner.toastOfflineProvisional"));
         });
@@ -261,7 +330,7 @@ function AccessScannerPage() {
           accessPointId: accessPointId !== "none" ? accessPointId : null,
           deviceId: deviceId !== "none" ? deviceId : null,
           entryMethod: "qr",
-          qrToken: token.trim(),
+          qrToken: clean,
           scanMode,
           autoCheckIn: autoCheckIn && canCheckIn,
           requestId: crypto.randomUUID(),
@@ -319,6 +388,41 @@ function AccessScannerPage() {
       ),
     },
     {
+      accessorKey: "action",
+      header: t("access.logs.action"),
+      cell: ({ row }) => {
+        const action = row.original.action;
+        if (!action) return "—";
+        if (action === "check_in") {
+          return (
+            <Badge
+              variant="outline"
+              className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+            >
+              <LogIn className="size-3" aria-hidden="true" />
+              {t("access.enum.action.check_in")}
+            </Badge>
+          );
+        }
+        if (action === "check_out") {
+          return (
+            <Badge
+              variant="outline"
+              className="gap-1 border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+            >
+              <LogOut className="size-3" aria-hidden="true" />
+              {t("access.enum.action.check_out")}
+            </Badge>
+          );
+        }
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            {t("access.enum.action.validate_only")}
+          </Badge>
+        );
+      },
+    },
+    {
       accessorKey: "deviceName",
       header: t("access.logs.device"),
       cell: ({ row }) => row.original.deviceName ?? "—",
@@ -364,8 +468,8 @@ function AccessScannerPage() {
     ? locale === "ar"
       ? (decision.denialReasonMessageAr ??
         getLocalizedDenialMessage(decision.denialReasonCode, "ar", decision.denialReasonMessage))
-      : (getLocalizedDenialMessage(decision.denialReasonCode, "en", decision.denialReasonMessage) ??
-        decision.denialReasonMessage)
+      : (decision.denialReasonMessage ??
+        getLocalizedDenialMessage(decision.denialReasonCode, "en", decision.denialReasonMessage))
     : null;
 
   return (
@@ -517,6 +621,11 @@ function AccessScannerPage() {
                 }
                 canCheckIn={canCheckIn}
                 isCheckingIn={checkInMutation.isPending}
+                onCheckOutNow={(attendanceId) =>
+                  checkOutMutation.mutate({ data: { attendanceId, method: "manual" } })
+                }
+                canCheckOut={canCheckOut}
+                isCheckingOut={checkOutMutation.isPending}
                 resolveDenialText={(res) =>
                   locale === "ar"
                     ? (res.denialReasonMessageAr ??
@@ -525,19 +634,20 @@ function AccessScannerPage() {
                         "ar",
                         res.denialReasonMessage,
                       ))
-                    : (getLocalizedDenialMessage(
+                    : (res.denialReasonMessage ??
+                      getLocalizedDenialMessage(
                         res.denialReasonCode,
                         "en",
                         res.denialReasonMessage,
-                      ) ?? res.denialReasonMessage)
+                      ))
                 }
-                onScan={submitQr}
+                onScan={(token) => submitQr(token, "camera")}
               />
               <form
                 className="flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  submitQr(qrInput);
+                  submitQr(qrInput, "manual");
                 }}
               >
                 <Input
@@ -666,7 +776,8 @@ function AccessScannerPage() {
                         ? decision.actionPerformed === "check_out"
                           ? t("access.scanner.resultCheckedOut")
                           : t("access.scanner.resultAllowed")
-                        : decision.decision === "ALREADY_CHECKED_IN"
+                        : decision.decision === "ALREADY_CHECKED_IN" ||
+                            decision.denialReasonCode === "DUPLICATE_CHECKIN"
                           ? t("access.scanner.resultAlreadyCheckedIn")
                           : t("access.scanner.resultDenied")}
                     </h3>
@@ -742,6 +853,21 @@ function AccessScannerPage() {
                     {t("access.scanner.checkInNow")}
                   </Button>
                 </PermissionGuard>
+              ) : null}
+
+              {decision.duplicateOpenSession && decision.openSessionId && canCheckOut ? (
+                <Button
+                  variant="secondary"
+                  disabled={checkOutMutation.isPending}
+                  onClick={() =>
+                    checkOutMutation.mutate({
+                      data: { attendanceId: decision.openSessionId!, method: "manual" },
+                    })
+                  }
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  {t("access.scanner.checkOutNow")}
+                </Button>
               ) : null}
             </CardContent>
           </Card>

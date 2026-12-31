@@ -270,8 +270,8 @@ export const DENIAL_REASON_CATALOG: Record<CanonicalDenialCode, DenialReasonMeta
   ALREADY_CHECKED_IN: {
     code: "ALREADY_CHECKED_IN",
     legacyCode: "already_checked_in",
-    messageEn: "Member already has an open attendance session.",
-    messageAr: "لدى العضو جلسة حضور مفتوحة بالفعل.",
+    messageEn: "Member already has an open attendance session. Check out first.",
+    messageAr: "لدى العضو جلسة حضور مفتوحة بالفعل. يجب تسجيل الخروج أولًا.",
     httpStatus: 409,
     securitySeverity: "none",
   },

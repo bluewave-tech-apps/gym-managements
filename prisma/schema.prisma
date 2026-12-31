@@ -1793,6 +1793,7 @@ model membership_access_attempts {
   subscription_id          String?                   @db.Uuid
   credential_id            String?                   @db.Uuid
   entry_method             String
+  action                   String?
   access_result            String
   denial_reason_code       String?
   denial_reason_message    String?
