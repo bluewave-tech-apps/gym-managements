@@ -8,6 +8,7 @@ import { employeesMessages } from "@/lib/i18n/locales/employees";
 import { errorMessages } from "@/lib/i18n/locales/errors";
 import { financeMessages } from "@/lib/i18n/locales/finance";
 import { membersMessages } from "@/lib/i18n/locales/members";
+import { membersTourMessages } from "@/lib/i18n/locales/members-tour";
 import { navMessages } from "@/lib/i18n/locales/nav";
 import { operationsMessages } from "@/lib/i18n/locales/operations";
 import { paymentsMessages } from "@/lib/i18n/locales/payments";
@@ -33,6 +34,7 @@ const en = {
   ...employeesMessages.en,
   ...errorMessages.en,
   ...membersMessages.en,
+  ...membersTourMessages.en,
   ...accessMessages.en,
   ...paymentsMessages.en,
   ...subscriptionsMessages.en,
@@ -54,6 +56,7 @@ const ar: Record<keyof typeof en, string> = {
   ...employeesMessages.ar,
   ...errorMessages.ar,
   ...membersMessages.ar,
+  ...membersTourMessages.ar,
   ...accessMessages.ar,
   ...paymentsMessages.ar,
   ...subscriptionsMessages.ar,

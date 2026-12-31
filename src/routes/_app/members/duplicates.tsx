@@ -16,6 +16,9 @@ import {
   type MergeCandidateItem,
 } from "@/features/members/components/member-merge-dialog";
 import { potentialDuplicatesQueryOptions } from "@/features/members/queries";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleNumber } from "@/lib/i18n-utils";
@@ -30,6 +33,10 @@ function MemberDuplicatesPage() {
   useDocumentTitle("members.duplicates");
   const q = useQuery(potentialDuplicatesQueryOptions);
   const [activeGroup, setActiveGroup] = React.useState<MergeCandidateItem[] | null>(null);
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-duplicates"],
+    ready: !q.isLoading,
+  });
 
   return (
     <ProtectedRoute permission="members.merge" screenCode="SCR-MEM-06">
@@ -38,27 +45,35 @@ function MemberDuplicatesPage() {
           title={t("members.duplicates")}
           description={t("members.duplicates.description")}
           actions={
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/members">
-                <ArrowLeft className="size-4 rtl:rotate-180" />
-                {t("common.back")}
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <MembersTourMenu
+                currentTourId="members-duplicates"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/members">
+                  <ArrowLeft className="size-4 rtl:rotate-180" />
+                  {t("common.back")}
+                </Link>
+              </Button>
+            </div>
           }
         />
 
-        {q.isLoading ? (
-          <Skeleton className="h-48 w-full" />
-        ) : q.error ? (
-          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-        ) : (q.data?.groups ?? []).length === 0 ? (
-          <EmptyState
-            icon={GitMerge}
-            title={t("members.duplicates.emptyTitle")}
-            description={t("members.duplicates.emptyDescription")}
-          />
-        ) : (
-          <div className="space-y-4">
+        <div data-tour="members-duplicates-content">
+          {q.isLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : q.error ? (
+            <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+          ) : (q.data?.groups ?? []).length === 0 ? (
+            <EmptyState
+              icon={GitMerge}
+              title={t("members.duplicates.emptyTitle")}
+              description={t("members.duplicates.emptyDescription")}
+            />
+          ) : (
+            <div className="space-y-4">
             {(q.data?.groups ?? []).map((group) => (
               <Card key={`${group.reason}-${group.key}`}>
                 <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
@@ -103,8 +118,9 @@ function MemberDuplicatesPage() {
                 </CardContent>
               </Card>
             ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
         {activeGroup ? (
           <MemberMergeDialog

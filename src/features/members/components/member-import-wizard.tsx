@@ -137,7 +137,7 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card data-tour="members-import-upload">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileSpreadsheet className="size-5" aria-hidden="true" />
@@ -303,7 +303,7 @@ export function MemberImportWizard({ branches }: { branches: BranchOption[] }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-tour="members-import-history">
         <CardHeader>
           <CardTitle className="text-base">{t("members.import.recentJobs")}</CardTitle>
         </CardHeader>

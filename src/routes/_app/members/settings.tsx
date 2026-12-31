@@ -14,6 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { membershipSettingsQueryOptions } from "@/features/members/queries";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import { updateMembershipSettingsSchema } from "@/features/members/schemas-extended";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
@@ -35,6 +38,10 @@ function MembersSettingsPage() {
   const [form, setForm] = React.useState<Awaited<
     ReturnType<typeof import("@/server/functions/members").getMembershipSettingsFn>
   > | null>(null);
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-settings"],
+    ready: !q.isLoading && Boolean(form),
+  });
 
   React.useEffect(() => {
     if (q.data) setForm(q.data);
@@ -111,13 +118,23 @@ function MembersSettingsPage() {
           description={t("members.settings.description")}
           actions={
             <div className="flex gap-2">
+              <MembersTourMenu
+                currentTourId="members-settings"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members">
                   <ArrowLeft className="size-4 rtl:rotate-180" />
                   {t("common.back")}
                 </Link>
               </Button>
-              <Button size="sm" disabled={save.isPending} onClick={handleSave}>
+              <Button
+                size="sm"
+                data-tour="members-settings-save"
+                disabled={save.isPending}
+                onClick={handleSave}
+              >
                 <Save className="size-4" />
                 {save.isPending ? t("members.settings.saving") : t("members.settings.saveButton")}
               </Button>
@@ -126,7 +143,7 @@ function MembersSettingsPage() {
         />
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
+          <Card data-tour="members-settings-identity">
             <CardHeader>
               <CardTitle className="text-base">{t("members.settings.identityTitle")}</CardTitle>
               <CardDescription>{t("members.settings.identityDescription")}</CardDescription>
@@ -199,7 +216,7 @@ function MembersSettingsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card data-tour="members-settings-policies">
             <CardHeader>
               <CardTitle className="text-base">{t("members.settings.policiesTitle")}</CardTitle>
               <CardDescription>{t("members.settings.policiesDescription")}</CardDescription>

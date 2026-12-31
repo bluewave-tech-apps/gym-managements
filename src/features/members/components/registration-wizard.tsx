@@ -345,7 +345,7 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-tour="members-wizard-stepper">
         {steps.map((s) => (
           <button
             key={s.num}
@@ -369,7 +369,7 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
         ))}
       </div>
 
-      <Card>
+      <Card data-tour="members-wizard-card">
         <CardHeader>
           <CardTitle>{steps[step - 1]?.label}</CardTitle>
           <CardDescription>{t("members.wizard.stepCardDescription")}</CardDescription>
@@ -933,7 +933,7 @@ export function MemberRegistrationWizard({ branches }: { branches: BranchOption[
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between border-t pt-4">
+          <div className="flex items-center justify-between border-t pt-4" data-tour="members-wizard-footer">
             <Button
               type="button"
               variant="outline"

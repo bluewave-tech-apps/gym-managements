@@ -30,6 +30,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MemberExportDialog } from "@/features/members/components/member-export-dialog";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import {
   membersListQueryOptions,
   memberTagsQueryOptions,
@@ -127,6 +130,11 @@ function MembersListPage() {
   );
 
   const canViewSensitive = auth.hasPermission("members.view_sensitive");
+
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-directory"],
+    ready: !listQ.isLoading,
+  });
 
   const columns = React.useMemo<ColumnDef<MemberRow>[]>(
     () => [
@@ -295,7 +303,12 @@ function MembersListPage() {
           title={t("members.title")}
           description={t("members.subtitle")}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" data-tour="members-actions">
+              <MembersTourMenu
+                currentTourId="members-directory"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members/dashboard">
                   <LayoutDashboard className="size-4" />
@@ -340,7 +353,7 @@ function MembersListPage() {
                 </Button>
               </PermissionGuard>
               <PermissionGuard permission="members.create">
-                <Button size="sm" asChild>
+                <Button size="sm" asChild data-tour="members-register-btn">
                   <Link to="/members/new">
                     <Plus className="size-4" />
                     {t("members.register")}
@@ -351,9 +364,10 @@ function MembersListPage() {
           }
         />
 
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6" data-tour="members-filters">
           <Input
             className="sm:col-span-2"
+            data-tour="members-search"
             placeholder={t("members.searchPlaceholder")}
             value={rawSearch}
             onChange={(e) => setRawSearch(e.target.value)}
@@ -436,7 +450,7 @@ function MembersListPage() {
         </div>
 
         <PermissionGuard permission="subscriptions.view">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs" data-tour="members-sub-filters">
             <span className="text-muted-foreground">{t("members.filter.subscriptionLabel")}</span>
             {(["any", "none", "active", "frozen", "expired", "scheduled"] as const).map((s) => (
               <Button
@@ -458,22 +472,24 @@ function MembersListPage() {
         {listQ.error ? (
           <ErrorState error={listQ.error} onRetry={() => void listQ.refetch()} />
         ) : (
-          <DataTable
-            columns={columns}
-            data={listQ.data?.items ?? []}
-            getRowId={(r) => r.id}
-            isLoading={listQ.isLoading}
-            manualPagination
-            manualSorting
-            manualFiltering
-            pageCount={listQ.data?.pagination.totalPages ?? 1}
-            rowCount={listQ.data?.pagination.totalItems ?? 0}
-            pagination={pagination}
-            onPaginationChange={setPagination}
-            sorting={sorting}
-            onSortingChange={setSorting}
-            emptyMessage={t("members.empty")}
-          />
+          <div data-tour="members-table">
+            <DataTable
+              columns={columns}
+              data={listQ.data?.items ?? []}
+              getRowId={(r) => r.id}
+              isLoading={listQ.isLoading}
+              manualPagination
+              manualSorting
+              manualFiltering
+              pageCount={listQ.data?.pagination.totalPages ?? 1}
+              rowCount={listQ.data?.pagination.totalItems ?? 0}
+              pagination={pagination}
+              onPaginationChange={setPagination}
+              sorting={sorting}
+              onSortingChange={setSorting}
+              emptyMessage={t("members.empty")}
+            />
+          </div>
         )}
 
         <MemberExportDialog

@@ -12,6 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { memberTagsQueryOptions } from "@/features/members/queries";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleNumber, getLocalizedErrorMessage } from "@/lib/i18n-utils";
@@ -28,6 +31,10 @@ function MemberTagsPage() {
   const { t, locale } = useI18n();
   useDocumentTitle("members.tags");
   const q = useQuery(memberTagsQueryOptions(true));
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-tags"],
+    ready: !q.isLoading,
+  });
 
   const [code, setCode] = React.useState("");
   const [nameEn, setNameEn] = React.useState("");
@@ -56,16 +63,23 @@ function MemberTagsPage() {
           title={t("members.tags")}
           description={t("members.tags.description")}
           actions={
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/members">
-                <ArrowLeft className="size-4 rtl:rotate-180" />
-                {t("common.back")}
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <MembersTourMenu
+                currentTourId="members-tags"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/members">
+                  <ArrowLeft className="size-4 rtl:rotate-180" />
+                  {t("common.back")}
+                </Link>
+              </Button>
+            </div>
           }
         />
 
-        <Card>
+        <Card data-tour="members-tags-create">
           <CardHeader>
             <CardTitle className="text-base">{t("members.tags.addTitle")}</CardTitle>
           </CardHeader>
@@ -118,7 +132,7 @@ function MemberTagsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card data-tour="members-tags-list">
           <CardHeader>
             <CardTitle className="text-base">{t("members.tags.configuredTitle")}</CardTitle>
           </CardHeader>

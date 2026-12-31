@@ -10,6 +10,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { membersDashboardQueryOptions } from "@/features/members/queries";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import { formatLocaleNumber } from "@/lib/i18n-utils";
@@ -23,6 +26,10 @@ function MembersDashboardPage() {
   const { t, locale } = useI18n();
   useDocumentTitle("members.dashboard");
   const q = useQuery(membersDashboardQueryOptions);
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-dashboard"],
+    ready: !q.isLoading,
+  });
 
   return (
     <ProtectedRoute permission="members.view" screenCode="SCR-MEM-05">
@@ -31,7 +38,12 @@ function MembersDashboardPage() {
           title={t("members.dashboard")}
           description={t("members.dashboard.description")}
           actions={
-            <div className="flex gap-2">
+            <div className="flex gap-2" data-tour="members-dash-actions">
+              <MembersTourMenu
+                currentTourId="members-dashboard"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members">{t("members.dashboard.viewAll")}</Link>
               </Button>
@@ -60,7 +72,7 @@ function MembersDashboardPage() {
           />
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-tour="members-dash-kpis">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium">
@@ -131,7 +143,7 @@ function MembersDashboardPage() {
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card>
+              <Card data-tour="members-dash-branches">
                 <CardHeader>
                   <CardTitle className="text-base">{t("members.dashboard.byBranch")}</CardTitle>
                 </CardHeader>
@@ -159,7 +171,7 @@ function MembersDashboardPage() {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card data-tour="members-dash-statuses">
                 <CardHeader>
                   <CardTitle className="text-base">
                     {t("members.dashboard.statusBreakdown")}

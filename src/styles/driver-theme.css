@@ -1,0 +1,399 @@
+/*
+ * Scoped Driver.js v1.14.x theme aligned with Gym Management semantic oklch tokens.
+ * Supports light/dark mode, Arabic RTL layout, mobile viewports, and reduced motion.
+ */
+
+.driver-overlay {
+  backdrop-filter: blur(2px);
+}
+
+.driver-popover.gym-tour-popover {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  font-family: var(--font-sans);
+  min-width: 260px;
+  max-width: min(380px, calc(100vw - 24px));
+  padding: 16px;
+  box-shadow:
+    0 20px 45px -16px color-mix(in oklch, var(--foreground) 22%, transparent),
+    0 4px 14px -4px color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+
+.driver-popover.gym-tour-popover.gym-tour-intro {
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 18px;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-arrow-side-left {
+  border-left-color: var(--popover);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-arrow-side-right {
+  border-right-color: var(--popover);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-arrow-side-top {
+  border-top-color: var(--popover);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--popover);
+}
+
+/* Close button */
+.driver-popover.gym-tour-popover .driver-popover-close-btn {
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+  z-index: 2;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-close-btn:hover {
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-close-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Inline SVG graphic banner */
+.gym-tour-graphic {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 280 / 116;
+  margin-bottom: 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in oklch, var(--brand) 16%, var(--border));
+  background:
+    radial-gradient(
+      circle at 82% 18%,
+      color-mix(in oklch, var(--brand) 14%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 18% 88%,
+      color-mix(in oklch, var(--chart-2) 14%, transparent),
+      transparent 50%
+    ),
+    color-mix(in oklch, var(--muted) 72%, var(--popover));
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gym-tour-graphic svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Step title & body */
+.driver-popover.gym-tour-popover .driver-popover-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--popover-foreground);
+  padding-right: 28px;
+  margin: 0;
+}
+
+.driver-popover.gym-tour-popover.gym-tour-intro .driver-popover-title {
+  font-size: 18px;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-description {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  margin-top: 6px;
+}
+
+/* Action step instruction row (driver.js v1.14) */
+.driver-popover.gym-tour-popover {
+  --driver-instruction-background: color-mix(in oklch, var(--brand) 9%, var(--muted));
+  --driver-instruction-indicator-color: var(--brand);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-instruction {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in oklch, var(--brand) 22%, var(--border));
+  background: var(--driver-instruction-background);
+  color: var(--foreground);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-instruction b {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-feedback {
+  margin-top: 8px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Optional "Don't show again" toggle on auto-launched intro */
+.gym-tour-dont-show {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  user-select: none;
+}
+
+.gym-tour-dont-show input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--brand);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+/* Footer & navigation buttons */
+.driver-popover.gym-tour-popover .driver-popover-footer {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-progress-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-navigation-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-footer-btn {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--foreground);
+  text-shadow: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.driver-popover.gym-tour-popover .driver-popover-footer-btn:hover:not(:disabled) {
+  background-color: var(--muted);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-next-btn,
+.driver-popover.gym-tour-popover .driver-popover-done-btn {
+  background-color: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-foreground);
+}
+
+.driver-popover.gym-tour-popover .driver-popover-next-btn:hover:not(:disabled),
+.driver-popover.gym-tour-popover .driver-popover-done-btn:hover:not(:disabled) {
+  background-color: color-mix(in oklch, var(--brand) 88%, var(--foreground));
+  border-color: color-mix(in oklch, var(--brand) 88%, var(--foreground));
+}
+
+.driver-popover.gym-tour-popover .gym-tour-skip-btn {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--muted-foreground);
+  padding-inline: 8px;
+}
+
+.driver-popover.gym-tour-popover .gym-tour-skip-btn:hover {
+  color: var(--foreground);
+  background-color: var(--muted);
+}
+
+.driver-popover.gym-tour-popover .gym-tour-cta-btn {
+  border-color: color-mix(in oklch, var(--brand) 38%, var(--border));
+  background-color: color-mix(in oklch, var(--brand) 10%, var(--popover));
+  color: var(--brand);
+}
+
+.driver-popover.gym-tour-popover .gym-tour-cta-btn:hover {
+  background-color: color-mix(in oklch, var(--brand) 18%, var(--popover));
+}
+
+.driver-popover.gym-tour-popover .driver-popover-btn-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Highlight stage polish */
+.driver-active-element {
+  border-radius: var(--radius-md);
+}
+
+/* RTL (Arabic) overrides */
+html[dir="rtl"] .driver-popover.gym-tour-popover {
+  direction: rtl;
+  text-align: start;
+}
+
+html[dir="rtl"] .driver-popover.gym-tour-popover .driver-popover-close-btn {
+  right: auto;
+  left: 10px;
+}
+
+html[dir="rtl"] .driver-popover.gym-tour-popover .driver-popover-title {
+  padding-right: 0;
+  padding-left: 28px;
+}
+
+html[dir="rtl"] .driver-popover.gym-tour-popover .driver-popover-navigation-btns {
+  justify-content: flex-start;
+}
+
+html[dir="rtl"] .gym-tour-rtl-mirror {
+  transform: scaleX(-1);
+  transform-origin: center;
+}
+
+/* Compact mobile layout */
+@media (max-width: 639px) {
+  .driver-popover.gym-tour-popover {
+    padding: 13px;
+    border-radius: var(--radius-lg);
+  }
+
+  .gym-tour-graphic {
+    aspect-ratio: 280 / 98;
+    margin-bottom: 10px;
+  }
+
+  .driver-popover.gym-tour-popover .driver-popover-title {
+    font-size: 15px;
+  }
+
+  .driver-popover.gym-tour-popover .driver-popover-description {
+    font-size: 12.5px;
+  }
+
+  .driver-popover.gym-tour-popover .driver-popover-footer {
+    gap: 6px;
+  }
+
+  .driver-popover.gym-tour-popover .driver-popover-footer-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
+
+/* Subtle SVG accent animations (respects prefers-reduced-motion) */
+@keyframes gym-tour-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes gym-tour-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.2;
+  }
+}
+
+@keyframes gym-tour-bar {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.86);
+  }
+}
+
+@keyframes gym-tour-dash {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+.gym-svg-float {
+  animation: gym-tour-float 3.6s ease-in-out infinite;
+}
+
+.gym-svg-float-delay {
+  animation: gym-tour-float 3.6s ease-in-out 0.8s infinite;
+}
+
+.gym-svg-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gym-tour-pulse 2.4s ease-out infinite;
+}
+
+.gym-svg-bar {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: gym-tour-bar 2.8s ease-in-out infinite;
+}
+
+.gym-svg-dash {
+  animation: gym-tour-dash 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gym-svg-float,
+  .gym-svg-float-delay,
+  .gym-svg-pulse,
+  .gym-svg-bar,
+  .gym-svg-dash {
+    animation: none !important;
+  }
+}

@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MemberForm, type MemberFormValues } from "@/features/members/components/member-form";
 import { memberProfileQueryOptions } from "@/features/members/queries";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useAuthorization } from "@/hooks/use-permission";
 import { useI18n } from "@/lib/i18n";
@@ -30,6 +33,10 @@ function EditMemberPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const profileQ = useQuery(memberProfileQueryOptions(memberId));
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-edit"],
+    ready: !profileQ.isLoading && Boolean(profileQ.data),
+  });
 
   const updateMutation = useMutation({
     mutationFn: updateMemberFn,
@@ -81,15 +88,23 @@ function EditMemberPage() {
           title={`${t("members.edit")} — ${m.fullName}`}
           description={m.memberNumber}
           actions={
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/members/$memberId" params={{ memberId }}>
-                <ArrowLeft className="size-4 rtl:rotate-180" />
-                {t("common.back")}
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2" data-tour="members-edit-actions">
+              <MembersTourMenu
+                currentTourId="members-edit"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/members/$memberId" params={{ memberId }}>
+                  <ArrowLeft className="size-4 rtl:rotate-180" />
+                  {t("common.back")}
+                </Link>
+              </Button>
+            </div>
           }
         />
-        <MemberForm
+        <div data-tour="members-edit-form">
+          <MemberForm
           mode="edit"
           branches={auth.accessibleBranches}
           isPending={updateMutation.isPending}
@@ -111,6 +126,7 @@ function EditMemberPage() {
           onSubmit={handleSubmit}
           onCancel={() => void navigate({ to: "/members/$memberId", params: { memberId } })}
         />
+        </div>
       </div>
     </ProtectedRoute>
   );

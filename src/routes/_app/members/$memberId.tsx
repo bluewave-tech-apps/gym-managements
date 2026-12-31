@@ -32,6 +32,9 @@ import {
   MemberTagsControl,
 } from "@/features/members/components/profile-tabs-panels";
 import { memberProfileQueryOptions } from "@/features/members/queries";
+import { MembersTourMenu } from "@/features/members/onboarding/members-tour-menu";
+import { MEMBERS_TOURS } from "@/features/members/onboarding/members-tours";
+import { useModuleTour } from "@/components/onboarding/use-module-tour";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -57,6 +60,10 @@ function MemberProfilePage() {
   const profileQ = useQuery(memberProfileQueryOptions(memberId));
   const [statusOpen, setStatusOpen] = React.useState(false);
   const [qrToken, setQrToken] = React.useState<string | null>(null);
+  const tour = useModuleTour({
+    definition: MEMBERS_TOURS["members-profile"],
+    ready: !profileQ.isLoading && Boolean(profileQ.data),
+  });
 
   const issueQr = useMutation({
     mutationFn: () => issueMemberQrCredentialFn({ data: { memberId } }),
@@ -97,7 +104,12 @@ function MemberProfilePage() {
           title={member.fullName}
           description={`${member.memberNumber} · ${member.registrationBranchName ?? "—"} · ${formatLocaleDate(member.joinedAt ?? member.createdAt, locale)}`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" data-tour="members-profile-actions">
+              <MembersTourMenu
+                currentTourId="members-profile"
+                userId={tour.userId}
+                onStartCurrent={() => tour.startTour({ startIndex: 0 })}
+              />
               <Button variant="outline" size="sm" asChild>
                 <Link to="/members">
                   <ArrowLeft className="size-4 rtl:rotate-180" />
@@ -131,7 +143,7 @@ function MemberProfilePage() {
           }
         />
 
-        <Card>
+        <Card data-tour="members-profile-summary">
           <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
             <div className="flex flex-wrap items-center gap-4">
               <MemberAvatarUploader
@@ -203,7 +215,7 @@ function MemberProfilePage() {
         </Card>
 
         <Tabs defaultValue="overview" className="w-full">
-          <TabsList>
+          <TabsList data-tour="members-profile-tabs">
             <TabsTrigger value="overview">{t("members.tab.overview")}</TabsTrigger>
             <TabsTrigger value="personal">{t("members.tab.personal")}</TabsTrigger>
             <TabsTrigger value="contacts">{t("members.tab.contacts")}</TabsTrigger>
@@ -236,7 +248,7 @@ function MemberProfilePage() {
           </TabsList>
 
           <TabsContent value="overview">
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-3" data-tour="members-profile-overview">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">{t("members.profile.identity")}</CardTitle>
